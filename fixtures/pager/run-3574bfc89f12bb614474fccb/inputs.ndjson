@@ -1,0 +1,34 @@
+{"tick":0,"source":"control","commandId":"system/start","command":"StartEpisode","input":{"scenario":"incident-b","seed":7,"ticks":8,"actionsPerTick":7}}
+{"tick":1,"source":"actor","actor":"Do nothing","role":"responder","commandId":"action/1/responder/1","command":"EndTurn","input":{}}
+{"tick":1,"source":"phase","commandId":"phase/1/Impact/one/MeasureMinute","command":"MeasureMinute","input":{"minute":1,"faults":[{"incident":"incident-72B","service":"rates","build":17,"from":1}]}}
+{"tick":1,"source":"control","commandId":"system/advance/1","command":"Advance","input":{}}
+{"tick":1,"source":"control","commandId":"system/settle/1","command":"Settle","input":{"id":"1"}}
+{"tick":2,"source":"actor","actor":"Do nothing","role":"responder","commandId":"action/2/responder/1","command":"EndTurn","input":{}}
+{"tick":2,"source":"phase","commandId":"phase/2/Impact/one/MeasureMinute","command":"MeasureMinute","input":{"minute":2,"faults":[{"incident":"incident-72B","service":"rates","build":17,"from":1}]}}
+{"tick":2,"source":"control","commandId":"system/advance/2","command":"Advance","input":{}}
+{"tick":2,"source":"control","commandId":"system/settle/2","command":"Settle","input":{"id":"2"}}
+{"tick":3,"source":"actor","actor":"Do nothing","role":"responder","commandId":"action/3/responder/1","command":"EndTurn","input":{}}
+{"tick":3,"source":"phase","commandId":"phase/3/Impact/one/MeasureMinute","command":"MeasureMinute","input":{"minute":3,"faults":[{"incident":"incident-72B","service":"rates","build":17,"from":1}]}}
+{"tick":3,"source":"control","commandId":"system/advance/3","command":"Advance","input":{}}
+{"tick":3,"source":"control","commandId":"system/settle/3","command":"Settle","input":{"id":"3"}}
+{"tick":4,"source":"actor","actor":"Do nothing","role":"responder","commandId":"action/4/responder/1","command":"EndTurn","input":{}}
+{"tick":4,"source":"phase","commandId":"phase/4/Impact/one/MeasureMinute","command":"MeasureMinute","input":{"minute":4,"faults":[{"incident":"incident-72B","service":"rates","build":17,"from":1}]}}
+{"tick":4,"source":"control","commandId":"system/advance/4","command":"Advance","input":{}}
+{"tick":4,"source":"control","commandId":"system/settle/4","command":"Settle","input":{"id":"4"}}
+{"tick":5,"source":"actor","actor":"Do nothing","role":"responder","commandId":"action/5/responder/1","command":"EndTurn","input":{}}
+{"tick":5,"source":"phase","commandId":"phase/5/Impact/one/MeasureMinute","command":"MeasureMinute","input":{"minute":5,"faults":[{"incident":"incident-72B","service":"rates","build":17,"from":1}]}}
+{"tick":5,"source":"control","commandId":"system/advance/5","command":"Advance","input":{}}
+{"tick":5,"source":"control","commandId":"system/settle/5","command":"Settle","input":{"id":"5"}}
+{"tick":6,"source":"actor","actor":"Do nothing","role":"responder","commandId":"action/6/responder/1","command":"EndTurn","input":{}}
+{"tick":6,"source":"phase","commandId":"phase/6/Impact/one/MeasureMinute","command":"MeasureMinute","input":{"minute":6,"faults":[{"incident":"incident-72B","service":"rates","build":17,"from":1}]}}
+{"tick":6,"source":"control","commandId":"system/advance/6","command":"Advance","input":{}}
+{"tick":6,"source":"control","commandId":"system/settle/6","command":"Settle","input":{"id":"6"}}
+{"tick":7,"source":"actor","actor":"Do nothing","role":"responder","commandId":"action/7/responder/1","command":"EndTurn","input":{}}
+{"tick":7,"source":"phase","commandId":"phase/7/Impact/one/MeasureMinute","command":"MeasureMinute","input":{"minute":7,"faults":[{"incident":"incident-72B","service":"rates","build":17,"from":1}]}}
+{"tick":7,"source":"control","commandId":"system/advance/7","command":"Advance","input":{}}
+{"tick":7,"source":"control","commandId":"system/settle/7","command":"Settle","input":{"id":"7"}}
+{"tick":8,"source":"actor","actor":"Do nothing","role":"responder","commandId":"action/8/responder/1","command":"EndTurn","input":{}}
+{"tick":8,"source":"phase","commandId":"phase/8/Impact/one/MeasureMinute","command":"MeasureMinute","input":{"minute":8,"faults":[{"incident":"incident-72B","service":"rates","build":17,"from":1}]}}
+{"tick":8,"source":"control","commandId":"system/advance/8","command":"Advance","input":{}}
+{"tick":8,"source":"control","commandId":"system/settle/8","command":"Settle","input":{"id":"8"}}
+{"tick":8,"source":"control","commandId":"system/stop","command":"StopEpisode","input":{"reason":"tick-limit"}}

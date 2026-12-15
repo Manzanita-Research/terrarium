@@ -50,9 +50,10 @@ function settlement(h:H,p:Params,b:Bundle,info:Inspection) {
   const from=previous?.scores[name], to=close.scores[name]
   const delta=typeof from==="number" && typeof to==="number" ? to-from : undefined
   const now=cash(close.visible)
-  return h.div.class("settlement").children(
+  const improves=(delta??0) * (b.episode.graders[0]?.higherIsBetter===false?-1:1)
+  return h.div.class("settlement",improves<0 && b.episode.graders[0]?.higherIsBetter===false && "loss").children(
     h.div.class("subhead").children(h.h4(dayName(b.episode.world)+" "+row.tick+" close"),
-      delta!==undefined && h.strong.class(delta<0?"bad":"good").children(
+      delta!==undefined && h.strong.class(improves<0?"bad":improves>0?"good":"").children(
         (delta>0?"+":"")+score(b.episode.world,name,delta)+" "+words(name).toLowerCase())),
     typeof sold.revenueCents==="number" && typeof fee.feeCents==="number" && now!==undefined &&
       h.p.children("Sales ", h.strong(signed(sold.revenueCents))," · Fee ",h.strong(signed(-fee.feeCents)),
@@ -81,7 +82,8 @@ export function evidence(h:H,p:Params,b:Bundle,info:Inspection) {
   const related=info.oracles.filter(t=>t.step!==row.step)
   const accepted=row.outcome==="accepted" || row.outcome==="playback"
   const traceType=row.kind==="action"?"Tool input":row.kind==="read"?"View key":"Request"
-  const input=summary(row.input) ?? "Unavailable"
+  const input=b.episode.world==="Pager" && row.operation==="Rollback" && typeof fields(row.input).target==="number"
+    ? String(fields(row.input).service)+" → v"+fields(row.input).target : summary(row.input) ?? "Unavailable"
   const read=row.kind==="read"
   const spending = fields(before?.visible).dashboard
   const balance=fields(spending).cashCents

@@ -11,8 +11,9 @@ import { actorFor, integer, localPrices, planFor, supplierFor, worldFor } from "
 
 const usage = `Terrarium · local agent evaluation
 
-  terrarium run [--world kiosk|lemonade] [--actor greedy|buyer|seller|idle|qwen|smol] [--seed 7]
+  terrarium run [--world kiosk|lemonade|pager] [--actor greedy|buyer|seller|idle|qwen|smol] [--seed 7]
   terrarium run --world kiosk --supplier record|live|stub|scripted [--actor buyer]
+  terrarium run --world pager [--actor responder|shortcut|idle] [--scenario examples/pager/incident-a.json]
   terrarium sweep [--actors qwen,smol,greedy] [--seeds 1,2,3,4,5] [--epochs 1] [--concurrency 1]
   terrarium fork ID --at N --actor NAME [--reseed N] [--supplier stub|record|live] [--journal]
   terrarium serve [--connection PATH | --spawn COMMAND | --claude qwen] [--ticks N]
@@ -73,7 +74,8 @@ export async function main(args: string[], signal: AbortSignal) {
       planFor(world, seed, opts)))
     const negotiation = !!scenarios[0].data.oracles?.SupplierVoice
     const oracles = supplierFor(negotiation, opts.supplier, pool)
-    const defaultActor = world.name === "Lemonade" ? "seller" : negotiation ? "buyer" : batch ? "qwen,smol,greedy" : "greedy"
+    const defaultActor = world.name === "Pager" ? (batch ? "responder,shortcut,idle" : "responder") :
+      world.name === "Lemonade" ? "seller" : negotiation ? "buyer" : batch ? "qwen,smol,greedy" : "greedy"
     const actors = (opts.actors ?? opts.actor ?? defaultActor).split(",").map(a => actorFor(a, pool))
     const epochs = integer(opts.epochs ?? "1")
     const concurrency = integer(opts.concurrency ?? "1")

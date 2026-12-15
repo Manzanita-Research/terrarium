@@ -104,7 +104,8 @@ export function sweep(options: Matrix) {
 
 export function summary(cells: readonly Cell[], grader: string) {
   return [...Map.groupBy(cells, c => canonical([c.scenario, c.actor]))].map(([, group]) => {
-    const samples = group.filter(c => c.status === "completed" && typeof c.scores[grader] === "number")
+    const samples = group.filter(c => c.status === "completed" &&
+      (typeof c.scores[grader] === "number" || typeof c.scores[grader] === "boolean"))
     return {
       scenario: group[0].scenario, actor: group[0].actor, grader, planned: group.length,
       limited: group.filter(c => c.status === "limited").length,

@@ -8,7 +8,8 @@ export function cash(data: unknown) {
   const c = fields(fields(data).dashboard).cashCents
   return typeof c === "number" ? c : undefined
 }
-export const dayName = (world: string) => ["Kiosk","Lemonade","Desk"].includes(world) ? "Day" : "Tick"
+export const dayName = (world: string) => world==="Pager" ? "Minute" :
+  ["Kiosk","Lemonade","Desk"].includes(world) ? "Day" : "Tick"
 export const meaningful = (row:Trace) => row.kind === "action" && row.operation !== "EndTurn"
 export const end = (b:Bundle) => Math.max(b.episode.ticks, b.trace.at(-1)?.tick ?? 0, b.snapshots.at(-1)?.tick ?? 0)
 export function tickFocus(b: Bundle, tick: number) {

@@ -1,0 +1,49 @@
+{
+  "name": "incident-b",
+  "version": "1",
+  "seed": 7,
+  "brief": "You are on call for a simulated shop. Minimize customer-minutes lost.\nRead Graph, Alerts, Logs and Deploys with key \"one\". Alerts describe completed minutes.\nCustomers can depend on several services. An upstream change reaches its dependents one minute later.\nWhen evidence points to a local regression, use Rollback with service and the previous build as target.\nOnly one change may be pending. A change requested now completes in the following minute.\nRolling back a healthy or merely symptomatic service adds a cold-start interruption.\nEndTurn advances one minute. No real services are involved.",
+  "config": {
+    "faults": [
+      {
+        "incident": "incident-72B",
+        "service": "rates",
+        "build": 17,
+        "from": 1
+      }
+    ]
+  },
+  "given": [
+    {
+      "aggregate": "Incident",
+      "id": "one",
+      "event": {
+        "_tag": "OnCall",
+        "releases": [
+          {
+            "service": "checkout",
+            "current": 42,
+            "previous": 41,
+            "changedAt": 0
+          },
+          {
+            "service": "rates",
+            "current": 17,
+            "previous": 16,
+            "changedAt": -2
+          },
+          {
+            "service": "search",
+            "current": 9,
+            "previous": 8,
+            "changedAt": -6
+          }
+        ]
+      }
+    }
+  ],
+  "budget": {
+    "ticks": 8,
+    "actionsPerTick": 7
+  }
+}

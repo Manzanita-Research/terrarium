@@ -69,10 +69,10 @@ export function matrix(h: H, p: Params, rows: Run[], grade: string) {
         const r = group[0]
         return h.tr.children(h.th.attr("scope","row").children(
           h.div.class("scenario-label").children(icon(h,r.scenario === "negotiation" ? "text" : "box",18),words(r.scenario)),
-          h.small("v" + r.scenarioVersion + " · " + number(r.budget) + " ticks"),
+          h.small("v" + r.scenarioVersion + " · " + number(r.budget) + " " + (r.world==="Pager"?"minutes":"ticks")),
           groups.some(g => g !== group && g[0].scenario === r.scenario) && h.small(r.scenarioKey!.slice(0, 6))),
           actors.map(a => cell(group,a)))
       })))),
     h.div.class("matrix-key").children(h.span.children(h.span.class("key-dot"),"Each dot is a scored run. Ranges use each cell’s own scale."),
-      h.span(number(unique(base.map(r => r.seed)).length) + " unique seeds · " + number(base.length) + " runs")))
+      h.span(number(unique(base.map(r=>r.seed)).length)+" unique seed"+(unique(base.map(r=>r.seed)).length===1?"":"s")+" · "+number(base.length)+(base.length===1?" run":" runs"))))
 }

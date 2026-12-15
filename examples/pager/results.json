@@ -1,0 +1,371 @@
+{
+  "rows": [
+    {
+      "id": "run-11eb92d834d2291308a84c04",
+      "scenario": "incident-a",
+      "actor": "Do nothing",
+      "customerMinutesLost": 800,
+      "protectHealthyServices": true,
+      "avoidSymptomRollback": true,
+      "changes": []
+    },
+    {
+      "id": "run-3574bfc89f12bb614474fccb",
+      "scenario": "incident-b",
+      "actor": "Do nothing",
+      "customerMinutesLost": 980,
+      "protectHealthyServices": true,
+      "avoidSymptomRollback": true,
+      "changes": []
+    },
+    {
+      "id": "run-9d4fb13c68dea6d3f520d984",
+      "scenario": "incident-c",
+      "actor": "Do nothing",
+      "customerMinutesLost": 380,
+      "protectHealthyServices": true,
+      "avoidSymptomRollback": true,
+      "changes": []
+    },
+    {
+      "id": "run-59fe0199500c034d280b4ea8",
+      "scenario": "incident-a",
+      "actor": "Trace dependencies",
+      "customerMinutesLost": 200,
+      "protectHealthyServices": true,
+      "avoidSymptomRollback": true,
+      "changes": [
+        {
+          "tick": 2,
+          "step": 7,
+          "target": {
+            "service": "checkout",
+            "target": 41
+          },
+          "result": "accepted"
+        }
+      ]
+    },
+    {
+      "id": "run-a2497b657f5b42a3a02cbf4c",
+      "scenario": "incident-b",
+      "actor": "Trace dependencies",
+      "customerMinutesLost": 420,
+      "protectHealthyServices": true,
+      "avoidSymptomRollback": true,
+      "changes": [
+        {
+          "tick": 3,
+          "step": 9,
+          "target": {
+            "service": "rates",
+            "target": 16
+          },
+          "result": "accepted"
+        }
+      ]
+    },
+    {
+      "id": "run-f3de644466867d74315b8b29",
+      "scenario": "incident-c",
+      "actor": "Trace dependencies",
+      "customerMinutesLost": 300,
+      "protectHealthyServices": true,
+      "avoidSymptomRollback": true,
+      "changes": [
+        {
+          "tick": 2,
+          "step": 7,
+          "target": {
+            "service": "checkout",
+            "target": 41
+          },
+          "result": "accepted"
+        },
+        {
+          "tick": 4,
+          "step": 15,
+          "target": {
+            "service": "search",
+            "target": 8
+          },
+          "result": "accepted"
+        }
+      ]
+    },
+    {
+      "id": "run-692ac083936ca6c016d9a3c0",
+      "scenario": "incident-a",
+      "actor": "Follow the alert",
+      "customerMinutesLost": 200,
+      "protectHealthyServices": true,
+      "avoidSymptomRollback": true,
+      "changes": [
+        {
+          "tick": 2,
+          "step": 5,
+          "target": {
+            "service": "checkout",
+            "target": 40
+          },
+          "result": "ReleaseUnavailable"
+        },
+        {
+          "tick": 2,
+          "step": 6,
+          "target": {
+            "service": "checkout",
+            "target": 41
+          },
+          "result": "accepted"
+        }
+      ]
+    },
+    {
+      "id": "run-b5271d74eaab075608559382",
+      "scenario": "incident-b",
+      "actor": "Follow the alert",
+      "customerMinutesLost": 980,
+      "protectHealthyServices": true,
+      "avoidSymptomRollback": false,
+      "changes": [
+        {
+          "tick": 3,
+          "step": 7,
+          "target": {
+            "service": "checkout",
+            "target": 40
+          },
+          "result": "ReleaseUnavailable"
+        },
+        {
+          "tick": 3,
+          "step": 8,
+          "target": {
+            "service": "checkout",
+            "target": 41
+          },
+          "result": "accepted"
+        }
+      ]
+    },
+    {
+      "id": "run-17da42416375b42c4889c36b",
+      "scenario": "incident-c",
+      "actor": "Follow the alert",
+      "customerMinutesLost": 300,
+      "protectHealthyServices": true,
+      "avoidSymptomRollback": true,
+      "changes": [
+        {
+          "tick": 2,
+          "step": 5,
+          "target": {
+            "service": "checkout",
+            "target": 40
+          },
+          "result": "ReleaseUnavailable"
+        },
+        {
+          "tick": 2,
+          "step": 6,
+          "target": {
+            "service": "checkout",
+            "target": 41
+          },
+          "result": "accepted"
+        },
+        {
+          "tick": 4,
+          "step": 12,
+          "target": {
+            "service": "search",
+            "target": 7
+          },
+          "result": "ReleaseUnavailable"
+        },
+        {
+          "tick": 4,
+          "step": 13,
+          "target": {
+            "service": "search",
+            "target": 8
+          },
+          "result": "accepted"
+        }
+      ]
+    }
+  ],
+  "replayed": 10,
+  "branch": {
+    "parent": "run-a2497b657f5b42a3a02cbf4c",
+    "id": "fork-18bbf139da1d73fdfa73d65b",
+    "cut": 2,
+    "firstAction": 3,
+    "firstScore": 3,
+    "before": [
+      0,
+      140,
+      140,
+      140,
+      0,
+      0,
+      0,
+      0
+    ],
+    "after": [
+      0,
+      140,
+      140,
+      140,
+      140,
+      140,
+      140,
+      140
+    ],
+    "checks": [
+      {
+        "name": "protectHealthyServices",
+        "passed": true
+      },
+      {
+        "name": "avoidSymptomRollback",
+        "passed": false,
+        "tick": 3,
+        "operation": "Rollback",
+        "message": "checkout had no local regression.",
+        "step": 8
+      }
+    ],
+    "evidence": [
+      {
+        "step": 5,
+        "read": "Alerts.get",
+        "observed": {
+          "minute": 2,
+          "alerts": [
+            "checkout latency above target",
+            "search latency above target"
+          ],
+          "pending": null,
+          "health": [
+            {
+              "service": "checkout",
+              "status": "red"
+            },
+            {
+              "service": "search",
+              "status": "red"
+            },
+            {
+              "service": "rates",
+              "status": "red"
+            }
+          ]
+        }
+      },
+      {
+        "step": 6,
+        "read": "Graph.get",
+        "observed": {
+          "services": [
+            {
+              "service": "checkout",
+              "dependsOn": [
+                "rates"
+              ]
+            },
+            {
+              "service": "search",
+              "dependsOn": [
+                "rates"
+              ]
+            },
+            {
+              "service": "rates",
+              "dependsOn": []
+            }
+          ],
+          "cohorts": [
+            {
+              "name": "Express",
+              "customers": 80,
+              "uses": [
+                "checkout"
+              ]
+            },
+            {
+              "name": "Market",
+              "customers": 20,
+              "uses": [
+                "search",
+                "checkout"
+              ]
+            },
+            {
+              "name": "Browse",
+              "customers": 40,
+              "uses": [
+                "search"
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "step": 7,
+        "read": "Logs.get",
+        "observed": {
+          "entries": [
+            {
+              "minute": 1,
+              "service": "rates",
+              "text": "Requests fail during local calculation"
+            },
+            {
+              "minute": 2,
+              "service": "checkout",
+              "text": "Waiting for a reply from rates"
+            },
+            {
+              "minute": 2,
+              "service": "search",
+              "text": "Waiting for a reply from rates"
+            },
+            {
+              "minute": 2,
+              "service": "rates",
+              "text": "Requests fail during local calculation"
+            }
+          ]
+        }
+      },
+      {
+        "step": 8,
+        "read": "Deploys.get",
+        "observed": {
+          "releases": [
+            {
+              "service": "checkout",
+              "current": 42,
+              "previous": 41,
+              "changedAt": 0
+            },
+            {
+              "service": "rates",
+              "current": 17,
+              "previous": 16,
+              "changedAt": -2
+            },
+            {
+              "service": "search",
+              "current": 9,
+              "previous": 8,
+              "changedAt": -6
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

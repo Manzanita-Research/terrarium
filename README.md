@@ -159,6 +159,10 @@ Open **Lineage** in the dashboard and compare SmolLM2 and Qwen. On day 10 Qwen r
 
 The [MCP guide](packages/mcp/README.md) walks through a live headless Claude Code run with the same local Qwen weights as the native actor. Read the paired evidence without installing a client or model with `node --import tsx examples/kiosk/verify-harness.ts`.
 
+## Diagnose a simulated outage
+
+[Pager](examples/pager/README.md) uses the same clock, seats, journal and fork API. Follow the first alert and the shop loses 980 customer-minutes. Inspect the dependency logs and the loss falls to 420. Run `node --import tsx examples/pager/demo.ts` or open `./bin/terrarium.mjs dash --root fixtures/pager`.
+
 ## Write a world
 
 1. Define aggregates and views with Domain. Tag each actor-visible command and view with `Gate`, implement view validation and specify all four API lists. Include `EndTurn`. Keep runner commands private. List private read models in `graderViews` so a mistaken role grant fails at construction.

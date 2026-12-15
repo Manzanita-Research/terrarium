@@ -5,6 +5,7 @@ import { dayName } from "./cursor.ts"
 import { duration, icon, number, set, shortId, type Params, type H } from "./ui.ts"
 
 const labels: Record<string,string> = {
+  responder:"Trace dependencies", shortcut:"Follow the alert",
   greedy:"Greedy", buyer:"Buyer", idle:"Idle", qwen:"Qwen2.5 0.5B", smol:"SmolLM2 360M", seller:"Seller",
 }
 
@@ -38,7 +39,7 @@ export function forkBar(h:H, p:Params, b:Bundle, tick:number) {
       .children(
         h.div.class("fork-header").children(h.h2("Continue after "+name),
           h.button.class("square").attrs({type:"button","aria-label":"Close fork"}).on("click",close).children(icon(h,"close",15))),
-        h.p("The new run starts on "+day+" "+(tick+1)+". It keeps settled orders and messages, with fresh actor context."),
+        h.p("The new run starts on "+day+" "+(tick+1)+". It keeps the settled history and pending work. The replacement actor starts with fresh context."),
         h.div.class("fork-fields").children(
           h.label.children("Replacement actor",h.select.attr("name","actor")
             .children(actors.map(a=>h.option.attr("value",a).children(labels[a]??a)))),

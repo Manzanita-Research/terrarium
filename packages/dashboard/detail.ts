@@ -3,6 +3,7 @@ import { isRejection } from "../runner/metrics.ts"
 import { type Run } from "./data.ts"
 import { at, cash, cursor, dayName, fields, landmarks } from "./cursor.ts"
 import { inspect } from "./inspect.ts"
+import { checks } from "./checks.ts"
 import { timeline } from "./timeline.ts"
 import { evidence } from "./evidence.ts"
 import { forkBar } from "./fork.ts"
@@ -59,6 +60,25 @@ function header(h:H,p:Params,r:Run,b:Bundle) {
         failed && h.button.class("clear").on("click",at(p,failed)).children("Inspect step "+failed.step)))
 }
 
+function policy(h:H,p:Params,b:Bundle) {
+  const results=checks(b)
+  if (!results.length) return
+  const day=dayName(b.episode.world)
+  return h.section.class("panel check-panel").children(
+    h.div.class("check-title").children(h.h2("Final checks"), h.span.children(icon(h,"lock",13),"Private grader")),
+    results.map(item=>{
+      const {tick,step,passed}=item
+      const label=passed===undefined?"Unknown":passed?"Pass":"Fail"
+      const where=[tick!==undefined?day+" "+tick:null,item.operation,step?"Step "+step:null].filter(Boolean).join(" · ")
+      const trigger=step!==undefined ? b.trace.find(t=>t.step===step):undefined
+      return h.div.class("check-result",passed===false&&"breach").children(
+        h.div.children(h.span.class(passed===false?"bad":passed?"good":"hint").children(
+          icon(h,passed===false?"alert":passed?"check":"time",14),label),h.strong(words(item.name))),
+        item.message && h.p(item.message),
+        tick!==undefined && h.button.class("check-jump").on("click",at(p,trigger,tick)).children(where,icon(h,"right",13)))
+    }))
+}
+
 function footer(h:H,r:Run,b:Bundle) {
   const usage=(label:string,data:Run["agent"])=> h.div.children(h.strong(label),
     h.span(number(data?.calls)+" calls · "+(data?.tokens == null ? "Unknown tokens" : number(data.tokens)+" tokens")+
@@ -94,7 +114,7 @@ export function detail(h:H,p:Params,r:Run|undefined,b?:Bundle) {
         h.span("Client estimate · "+cost(r.reportedUsd))),
       more(h,p,"harness","Client, tools and usage",b.episode.harness)),
     missing && h.div.class("warning").children("Step unavailable. Showing the closest recorded turn."),
-    timeline(h,p,b,tick),
+    timeline(h,p,b,tick), policy(h,p,b),
     h.div.class("inspection").children(trace(h,p,b,tick,row),
       h.section.class("panel decision").children(h.div.class("section-head").children(
         h.h2(row ? "Step "+row.step+" of "+b.trace.length : dayName(r.world!)+" "+tick),
