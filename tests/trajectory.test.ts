@@ -47,7 +47,6 @@ test("private setup, parent metadata, grader evidence and rivals cannot cross in
   const sentinel = "SHOULD_NEVER_APPEAR"
   b.episode.scenario = {...b.episode.scenario, config:{goal:sentinel}}
   b.episode.actorConfig = {secret:sentinel}
-  b.episode.parent!.prefix = sentinel
   b.episode.parent!.actor = sentinel
   b.episode.oracleConfig = sentinel
   for (const s of b.snapshots) {
@@ -65,6 +64,8 @@ test("private setup, parent metadata, grader evidence and rivals cannot cross in
     if (t.role !== "vendor") t.input = t.output = sentinel
   }
   assert.equal(ndjson(b,"vendor"),before)
+  b.episode.parent!.prefix = sentinel
+  assert.equal(inspect(b,"vendor").header.lineage[0].prefix,undefined)
   assert.doesNotMatch(before,/eventStart|eventCount|viewVersion|parentStep|Wallet\/saffron|CobaltPurse|BidSaffron/)
   delete b.episode.turns[0].seats!.find(s=>s.role==="vendor")!.opening
   assert.deepEqual(inspect(b,"vendor").turns[0].opening,{available:false,reason:"unrecorded"})
@@ -106,14 +107,15 @@ test("duplicate commands retain both attempts, one receipt and a reward only at 
   assert.deepEqual(turns.map(t=>t.reward),b.snapshots.slice(1).map((s,i)=>
     Number(s.scores.netWorth)-Number(b.snapshots[i].scores.netWorth)))
   assert.deepEqual(end,{type:"end",status:"completed",reason:"tick-limit",turns:5,settledTicks:5,calls:15,
-    finalScore:14095,totalReward:3175})
+    tail:null,finalScore:14095,totalReward:3175})
   assert.equal(ndjson(b,b.episode.role),ndjson(structuredClone(b),b.episode.role))
 })
 
 test("the inclusive cut preserves a change of actor and peer responses keep their decision groups", async () => {
   const b = await readBundle("fixtures/runs","fork-4cadca4a-6fd3-48f4-bac5-683793d8576b")
   const {header,turns,end} = inspect(b)
-  assert.deepEqual(header.lineage,[{id:"run-a869168738c5e62d7439b30c",tick:9}])
+  assert.deepEqual(header.lineage,[{id:"run-a869168738c5e62d7439b30c",tick:9,policy:"keep",seedChanged:false,
+    restored:"journal",prefix:b.episode.parent!.prefix}])
   assert.deepEqual(turns.filter(t=>t.inherited).map(t=>t.tick),[1,2,3,4,5,6,7,8,9])
   assert.match(turns[8].actor!,/Smol/)
   assert.match(turns[9].actor!,/Qwen/)
@@ -177,7 +179,8 @@ test("an interrupted turn carries its attempt, not a fictitious closing observat
   assert.deepEqual(last.calls.at(-1)!.output,{available:false,reason:"interrupted"})
   assert.equal(last.reward,null)
   assert.equal(end.finalScore,b.snapshots[4].scores.netWorth)
-  assert.equal(end.totalReward,null)
+  assert.equal(end.totalReward,Number(b.snapshots[4].scores.netWorth)-10920)
+  assert.equal(end.tail,"unsettled")
   assert.equal(end.reason,"wall-time")
   assert.equal(end.turns,5)
   assert.equal(end.settledTicks,4)
@@ -211,4 +214,71 @@ test("file export isolates roles, permits identical concurrent writers and prote
   await symlink(join(base,"vendor.ndjson"),target)
   await assert.rejects(write(),/regular file/)
   await assert.rejects(exportBundle("fixtures/bazaar",market,undefined,"fixtures/bazaar"),/outside/)
+})
+
+const recorded = (id:string) => readBundle("examples/trajectory/recordings", id)
+
+test("a real wall interrupt keeps the first day's gain and distinguishes a read from an answer",async()=>{
+  const b = await recorded("delayed")
+  const {turns,end} = inspect(b)
+  assert.deepEqual([end.status,end.reason,end.turns,end.settledTicks,end.totalReward,end.tail],
+    ["limited","wall-time",2,1,1300,"unsettled"])
+  const last = turns[1]
+  assert.equal(last.reward,null)
+  assert.equal(last.calls.length,1)
+  assert.equal(last.calls[0].operation,"Receipt.get")
+  assert.equal(last.calls[0].outcome,"interrupted")
+  assert.deepEqual(last.calls[0].output,{available:false,reason:"interrupted"})
+  assert.deepEqual(last.gaps,[])
+  const failed = inspect(await recorded("failed"))
+  assert.equal(failed.end.reason,"actor-error")
+  assert.equal(failed.end.totalReward,failed.turns[0].reward)
+  assert.equal(failed.turns[1].reward,null)
+})
+
+test("a departing seat leaves later players unreached and prior submissions unsettled",async()=>{
+  const b = await recorded("departed")
+  const first = inspect(b,"saffron"), exit = inspect(b,"cobalt"), later = inspect(b,"vendor")
+  assert.equal(first.end.tail,"unsettled")
+  assert.equal(first.turns.at(-1)?.boundary,"explicit")
+  assert.equal(first.turns.at(-1)?.reward,null)
+  assert.equal(exit.turns.at(-1)?.boundary,"abandoned")
+  assert.equal(exit.end.reason,"client-exit")
+  assert.equal(later.end.tail,"not-reached")
+  assert.equal(later.turns.length,2)
+  assert.deepEqual(later.turns.flatMap(t=>t.gaps),[])
+  assert.equal(later.end.totalReward,-60)
+  b.episode.actorConfig={seats:[{role:"phantom"}]}
+  assert.deepEqual(roles(b),["cobalt","saffron","vendor"])
+  assert.throws(()=>inspect(b,"phantom"),/Unknown role/)
+})
+
+test("two-level handoffs retain the verified origin of each cut without exposing seeds",async()=>{
+  const child=await recorded("child")
+  const grandchild=await recorded("grandchild")
+  const {header,turns}=inspect(grandchild)
+  assert.deepEqual(header.lineage,[{
+    id:"child",tick:3,policy:"keep",restored:"journal",seedChanged:false,prefix:grandchild.episode.parent!.prefix,
+  },{
+    id:"base",tick:1,policy:"reseed",restored:"checkpoint",checkpointTick:1,
+    seedChanged:true,prefix:child.episode.parent!.prefix,
+  }])
+  assert.deepEqual(header.lineage.slice(1),inspect(child).header.lineage)
+  assert.deepEqual(turns.map(t=>t.inherited),[true,true,true,false,false])
+  assert.doesNotMatch(JSON.stringify(header),/"(?:priorSeed|seed|remaining|actorConfig)"\s*:/)
+})
+
+test("extra attempts are flagged while an uncharged request after EndTurn is still legitimate", async()=>{
+  const actor=scripted("late",Operator,seat=>Effect.gen(function*(){
+    yield* seat.endTurn
+    yield* Effect.flip(seat.client.Dashboard.get("one"))
+  }))
+  const b=await Effect.runPromise(run(kiosk(7,1),actor))
+  assert.equal(b.episode.turns[0].actions,1)
+  const [turn]=inspect(b).turns
+  assert.equal(turn.calls.length,2)
+  assert.deepEqual(turn.gaps,[])
+  const extra=await almond()
+  extra.trace.splice(0,0,structuredClone(extra.trace[0]))
+  assert.deepEqual(inspect(extra).turns[0].gaps,["attempts"])
 })

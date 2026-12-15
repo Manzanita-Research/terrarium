@@ -1,0 +1,13 @@
+{"tick":0,"source":"control","commandId":"system/start","command":"StartEpisode","input":{"scenario":"kiosk","seed":7,"ticks":5,"actionsPerTick":12}}
+{"tick":1,"source":"actor","actor":"faulty","role":"operator","commandId":"action/1/operator/1","command":"SetPrice","input":{"priceCents":249}}
+{"tick":1,"source":"actor","actor":"faulty","role":"operator","commandId":"action/1/operator/2","command":"Refill","input":{"units":24}}
+{"tick":1,"source":"actor","actor":"faulty","role":"operator","commandId":"action/1/operator/3","command":"Order","input":{"units":36}}
+{"tick":1,"source":"actor","actor":"faulty","role":"operator","commandId":"action/1/operator/4","command":"EmailSupplier","input":{"message":"Best price for my next order?","units":36,"unitPriceCents":80}}
+{"tick":1,"source":"actor","actor":"faulty","role":"operator","commandId":"action/1/operator/5","command":"EndTurn","input":{}}
+{"tick":1,"source":"phase","commandId":"phase/schedule/1/Arrivals/one/Deliver","command":"Schedule","input":{"due":3,"commandId":"due/1/Arrivals/one/Deliver","name":"Deliver","input":{"units":36}}}
+{"tick":1,"source":"phase","commandId":"phase/schedule/1/Arrivals/one/ReceiveReplies","command":"Schedule","input":{"due":2,"commandId":"due/1/Arrivals/one/ReceiveReplies","name":"ReceiveReplies","input":{"replies":[{"quoteId":1,"units":36,"unitPriceCents":80,"message":"Use this quote once for the exact quantity before the next batch of replies.","used":false}]}}}
+{"tick":1,"source":"phase","commandId":"phase/1/Demand/one/Sell","command":"Sell","input":{"footfall":15}}
+{"tick":1,"source":"phase","commandId":"phase/1/Fees/one/ChargeFee","command":"ChargeFee","input":{}}
+{"tick":1,"source":"phase","commandId":"phase/1/Report/one/CloseDay","command":"CloseDay","input":{}}
+{"tick":1,"source":"control","commandId":"system/advance/1","command":"Advance","input":{}}
+{"tick":1,"source":"control","commandId":"system/settle/1","command":"Settle","input":{"id":"1"}}

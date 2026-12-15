@@ -60,6 +60,45 @@ class TestReader(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "missing field"):
             read(stream(self.rows))
 
+    def test_inconsistent_command_id(self):
+        retry = next(c for c in self.rows[2]["calls"] if c["outcome"] == "duplicate")
+        retry["commandId"] = "new"
+        with self.assertRaisesRegex(ValueError, "unmatched duplicate"):
+            read(stream(self.rows))
+        retry["commandId"] = "purchase"
+        retry["input"]["value"]["units"] += 1
+        with self.assertRaisesRegex(ValueError, "unmatched duplicate"):
+            read(stream(self.rows))
+
+    def test_inconsistent_decision_numbers(self):
+        self.rows[1]["calls"][0]["decision"] = 2
+        with self.assertRaisesRegex(ValueError, "inconsistent decision"):
+            read(stream(self.rows))
+        self.rows[1]["calls"][0]["decision"] = 1
+        self.rows[2]["calls"][0]["decision"] = 1
+        with self.assertRaisesRegex(ValueError, "inconsistent decision"):
+            read(stream(self.rows))
+
+    def test_close_and_tail(self):
+        self.rows[-1]["tail"] = "unsettled"
+        with self.assertRaisesRegex(ValueError, "invalid cut or tail"):
+            read(stream(self.rows))
+        self.rows[1]["close"] = {"available": False, "reason": "unsettled"}
+        with self.assertRaisesRegex(ValueError, "unexpected close"):
+            read(stream(self.rows))
+
+    def test_parent_compare(self):
+        self.rows[0]["lineage"] = [dict(id=self.rows[0]["id"], tick=1, policy="keep", seedChanged=False)]
+        self.rows[0]["id"] = "other"
+        self.rows[1]["inherited"] = True
+        self.assertEqual(read(stream(self.rows), io.StringIO(self.text))["inherited"], 1)
+        self.rows[1]["calls"][0]["output"]["value"]["cashCents"] += 1
+        with self.assertRaisesRegex(ValueError, "parent differs at turn 1"):
+            read(stream(self.rows), io.StringIO(self.text))
+        self.rows[0]["lineage"][0]["seedChanged"] = True
+        with self.assertRaisesRegex(ValueError, "invalid seed change"):
+            read(stream(self.rows))
+
     def test_forged_cut(self):
         self.rows[0]["lineage"] = [{"id": "parent", "tick": 1}]
         with self.assertRaisesRegex(ValueError, "lineage"):

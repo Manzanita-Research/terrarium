@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto"
 import { Scenario, canonical, json, type World } from "../core/index.ts"
 import type { Actor, Bundle, Checkpoint, Parent, RunOptions, SeedChange } from "./types.ts"
+import { forkOrigin } from "./lineage.ts"
 import { checkEqual, domain } from "./recording.ts"
 
 export interface ForkOptions extends RunOptions {
@@ -107,7 +108,7 @@ export function prepare(world: World, source: Bundle, options: ForkOptions) {
   const link: Parent = { id: e.id, tick, actor: e.actor, priorSeed, seed,
     policy: reseed === undefined ? "keep" : "reseed", worldVersion: e.version, scenarioVersion: e.scenario.version,
     remaining: branch.remaining, prefix: fingerprint(source, tick), restored: "journal" }
-  if (e.parent) link.ancestors = [{ id: e.parent.id, tick: e.parent.tick }, ...e.parent.ancestors ?? []]
+  if (e.parent) link.ancestors = [e.parent, ...e.parent.ancestors ?? []].map(forkOrigin)
   const restore: Restore = { source, link, seeds }
   if (options.checkpoint !== false && world.checkpointable) {
     const list = e.checkpoints

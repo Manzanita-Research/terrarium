@@ -97,6 +97,15 @@ export interface Turn {
   boundary: "explicit" | "implicit" | "action-limit" | "abandoned" | "partial"
 }
 export interface SeedChange { after: number, seed: number }
+export interface ForkOrigin {
+  id: string
+  tick: number
+  policy?: "keep" | "reseed"
+  seedChanged?: boolean
+  restored?: "journal" | "checkpoint" | "fallback"
+  checkpointTick?: number
+  prefix?: string
+}
 export interface Parent {
   id: string
   tick: number
@@ -109,7 +118,7 @@ export interface Parent {
   remaining: { ticks: number, tokens?: number, wallMs?: number }
   prefix: string
   prefixCalls?: number
-  ancestors?: { id: string, tick: number }[]
+  ancestors?: ForkOrigin[]
   restored: "journal" | "checkpoint" | "fallback"
   checkpointTick?: number
 }

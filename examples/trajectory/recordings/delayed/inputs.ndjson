@@ -1,0 +1,6 @@
+{"tick":0,"source":"control","commandId":"system/start","command":"StartEpisode","input":{"scenario":"delayed-receipt","seed":7,"ticks":3,"actionsPerTick":3}}
+{"tick":1,"source":"actor","actor":"reader","role":"seller","commandId":"action/1/seller/1","command":"Price","input":{"price":125}}
+{"tick":1,"source":"actor","actor":"reader","role":"seller","commandId":"action/1/seller/2","command":"EndTurn","input":{}}
+{"tick":1,"source":"phase","commandId":"phase/1/Demand/one/Sell","command":"Sell","input":{"weather":"sun","buyers":18}}
+{"tick":1,"source":"control","commandId":"system/advance/1","command":"Advance","input":{}}
+{"tick":1,"source":"control","commandId":"system/settle/1","command":"Settle","input":{"id":"1"}}

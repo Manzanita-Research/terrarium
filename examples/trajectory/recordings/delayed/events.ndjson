@@ -1,0 +1,7 @@
+{"tick":0,"event":{"_tag":"Opened","cash":5000},"envelope":{"id":"one","stream":"Stand/one","seq":1,"at":0,"commandId":"seed/0","correlationId":"seed/0"}}
+{"tick":0,"event":{"_tag":"EpisodeStarted","scenario":"delayed-receipt","seed":7,"ticks":3,"actionsPerTick":3},"envelope":{"id":"run","stream":"Episode/run","seq":1,"at":0,"commandId":"system/start","correlationId":"system/start"}}
+{"tick":1,"event":{"_tag":"Priced","price":125},"envelope":{"id":"one","stream":"Stand/one","seq":2,"at":86400000,"commandId":"action/1/seller/1","correlationId":"action/1/seller/1"}}
+{"tick":1,"event":{"_tag":"TurnEnded"},"envelope":{"id":"run","stream":"Episode/run","seq":2,"at":86400000,"commandId":"action/1/seller/2","correlationId":"action/1/seller/2"}}
+{"tick":1,"event":{"_tag":"Sold","weather":"sun","buyers":18,"sold":13,"profit":1300},"envelope":{"id":"one","stream":"Stand/one","seq":3,"at":86400000,"commandId":"phase/1/Demand/one/Sell","correlationId":"1"}}
+{"tick":1,"event":{"_tag":"Advanced","tick":1},"envelope":{"id":"clock","stream":"Clock/clock","seq":1,"at":86400000,"commandId":"system/advance/1","correlationId":"1"}}
+{"tick":1,"event":{"_tag":"TickSettled"},"envelope":{"id":"1","stream":"TickMarker/1","seq":1,"at":86400000,"commandId":"system/settle/1","correlationId":"system/settle/1"}}

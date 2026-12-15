@@ -1,7 +1,9 @@
 import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
 import { createHash } from "node:crypto"
-import { readFileSync } from "node:fs"
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 import { readdir } from "node:fs/promises"
 import { fileURLToPath } from "node:url"
 import type { Trace } from "@manzanita/terrarium/runner"
@@ -13,20 +15,45 @@ const known = new Map([
   ["durable-almond","operator"],
   ["run-ea129ef321adeb0b8093fa6b","cobalt"],
 ])
-const samples: Record<string, string | number>[] = []
+const samples: Record<string, string | number | null>[] = []
+const tails: Record<string, string | number | null>[] = []
+const checked = []
+const extra = process.argv[2] ?? "examples/trajectory/recordings"
 const digest = createHash("sha256")
 let episodes = 0, files = 0, turns = 0, reads = 0, commands = 0, gaps = 0
-for (const set of (await readdir("fixtures")).sort()) {
-  await scanBundles("fixtures/" + set, (entry, bundle) => {
+for (const root of [...(await readdir("fixtures")).sort().map(d => "fixtures/" + d), extra]) {
+  const recordings = await scanBundles(root, (entry, bundle) => {
     assert.ok(bundle, entry.id + " " + entry.status)
+    return bundle
+  })
+  for (const bundle of recordings) {
     episodes++
     const e = bundle.episode
     for (const role of roles(bundle)) {
       const input = ndjson(bundle,role)
-      const stats = JSON.parse(execFileSync("python3", [reader], {input,encoding:"utf8"}))
+      const validate = (...args: string[]) => JSON.parse(
+        execFileSync("python3", [reader,...args], {input,encoding:"utf8"}))
+      const parent = e.parent && recordings.find(b=>b.episode.id===e.parent!.id)
+      const stats = (() => {
+        if (!e.parent) return validate()
+        assert.ok(parent, "Missing parent of " + e.id)
+        const temp = mkdtempSync(join(tmpdir(),"terrarium-parent-"))
+        try {
+          const path = join(temp,"parent.ndjson")
+          writeFileSync(path,ndjson(parent,role),{mode:0o600})
+          return validate("--parent",path)
+        } finally {
+          rmSync(temp,{recursive:true,force:true})
+        }
+      })()
       assert.equal(stats.id,e.id)
       assert.equal(stats.role,role)
-      assert.equal(stats.turns,e.turns.length)
+      const turnsForSeat = e.turns.filter(t=>!t.seats || t.seats.some(s=>s.role===role))
+      assert.equal(stats.turns,turnsForSeat.length)
+      const tail = e.turns.length === e.ticks ? null : turnsForSeat.length > e.ticks ? "unsettled" : "not-reached"
+      assert.equal(stats.tail,tail)
+      if (tail) tails.push(stats)
+      if (e.parent) checked.push({id:e.id,role,through:e.parent.tick})
       assert.equal(stats.settled,e.ticks)
       assert.equal(stats.status,e.status)
       assert.equal(stats.reason,e.reason)
@@ -51,8 +78,10 @@ for (const set of (await readdir("fixtures")).sort()) {
       gaps += stats.gaps
       digest.update(input)
     }
-  })
+  }
 }
+assert.equal(tails.length,5)
+assert.equal(checked.length,9)
 assert.equal(samples.length,known.size)
 assert.equal(gaps,0)
-console.log(JSON.stringify({episodes,files,turns,reads,commands,gaps,sha256:digest.digest("hex"),samples},null,2))
+console.log(JSON.stringify({episodes,files,turns,reads,commands,gaps,sha256:digest.digest("hex"),samples,tails,checked},null,2))

@@ -1,5 +1,6 @@
 import type { Schema as S } from "effect"
-import type { Bundle, SeatTurn, Snapshot, Trace } from "../runner/types.ts"
+import { forkOrigin } from "../runner/lineage.ts"
+import type { Bundle, ForkOrigin, SeatTurn, Snapshot, Trace } from "../runner/types.ts"
 
 export type Field =
   | { available: true, value: S.Json }
@@ -18,7 +19,7 @@ export interface Header {
   role: string
   brief: string
   /** Nearest parent first. The specified tick is included in each cut. */
-  lineage: { id: string, tick: number }[]
+  lineage: ForkOrigin[]
   objective: { name: string, higherIsBetter: boolean } | null
   initialScore: number | null
 }
@@ -56,6 +57,8 @@ export interface End {
   turns: number
   settledTicks: number
   calls: number
+  /** Unfinished turns never contribute reward. A later seat may not have begun. */
+  tail: "unsettled" | "not-reached" | null
   finalScore: number | null
   totalReward: number | null
 }
@@ -72,11 +75,9 @@ export function roles(bundle: Bundle): string[] {
   const result = new Set([e.role])
   for (const s of bundle.snapshots) for (const role of Object.keys(s.byRole ?? {})) result.add(role)
   for (const t of e.turns) for (const seat of t.seats ?? []) result.add(seat.role)
-  // A setup failure may predate the first observation.
-  const config = e.actorConfig
-  if (config && typeof config === "object" && "seats" in config && Array.isArray(config.seats)) {
-    for (const s of config.seats) if (s && typeof s.role === "string") result.add(s.role)
-  }
+  // A setup failure may predate the first observation. Config is actor
+  // supplied and cannot establish which roles a world registered.
+  for (const g of e.graders) if (g.role) result.add(g.role)
   return [...result].sort()
 }
 
@@ -102,7 +103,7 @@ export function* trajectory(bundle: Bundle, role: string): Generator<RecordLine>
   const visible = (s?: Snapshot) => multi
     ? s?.byRole && Object.hasOwn(s.byRole, role) ? s.byRole[role] : undefined
     : s?.visible
-  const lineage = e.parent ? [e.parent, ...e.parent.ancestors ?? []].map(({id,tick}) => ({id,tick})) : []
+  const lineage = e.parent ? [e.parent, ...e.parent.ancestors ?? []].map(forkOrigin) : []
   yield {
     type: "episode", format: "terrarium.trajectory", version: 1, id: e.id,
     world: e.world, worldVersion: e.version, scenario: e.scenario.name, scenarioVersion: e.scenario.version,
@@ -130,7 +131,9 @@ export function* trajectory(bundle: Bundle, role: string): Generator<RecordLine>
     }
   }
   const last = e.ticks + 1
-  const partial = turns.has(last) || attempts.has(last) || journal.has(last)
+  const reached = turns.get(last)?.some(t => multi ? t.seats?.some(s => s.role === role) : t.role === role)
+  const partial = reached || attempts.has(last) || journal.has(last)
+  const tail = partial ? "unsettled" : multi && turns.has(last) ? "not-reached" : null
   const length = partial ? last : e.ticks
   let total: number | null = score(0) === null ? null : 0
   for (let tick = 1; tick <= length; tick++) {
@@ -144,13 +147,19 @@ export function* trajectory(bundle: Bundle, role: string): Generator<RecordLine>
     const prior = score(tick - 1), current = settled ? score(tick) : null
     const reward = prior === null || current === null ? null :
       finite(grader?.higherIsBetter ? current - prior : prior - current)
-    total = total === null || reward === null ? null : finite(total + reward)
+    if (settled) total = total === null || reward === null ? null : finite(total + reward)
     const calls = (attempts.get(tick) ?? []).map(project)
     const accepted = calls.filter(c => c.kind === "command" && c.outcome === "accepted")
     const writes = journal.get(tick) ?? []
     const gaps: Round["gaps"] = []
     if (!seat) gaps.push("turn")
-    if (seat && calls.length + Number(boundary === "implicit") < seat.actions) gaps.push("attempts")
+    // Attempts made after EndTurn or exhaustion are logged without being charged.
+    const charged = calls.filter(c => {
+      const error = c.output.available && c.output.value
+      return !(c.outcome === "SeatError" && error && typeof error === "object" && "reason" in error &&
+        (error.reason === "Turn has ended" || error.reason === "Action budget exhausted"))
+    }).length + Number(boundary === "implicit")
+    if (seat && charged !== seat.actions) gaps.push("attempts")
     if (writes.length !== accepted.length || writes.some((w,i) =>
       accepted[i].commandId !== w.commandId || accepted[i].operation !== w.command)) gaps.push("journal")
     const opening = multi
@@ -165,7 +174,7 @@ export function* trajectory(bundle: Bundle, role: string): Generator<RecordLine>
     }
   }
   yield {type: "end", status: e.status, reason: e.reason, turns: length, settledTicks: e.ticks,
-    calls: count, finalScore: score(e.ticks), totalReward: total}
+    calls: count, tail, finalScore: score(e.ticks), totalReward: total}
 }
 
 export function ndjson(bundle: Bundle, role: string): string {

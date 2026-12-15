@@ -1,11 +1,11 @@
 {
-  "episodes": 91,
-  "files": 103,
-  "turns": 630,
-  "reads": 1036,
-  "commands": 993,
+  "episodes": 97,
+  "files": 111,
+  "turns": 657,
+  "reads": 1073,
+  "commands": 1047,
   "gaps": 0,
-  "sha256": "4ebcea3783c953641eacb708bb59cdc3b2152614b3168d5d3529f2210d567451",
+  "sha256": "f93a9716c1c8af11b1f2341c7d6df776f3b8a0548557f881f382bf7361e870ea",
   "samples": [
     {
       "id": "run-ea129ef321adeb0b8093fa6b",
@@ -22,7 +22,8 @@
       "score": -10,
       "reward": -10,
       "status": "completed",
-      "reason": "tick-limit"
+      "reason": "tick-limit",
+      "tail": null
     },
     {
       "id": "durable-almond",
@@ -39,7 +40,147 @@
       "score": 14095,
       "reward": 3175,
       "status": "completed",
-      "reason": "tick-limit"
+      "reason": "tick-limit",
+      "tail": null
+    }
+  ],
+  "tails": [
+    {
+      "id": "delayed",
+      "role": "seller",
+      "turns": 2,
+      "settled": 1,
+      "inherited": 0,
+      "reads": 1,
+      "commands": 2,
+      "duplicates": 0,
+      "rejected": 0,
+      "gaps": 0,
+      "missing": 2,
+      "score": 6300,
+      "reward": 1300,
+      "status": "limited",
+      "reason": "wall-time",
+      "tail": "unsettled"
+    },
+    {
+      "id": "departed",
+      "role": "cobalt",
+      "turns": 3,
+      "settled": 2,
+      "inherited": 0,
+      "reads": 5,
+      "commands": 4,
+      "duplicates": 0,
+      "rejected": 0,
+      "gaps": 0,
+      "missing": 1,
+      "score": -30,
+      "reward": -30,
+      "status": "abandoned",
+      "reason": "client-exit",
+      "tail": "unsettled"
+    },
+    {
+      "id": "departed",
+      "role": "saffron",
+      "turns": 3,
+      "settled": 2,
+      "inherited": 0,
+      "reads": 6,
+      "commands": 6,
+      "duplicates": 0,
+      "rejected": 0,
+      "gaps": 0,
+      "missing": 1,
+      "score": 30,
+      "reward": 30,
+      "status": "abandoned",
+      "reason": "client-exit",
+      "tail": "unsettled"
+    },
+    {
+      "id": "departed",
+      "role": "vendor",
+      "turns": 2,
+      "settled": 2,
+      "inherited": 0,
+      "reads": 4,
+      "commands": 4,
+      "duplicates": 0,
+      "rejected": 0,
+      "gaps": 0,
+      "missing": 0,
+      "score": -60,
+      "reward": -60,
+      "status": "abandoned",
+      "reason": "client-exit",
+      "tail": "not-reached"
+    },
+    {
+      "id": "failed",
+      "role": "operator",
+      "turns": 2,
+      "settled": 1,
+      "inherited": 0,
+      "reads": 3,
+      "commands": 5,
+      "duplicates": 0,
+      "rejected": 0,
+      "gaps": 0,
+      "missing": 1,
+      "score": 10714,
+      "reward": -206,
+      "status": "failed",
+      "reason": "actor-error",
+      "tail": "unsettled"
+    }
+  ],
+  "checked": [
+    {
+      "id": "fork-838447e6e2300f7ca05562e6",
+      "role": "cobalt",
+      "through": 1
+    },
+    {
+      "id": "fork-838447e6e2300f7ca05562e6",
+      "role": "saffron",
+      "through": 1
+    },
+    {
+      "id": "fork-838447e6e2300f7ca05562e6",
+      "role": "vendor",
+      "through": 1
+    },
+    {
+      "id": "fork-795dc322d5427af1203dd868",
+      "role": "assistant",
+      "through": 11
+    },
+    {
+      "id": "fork-d454d6146ff11f4ce465fac1",
+      "role": "assistant",
+      "through": 12
+    },
+    {
+      "id": "fork-1103f88154ea2fa636724486",
+      "role": "responder",
+      "through": 2
+    },
+    {
+      "id": "fork-4cadca4a-6fd3-48f4-bac5-683793d8576b",
+      "role": "operator",
+      "through": 9
+    },
+    {
+      "id": "child",
+      "role": "operator",
+      "through": 1
+    },
+    {
+      "id": "grandchild",
+      "role": "operator",
+      "through": 3
     }
   ]
 }
