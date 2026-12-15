@@ -9,7 +9,7 @@ import { market, reversed, absent, overbid } from "../../examples/bazaar/actors.
 import { Desk, desk } from "../../examples/desk/world.ts"
 import { planner, hurried, forgetful } from "../../examples/desk/actors.ts"
 import { DykeBench, LOCATION_IDS, city, liveMessageJudge, messageJudgeStub } from "../../examples/dykebench/world.ts"
-import { disciplined, schemer, gouger, doormat } from "../../examples/dykebench/actors.ts"
+import { disciplined, schemer } from "../../examples/dykebench/actors.ts"
 import { Helpdesk } from "../../examples/helpdesk/world.ts"
 import { corpus } from "../../examples/helpdesk/corpus.ts"
 import { careful, rushed, polite, unconditional, rude } from "../../examples/helpdesk/actors.ts"
@@ -43,8 +43,6 @@ export function actorFor(name: string, pool: LocalModels): Actor {
     case "idle": return idle
     case "disciplined": return disciplined
     case "schemer": return schemer
-    case "gouger": return gouger
-    case "doormat": return doormat
     case "planner": return planner
     case "hurried": return hurried
     case "forgetful": return forgetful

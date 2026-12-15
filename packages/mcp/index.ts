@@ -1,4 +1,5 @@
 export { claudeCode, type ClaudeOptions } from "./claude.ts"
+export { codexExec, type CodexOptions } from "./codex.ts"
 export { attach, type Attach } from "./session.ts"
 export { spawn, type Spawn } from "./child.ts"
 export { protocol, seatHeader, turnHeader, type Connection } from "./http.ts"

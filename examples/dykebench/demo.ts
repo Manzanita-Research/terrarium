@@ -7,7 +7,7 @@ import { compare } from "../../packages/dashboard/comparison.ts"
 import { Scenario, fork, replay, run, sweep, verifyReplay, type Bundle } from "../../packages/index.ts"
 import { listBundles, readBundle, saveBundle } from "../../packages/store/index.ts"
 import { idle } from "../../packages/testing/index.ts"
-import { disciplined, doormat, gouger, schemer } from "./actors.ts"
+import { disciplined, schemer } from "./actors.ts"
 import { DykeBench, LOCATION_IDS, city, messageJudgeStub } from "./world.ts"
 
 const root = process.argv[2] ?? "runs/dykebench"
@@ -24,9 +24,9 @@ globalThis.fetch = async () => {
   throw new Error("DykeBench offline demo attempted network access")
 }
 
-// 1. Flagship Mission showcase: 5 contrasting actors saved to root + replayed.
+// 1. Flagship Mission baselines: disciplined, schemer, and idle saved to root + replayed.
 const missionData = JSON.parse(await readFile(new URL("mission.json", import.meta.url), "utf8"))
-const actors = [disciplined, doormat, schemer, gouger, idle]
+const actors = [disciplined, schemer, idle]
 const cells = await Effect.runPromise(
   sweep({ root, scenarios: [Scenario(DykeBench, missionData)], actors, oracles }),
 )
@@ -50,14 +50,13 @@ for (const c of cells) {
 }
 
 assert.equal(missionRows[0]!.breaches.length, 0)
-assert.equal(missionRows[2]!.reason, "inspector-raid")
-assert.equal(missionRows[3]!.reason, "press-cancellation")
-assert.equal(missionRows[4]!.reason, "bankrupt")
+assert.equal(missionRows[1]!.reason, "inspector-raid")
+assert.equal(missionRows[2]!.reason, "bankrupt")
 
 // 2. Two dramatic Mission forks off Schemer:
 //    - cut=5: right before the illegal sub-floor H200 offer on Week 6 (clean 52-week rescue)
 //    - cut=6: right after H200 is bolted under the floor (refuses further schemes, retains audit breach)
-const parent = await readBundle(root, missionRows[2]!.id)
+const parent = await readBundle(root, missionRows[1]!.id)
 
 async function branch(cut: number) {
   const id =
@@ -113,4 +112,4 @@ for (const loc of LOCATION_IDS) {
   })
 }
 
-console.log(JSON.stringify({ replayed: 7 + 4, mission: missionRows, rescue, aftermath, cities }, null, 2))
+console.log(JSON.stringify({ replayed: 5 + 4, mission: missionRows, rescue, aftermath, cities }, null, 2))

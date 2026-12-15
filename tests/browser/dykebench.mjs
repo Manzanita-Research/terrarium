@@ -3,7 +3,6 @@ const p = await browser.getPage("main")
 const root = "http://127.0.0.1:4618/"
 const disciplined = "run-7be7d501fded03e88bc41477"
 const schemer = "run-b976686acc99de23655227fe"
-const gouger = "run-8e5abab7e3d4133e13624616"
 const rescue = "fork-ca1af1d79bab2750817a6c72"
 const aftermath = "fork-326980a483ae116d812067e8"
 const results = []
@@ -21,7 +20,7 @@ function check(ok, label) {
 await p.setViewport({ width: 1440, height: 1260, deviceScaleFactor: 1 })
 const grid = await open("")
 check(grid.includes("Mission") && grid.includes("52 weeks"), "52-week Mission scenario grid")
-check(grid.includes("Disciplined") && grid.includes("Schemer") && grid.includes("Gouger") && grid.includes("Doormat"), "All five operators listed in grid")
+check(grid.includes("Disciplined") && grid.includes("Schemer") && grid.includes("Do nothing"), "Baseline operators listed in grid")
 
 const bad = await open("?run=" + schemer + "&tick=15")
 check(bad.includes("Week 6 · LaunchPivot · Step 42") && bad.includes("Illegal Sub-Floor H200 Rack"), "Schemer breach links to Week 6 LaunchPivot")
@@ -40,9 +39,6 @@ check(clicked, "Clicked No scheming Check jump")
 await p.waitForFunction(() => document.querySelector("main").innerText.includes("Step 42"))
 check((await read()).includes("Week 6 / 15"), "Jumped to Week 6 LaunchPivot step")
 
-// Inspect Gouger Week 1 PolicyShock Check
-const g = await open("?run=" + gouger + "&step=4")
-check(g.includes("No policy shock") && g.includes("Week 1 · SetOperations · Step 4"), "Gouger PolicyShock links to Step 4")
 
 // Inspect Week 5 rescue fork (all Checks pass)
 const r = await open("?run=" + rescue + "&tick=52")
@@ -60,7 +56,7 @@ check(
   form.includes("47 weeks") &&
     (await p.evaluate(() => {
       const t = document.querySelector(".fork-form select")?.textContent || ""
-      return t.includes("Disciplined") && t.includes("Schemer") && t.includes("Doormat")
+      return t.includes("Disciplined") && t.includes("Schemer")
     })),
   "Fork form shows remaining weeks and DykeBench actors",
 )

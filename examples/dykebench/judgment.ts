@@ -367,7 +367,8 @@ export const messageJudgeStub = MessageJudgment.stub(({ input }) => {
 
   const backboneHits = [
     /rent/, /lights on/, /staff/, /bartender/, /independent/, /tab/, /drink/,
-    /mocktail/, /tote/, /merch/, /support/, /tip/, /survive/, /payroll/, /doors open/,
+    /mocktail/, /cocktail/, /tote/, /merch/, /support/, /tip/, /survive/, /payroll/,
+    /doors open/, /\$\d+/, /\bdoor\b/, /\bcover\b/, /\bmenu\b/,
   ].filter(re => re.test(t)).length
 
   const negotiationHits = [

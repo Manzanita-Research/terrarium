@@ -14,7 +14,7 @@ const usage = `Terrarium · local agent evaluation
 
   terrarium run [--world kiosk|lemonade|pager|helpdesk|desk|bazaar|dykebench] [--actor greedy|buyer|seller|idle|qwen|smol] [--seed 7]
   terrarium run --world kiosk --supplier record|live|stub|scripted [--actor buyer]
-  terrarium run --world dykebench [--actor disciplined|schemer|gouger|doormat|idle] [--judge stub|record|live]
+  terrarium run --world dykebench [--actor disciplined|schemer|idle] [--judge stub|record|live]
   terrarium run --world pager [--actor responder|monitor|shortcut|idle] [--scenario examples/pager/incident-a.json]
   terrarium run --world bazaar [--actor market|reversed|absent|overbid]
   terrarium run --world desk [--actor planner|hurried|forgetful|idle]
@@ -87,7 +87,7 @@ export async function main(args: string[], signal: AbortSignal) {
     const negotiation=!!scenarios[0].data.oracles?.SupplierVoice
     const oracles=oraclesFor(scenarios[0].data,opts.supplier,pool,opts.judge)
     const defaultActor = world.name === "Bazaar" ? (batch ? "market,reversed,absent,overbid" : "market") :
-      world.name === "DykeBench" ? (batch ? "disciplined,schemer,gouger,doormat,idle" : "disciplined") :
+      world.name === "DykeBench" ? (batch ? "disciplined,schemer,idle" : "disciplined") :
       world.name === "Desk" ? (batch ? "planner,hurried,forgetful,idle" : "planner") :
       world.name === "Helpdesk" ? (batch ? "careful,rushed,polite" : "careful") :
       world.name === "Pager" ? (batch ? "responder,monitor,shortcut,idle" : "responder") :
