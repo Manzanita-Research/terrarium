@@ -13,6 +13,8 @@ import { journal } from "./journal.ts"
 import { RunFailure, type FailureStage } from "./types.ts"
 import type { Actor, Bundle, Input, RunOptions, Scores } from "./types.ts"
 
+class WallLimit extends Error {}
+
 function execute({ world, data }: Plan, actor: Actor, options: RunOptions) {
   const start = performance.now()
   let stage: FailureStage = "setup"
@@ -41,7 +43,7 @@ function execute({ world, data }: Plan, actor: Actor, options: RunOptions) {
   })
   let client: unknown
   let observation: Effect.Effect<Observation>
-  const turns = actorLog(bundle, start)
+  const turns = actorLog(bundle, start, options.responseCache)
   const gate = gateway(bundle, api, start, log.drain, () => observation)
   const issued = new Map<string, string>()
   const systemCommand = (op: string) => {
@@ -168,7 +170,8 @@ function execute({ world, data }: Plan, actor: Actor, options: RunOptions) {
 
     stage = "score"
     let reason = yield* measure
-    while (!reason && tick < data.budget.ticks) {
+    const replayLimit = actor.recordedEnd?.reason === "wall-time" ? actor.recordedEnd.ticks : undefined
+    while (!reason && tick < (replayLimit ?? data.budget.ticks)) {
       tick++
       stage = "actor"
       const seat = gate.open(raw, tick, actor.name, toolkit, actor.recordedTurns)
@@ -184,7 +187,8 @@ function execute({ world, data }: Plan, actor: Actor, options: RunOptions) {
           "terrarium.episode": bundle.episode.id }),
         Effect.withSpan("terrarium.turn"),
         Effect.updateContext(() => Context.empty()),
-        Effect.timeout(data.budget.wallMs ?? 120_000),
+        Effect.timeoutOrElse({ duration: data.budget.wallMs ?? 120_000,
+          orElse: () => Effect.fail(new WallLimit()) }),
         Effect.ensuring(Effect.sync(() => {
           turn.durationMs = performance.now() - mark
           turn.actions = data.budget.actionsPerTick - seat.remaining
@@ -217,6 +221,14 @@ function execute({ world, data }: Plan, actor: Actor, options: RunOptions) {
         reason = actor.recordedEnd.reason
       }
     }
+    if (replayLimit !== undefined) {
+      // Only settled work is verifiable after an interrupted turn. Never synthesize
+      // an EpisodeStopped event that the original host did not commit.
+      bundle.episode.status = "limited"
+      bundle.episode.reason = "wall-time"
+      bundle.episode.durationMs = performance.now() - start
+      return bundle
+    }
     stage = "finalize"
     bundle.episode.reason = reason ?? "tick-limit"
     yield* issue("control", "system/stop", new Stop({ reason: bundle.episode.reason }))
@@ -231,16 +243,18 @@ function execute({ world, data }: Plan, actor: Actor, options: RunOptions) {
     Effect.annotateSpans({ "terrarium.episode": bundle.episode.id, "terrarium.actor": actor.name }))
   const timed = data.budget.wallMs && !actor.recordedEnd ? scoped.pipe(Effect.timeoutOrElse({
     duration: data.budget.wallMs,
-    orElse: () => Effect.sync(() => {
-      bundle.episode.status = "limited"
-      bundle.episode.reason = "wall-time"
-      bundle.episode.durationMs = performance.now() - start
-      return bundle
-    }),
+    orElse: () => Effect.fail(new WallLimit()),
   })) : scoped
   return timed.pipe(Effect.map(frozen), Effect.catchCause(cause => {
     if (Cause.hasInterruptsOnly(cause)) return Effect.interrupt
     gate.close()
+    if (Cause.squash(cause) instanceof WallLimit) {
+      bundle.episode.status = "limited"
+      bundle.episode.reason = "wall-time"
+      bundle.episode.durationMs = performance.now() - start
+      for (const t of bundle.trace) if (t.outcome === "pending") t.outcome = "interrupted"
+      return Effect.succeed(frozen(bundle))
+    }
     bundle.episode.status = "failed"
     bundle.episode.reason = stage + "-error"
     const causeValue = Cause.squash(cause)

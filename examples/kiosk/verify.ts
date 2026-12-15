@@ -16,10 +16,25 @@ for (const entry of inventory) {
   const b = await readBundle(root, entry.id)
   const e = b.episode
   const actor = e.actorConfig as { type: string }
-  if (!(e.actor === "greedy" || actor?.type === "native") || e.scenario.budget.ticks !== 200) continue
+  if (!(e.actor === "greedy" || actor?.type === "native") || e.scenario.budget.ticks !== 200 ||
+      e.scenario.budget.tokens !== 1_000_000 || "parent" in e || e.epoch !== 1 || e.scenario.seed > 5 ||
+      e.scenario.seed < 1) continue
   assert.equal(e.status, "completed")
   await Effect.runPromise(replay(Kiosk, b))
+  let priorTurns = 0, visibleRejections = 0
   if (actor.type === "native") {
+    const requests = b.trace.filter(t => t.kind === "model" && t.outcome === "accepted")
+    for (const row of requests.slice(1)) {
+      const input = (row.provider as { request: { messages: { content: string }[] } }).request.messages
+      const wire = input.map(m => m.content).join("\n")
+      assert.ok(wire.includes("Turn " + (row.tick - 1) + " ·"), "Missing prior turn at " + row.step)
+      priorTurns++
+      for (const prior of b.trace.filter(t => t.tick === row.tick - 1 && t.kind === "action" &&
+        !["duplicate", "accepted"].includes(t.outcome))) {
+        assert.ok(wire.includes(prior.outcome), "Missing tool error at " + row.step)
+        visibleRejections++
+      }
+    }
     const played = await Effect.runPromise(run(Scenario(Kiosk, e.scenario), nativeReplay(b)))
     verifyReplay(b, played)
     assert.equal(metrics(played).actor.calls, 0)
@@ -29,7 +44,7 @@ for (const entry of inventory) {
   rows.push({ id: e.id, actor: e.actor, seed: e.scenario.seed, epoch: e.epoch, ticks: e.ticks, reason: e.reason,
     ...b.scores.final, cashCents: last.dashboard.cashCents, attempts: info.attempts, rejections: info.rejections,
     input: info.actor.input, output: info.actor.output, apiUsd: info.actor.usd, worldCalls: info.world.calls,
-    events: b.events.length, inferenceCalls: info.actor.calls, durationMs: Math.round(e.durationMs),
+    priorTurns, visibleRejections, events: b.events.length, inferenceCalls: info.actor.calls, durationMs: Math.round(e.durationMs),
     journal: "matched", providerPlayback: actor.type === "native" ? "matched" : "n/a" })
 }
 assert.equal(calls, 0)

@@ -17,7 +17,7 @@ const usage = `Terrarium · local agent evaluation
 
 Use --root runs for episode directories. --scenario reads a scenario JSON file.
 Budget overrides are --ticks N --actions N --tokens N --wall MS.
-Local models require npm run models or an existing --models DIR. Interrupted sweeps resume by cell ID.`
+Local models require npm run models or an existing --models DIR. Interrupted sweeps resume by cell ID. Use --retry-failed to retry failed cells.`
 const str = { type: "string" } as const
 const flag = { type: "boolean" } as const
 const print = (value: unknown) => console.log(JSON.stringify(value, null, 2))
@@ -25,7 +25,7 @@ export async function main(args: string[], signal: AbortSignal) {
   const { values: opts, positionals: [command, id, ...extra] } = parseArgs({ args, allowPositionals: true, options: {
     help: flag, world: str, actor: str, actors: str, scenario: str, seed: str, seeds: str, epochs: str,
     root: str, models: str, native: flag, ticks: str, actions: str, tokens: str, wall: str, concurrency: str,
-    prices: str, quiet: flag,
+    prices: str, quiet: flag, "retry-failed": flag,
   } })
   if (opts.help || !command) return console.log(usage)
   if (extra.length) throw new Error(usage)
@@ -46,6 +46,7 @@ export async function main(args: string[], signal: AbortSignal) {
       const copy = await Effect.runPromise(path, { signal })
       verifyReplay(bundle, copy)
       return print({ id, replay: opts.native ? "model recording matched" : "journal matched",
+        scope: bundle.episode.reason === "wall-time" ? "settled prefix" : "episode",
         ticks: copy.episode.ticks, events: copy.events.length, scores: copy.scores.final })
     }
     const batch = command === "sweep"
@@ -60,7 +61,7 @@ export async function main(args: string[], signal: AbortSignal) {
     const concurrency = integer(opts.concurrency ?? "1")
     if (!batch && actors.length * scenarios.length * epochs !== 1) throw new Error("Use sweep for multiple cells")
     const cells = await Effect.runPromise(sweep({
-      root, actors, scenarios, epochs, concurrency, onCell: cell => {
+      root, actors, scenarios, epochs, concurrency, retryFailed: opts["retry-failed"], onCell: cell => {
         if (!opts.quiet) console.error(cell.id, cell.actor, "seed", cell.seed, cell.reason, cell.skipped ? "(kept)" : "")
       },
     }), { signal })

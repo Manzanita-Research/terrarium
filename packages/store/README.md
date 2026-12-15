@@ -39,3 +39,7 @@ Readers derive paths locally and check the manifest, record shapes, nondecreasin
 Use a local filesystem with atomic same-directory rename. This protocol handles process interruption without promising power-loss durability. Give each ID one active worker. The marker supports resumption and provides no lease. Independent IDs can run concurrently. Dashboard scans can span multiple publications. Use a trusted parent path and keep other processes from swapping directories during access. The store rejects symlinks at the root, episode and snapshots directories and at files it reads.
 
 Run the local store tests with `node --import tsx --test tests/store.test.ts`.
+
+## Native recovery
+
+The sweep writes recorded responses to an episode-specific hidden directory before dispatching their tools. Each record carries a digest and the exact public prompt. The directory is cleared after successful or limited publication. A restarted cell reconstructs its world from scratch, reusing a recorded response only when the position, model and prompt match. A mismatch fails visibly. A request interrupted before recording may still be repeated. Keep the runs directory private because prompts and tool results are part of the research record.

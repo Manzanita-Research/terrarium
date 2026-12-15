@@ -68,9 +68,10 @@ test("failed cells stay visible and retryable. Summary excludes incomplete score
   assert.deepEqual(broken.map(c => c.status), ["failed"])
   assert.equal((await readBundle(root, broken[0].id)).episode.reason, "actor-error")
   assert.equal(summary(broken, "netWorth")[0].n, 0)
-  assert.equal(summary(broken, "netWorth")[0].incomplete, 1)
+  assert.equal(summary(broken, "netWorth")[0].failed, 1)
   failing = false
-  const recovered = await Effect.runPromise(sweep(jobs))
+  assert.equal((await Effect.runPromise(sweep(jobs)))[0].skipped, true)
+  const recovered = await Effect.runPromise(sweep({ ...jobs, retryFailed: true }))
   assert.equal(recovered[0].status, "completed")
   assert.equal(recovered[0].id, broken[0].id)
   assert.equal(summary(recovered, "netWorth")[0].mean, 9920)
@@ -79,4 +80,18 @@ test("failed cells stay visible and retryable. Summary excludes incomplete score
   })
   assert.equal(distribution([1]).stderr, null)
   assert.equal(distribution([]).mean, null)
+})
+
+test("local models sharing a worker cannot overlap even at concurrency three", async t => {
+  const root = await temp(t)
+  const resource = {}
+  let active = 0, peak = 0
+  const actor: Actor = { name: "local", exclusiveResource: resource, play: seat => Effect.gen(function* () {
+    peak = Math.max(peak, ++active)
+    yield* Effect.yieldNow
+    active--
+    yield* seat.endTurn
+  }) }
+  await Effect.runPromise(sweep({ root, actors: [actor], scenarios: [1, 2, 3].map(n => kiosk(n, 1)), concurrency: 3 }))
+  assert.equal(peak, 1)
 })

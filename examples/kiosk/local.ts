@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto"
 import { Effect, Layer, Stream } from "effect"
 import { AiError, LanguageModel, type Prompt, type Response } from "effect/ai"
 import { Context, native, RecordExchange, json } from "../../packages/index.ts"
@@ -31,8 +32,12 @@ export function parseAction(line: string, id: string): Response.ToolCallPartEnco
 }
 function messages(prompt: Prompt.Prompt): Message[] {
   return prompt.content.map(m => m.role === "system" ? { role: "system", content: m.content + "\n" + format } :
-    { role: m.role === "assistant" ? "assistant" : "user", content: m.content.map(p => p.type === "text" ?
-      p.text : JSON.stringify(p)).join("\n") })
+    { role: m.role === "assistant" ? "assistant" : "user", content: m.content.map(p => {
+      if (p.type === "text") return p.text
+      if (p.type === "tool-call") return p.name + " " + JSON.stringify(p.params)
+      if (p.type === "tool-result") return p.name + (p.isFailure ? " rejected " : " accepted ") + JSON.stringify(p.result)
+      return JSON.stringify(p)
+    }).join("\n") })
 }
 
 export function localActor(id: LocalId, pool: LocalModels) {
@@ -50,8 +55,11 @@ export function localActor(id: LocalId, pool: LocalModels) {
       const { usage, model, choices, system_fingerprint } = reply
       record(json({ request, response: { model, choices, usage, system_fingerprint } }))
       const text = choices[0].message.content.trim()
-      const day = request.messages.findLast(m => m.content.startsWith("Turn "))?.content.split(" ")[1]
-      const parts: Response.PartEncoded[] = text.split("\n").map((line, i) => parseAction(line, "d" + day + "-" + i))
+      const turn = request.messages.findLastIndex(m => m.content.startsWith("Turn "))
+      const day = request.messages[turn]?.content.split(" ")[1]
+      const step = request.messages.slice(turn).filter(m => m.role === "assistant").length
+      const parts: Response.PartEncoded[] = text.split("\n").map((line, i) =>
+        parseAction(line, "d" + day + "-" + step + "-" + i))
       if (parts.some(p => p.type === "tool-call" && !tools.some(t => t.name === p.name))) {
         throw new Error("Incompatible Kiosk role surface")
       }
@@ -63,9 +71,10 @@ export function localActor(id: LocalId, pool: LocalModels) {
     }),
     streamText: () => Stream.empty,
   }))
-  return native({
-    id: info.model, model, context: Context.window(800), initialReads: [{ view: "Dashboard", key: "one" }],
+  const code = createHash("sha256").update([format, grammar, parseAction, messages].join("\n")).digest("hex")
+  return { ...native({
+    id: info.model, model, context: Context.window(900, 1), initialReads: [{ view: "Dashboard", key: "one" }],
     maxStepsPerTurn: 1, retries: 1,
-    settings: { version: "kiosk-text-1", ...info, ...settings },
-  })
+    settings: { version: "kiosk-text-2", code, format, ...info, ...settings },
+  }), exclusiveResource: pool }
 }

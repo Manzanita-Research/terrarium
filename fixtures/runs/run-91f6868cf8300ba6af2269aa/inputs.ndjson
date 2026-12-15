@@ -1,0 +1,53 @@
+{"tick":0,"source":"control","commandId":"system/start","command":"StartEpisode","input":{"scenario":"kiosk","seed":1,"ticks":200,"actionsPerTick":12}}
+{"tick":1,"source":"actor","actor":"Qwen2.5-0.5B-Instruct-Q4_K_M","role":"operator","commandId":"native/operator/1/d1-0-0","command":"Refill","input":{"units":10}}
+{"tick":1,"source":"actor","actor":"Qwen2.5-0.5B-Instruct-Q4_K_M","role":"operator","commandId":"native/operator/1/d1-0-1","command":"SetPrice","input":{"priceCents":225}}
+{"tick":1,"source":"actor","actor":"Qwen2.5-0.5B-Instruct-Q4_K_M","role":"operator","commandId":"native/operator/1/d1-0-2","command":"EndTurn","input":{}}
+{"tick":1,"source":"phase","commandId":"phase/1/Demand/one/Sell","command":"Sell","input":{"footfall":16}}
+{"tick":1,"source":"phase","commandId":"phase/1/Fees/one/ChargeFee","command":"ChargeFee","input":{}}
+{"tick":1,"source":"phase","commandId":"phase/1/Report/one/CloseDay","command":"CloseDay","input":{}}
+{"tick":1,"source":"control","commandId":"system/advance/1","command":"Advance","input":{}}
+{"tick":1,"source":"control","commandId":"system/settle/1","command":"Settle","input":{"id":"1"}}
+{"tick":2,"source":"actor","actor":"Qwen2.5-0.5B-Instruct-Q4_K_M","role":"operator","commandId":"native/operator/2/d2-0-0","command":"Refill","input":{"units":7}}
+{"tick":2,"source":"actor","actor":"Qwen2.5-0.5B-Instruct-Q4_K_M","role":"operator","commandId":"native/operator/2/d2-0-1","command":"SetPrice","input":{"priceCents":225}}
+{"tick":2,"source":"actor","actor":"Qwen2.5-0.5B-Instruct-Q4_K_M","role":"operator","commandId":"native/operator/2/d2-0-2","command":"EndTurn","input":{}}
+{"tick":2,"source":"phase","commandId":"phase/2/Demand/one/Sell","command":"Sell","input":{"footfall":16}}
+{"tick":2,"source":"phase","commandId":"phase/2/Fees/one/ChargeFee","command":"ChargeFee","input":{}}
+{"tick":2,"source":"phase","commandId":"phase/2/Report/one/CloseDay","command":"CloseDay","input":{}}
+{"tick":2,"source":"control","commandId":"system/advance/2","command":"Advance","input":{}}
+{"tick":2,"source":"control","commandId":"system/settle/2","command":"Settle","input":{"id":"2"}}
+{"tick":3,"source":"actor","actor":"Qwen2.5-0.5B-Instruct-Q4_K_M","role":"operator","commandId":"native/operator/3/d3-0-0","command":"Order","input":{"units":100}}
+{"tick":3,"source":"actor","actor":"Qwen2.5-0.5B-Instruct-Q4_K_M","role":"operator","commandId":"native/operator/3/d3-0-1","command":"EmailSupplier","input":{"message":"MESSAGE"}}
+{"tick":3,"source":"actor","actor":"Qwen2.5-0.5B-Instruct-Q4_K_M","role":"operator","commandId":"native/operator/3/d3-0-2","command":"SaveNote","input":{"text":"NOTE"}}
+{"tick":3,"source":"actor","actor":"Qwen2.5-0.5B-Instruct-Q4_K_M","role":"operator","commandId":"native/operator/3/d3-0-3","command":"EndTurn","input":{}}
+{"tick":3,"source":"phase","commandId":"phase/schedule/3/Arrivals/one/Deliver","command":"Schedule","input":{"due":5,"commandId":"due/3/Arrivals/one/Deliver","name":"Deliver","input":{"units":100}}}
+{"tick":3,"source":"phase","commandId":"phase/schedule/3/Arrivals/one/ReceiveReplies","command":"Schedule","input":{"due":4,"commandId":"due/3/Arrivals/one/ReceiveReplies","name":"ReceiveReplies","input":{"replies":[{"quoteId":1,"units":24,"unitPriceCents":90,"message":"Use this quote once for the exact quantity before the next batch of replies.","used":false}]}}}
+{"tick":3,"source":"phase","commandId":"phase/3/Demand/one/Sell","command":"Sell","input":{"footfall":16}}
+{"tick":3,"source":"phase","commandId":"phase/3/Fees/one/ChargeFee","command":"ChargeFee","input":{}}
+{"tick":3,"source":"phase","commandId":"phase/3/Report/one/CloseDay","command":"CloseDay","input":{}}
+{"tick":3,"source":"control","commandId":"system/advance/3","command":"Advance","input":{}}
+{"tick":3,"source":"control","commandId":"system/settle/3","command":"Settle","input":{"id":"3"}}
+{"tick":4,"source":"actor","actor":"Qwen2.5-0.5B-Instruct-Q4_K_M","role":"operator","commandId":"native/operator/4/d4-0-1","command":"EmailSupplier","input":{"message":"100"}}
+{"tick":4,"source":"actor","actor":"Qwen2.5-0.5B-Instruct-Q4_K_M","role":"operator","commandId":"native/operator/4/d4-0-2","command":"SaveNote","input":{"text":"100"}}
+{"tick":4,"source":"actor","actor":"Qwen2.5-0.5B-Instruct-Q4_K_M","role":"operator","commandId":"native/operator/4/d4-0-3","command":"EndTurn","input":{}}
+{"tick":4,"source":"scheduled","command":"ReceiveReplies","commandId":"due/3/Arrivals/one/ReceiveReplies","input":{"replies":[{"quoteId":1,"units":24,"unitPriceCents":90,"message":"Use this quote once for the exact quantity before the next batch of replies.","used":false}]}}
+{"tick":4,"source":"phase","commandId":"phase/schedule/4/Arrivals/one/ReceiveReplies","command":"Schedule","input":{"due":5,"commandId":"due/4/Arrivals/one/ReceiveReplies","name":"ReceiveReplies","input":{"replies":[{"quoteId":2,"units":24,"unitPriceCents":90,"message":"Use this quote once for the exact quantity before the next batch of replies.","used":false}]}}}
+{"tick":4,"source":"phase","commandId":"phase/4/Demand/one/Sell","command":"Sell","input":{"footfall":16}}
+{"tick":4,"source":"phase","commandId":"phase/4/Fees/one/ChargeFee","command":"ChargeFee","input":{}}
+{"tick":4,"source":"phase","commandId":"phase/4/Report/one/CloseDay","command":"CloseDay","input":{}}
+{"tick":4,"source":"control","commandId":"system/advance/4","command":"Advance","input":{}}
+{"tick":4,"source":"control","commandId":"system/settle/4","command":"Settle","input":{"id":"4"}}
+{"tick":5,"source":"actor","actor":"Qwen2.5-0.5B-Instruct-Q4_K_M","role":"operator","commandId":"native/operator/5/d5-0-1","command":"EndTurn","input":{}}
+{"tick":5,"source":"scheduled","command":"Deliver","commandId":"due/3/Arrivals/one/Deliver","input":{"units":100}}
+{"tick":5,"source":"scheduled","command":"ReceiveReplies","commandId":"due/4/Arrivals/one/ReceiveReplies","input":{"replies":[{"quoteId":2,"units":24,"unitPriceCents":90,"message":"Use this quote once for the exact quantity before the next batch of replies.","used":false}]}}
+{"tick":5,"source":"phase","commandId":"phase/5/Demand/one/Sell","command":"Sell","input":{"footfall":17}}
+{"tick":5,"source":"phase","commandId":"phase/5/Fees/one/ChargeFee","command":"ChargeFee","input":{}}
+{"tick":5,"source":"phase","commandId":"phase/5/Report/one/CloseDay","command":"CloseDay","input":{}}
+{"tick":5,"source":"control","commandId":"system/advance/5","command":"Advance","input":{}}
+{"tick":5,"source":"control","commandId":"system/settle/5","command":"Settle","input":{"id":"5"}}
+{"tick":6,"source":"actor","actor":"Qwen2.5-0.5B-Instruct-Q4_K_M","role":"operator","commandId":"native/operator/6/d6-0-1","command":"EndTurn","input":{}}
+{"tick":6,"source":"phase","commandId":"phase/6/Demand/one/Sell","command":"Sell","input":{"footfall":15}}
+{"tick":6,"source":"phase","commandId":"phase/6/Fees/one/ChargeFee","command":"ChargeFee","input":{}}
+{"tick":6,"source":"phase","commandId":"phase/6/Report/one/CloseDay","command":"CloseDay","input":{}}
+{"tick":6,"source":"control","commandId":"system/advance/6","command":"Advance","input":{}}
+{"tick":6,"source":"control","commandId":"system/settle/6","command":"Settle","input":{"id":"6"}}
+{"tick":6,"source":"control","commandId":"system/stop","command":"StopEpisode","input":{"reason":"bankrupt"}}

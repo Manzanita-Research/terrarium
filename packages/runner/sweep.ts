@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto"
-import { Effect, Result } from "effect"
+import { Effect, Result, Semaphore } from "effect"
 import { canonical, json, type Plan } from "../core/index.ts"
-import { listBundles, markRunning, readBundle, saveBundle } from "../store/index.ts"
+import { listBundles, markRunning, readBundle, responseCache, saveBundle } from "../store/index.ts"
 import { distribution } from "./metrics.ts"
 import { run } from "./run.ts"
 import type { Actor, Bundle, Scores } from "./types.ts"
@@ -12,6 +12,7 @@ export interface Matrix {
   epochs?: number
   concurrency?: number
   root: string
+  retryFailed?: boolean
   onCell?: (cell: Cell) => void
 }
 export interface Cell {
@@ -56,7 +57,8 @@ export function sweep(options: Matrix) {
     const jobs = matrix(options)
     const stored = yield* Effect.tryPromise(() => listBundles(root))
     const prior = new Map(stored.map(r => [r.id, r]))
-    return yield* Effect.forEach(jobs, ({ plan, actor, epoch, id }) => Effect.gen(function* () {
+    const locks = new Map<object, ReturnType<typeof Semaphore.makeUnsafe>>()
+    const work = ({ plan, actor, epoch, id }: typeof jobs[number]) => Effect.gen(function* () {
       const prev = prior.get(id)
       const result = (status: Cell["status"], reason: string, skipped: boolean, ticks = 0, scores: Scores = {}) => {
         const cell: Cell = { id, actor: actor.name, epoch, seed: plan.data.seed, scenario: plan.data.name,
@@ -67,20 +69,32 @@ export function sweep(options: Matrix) {
       if (prev?.status === "corrupt" || prev?.status === "unsupported") {
         return result(prev.status, prev.error ?? "unreadable", true)
       }
-      if (prev?.status === "ready" && ["completed", "limited"].includes(prev.episode!.status)) {
+      if (prev?.status === "ready" && (["completed", "limited"].includes(prev.episode!.status) ||
+          (!options.retryFailed && prev.episode!.status === "failed"))) {
         const { episode, scores } = yield* Effect.tryPromise(() => readBundle(root, id))
         return result(episode.status, episode.reason, true, episode.ticks, scores.final)
       }
       const marker = pending(plan, actor, epoch, id)
       yield* Effect.tryPromise(() => markRunning(root, marker))
-      const attempted = yield* run(plan, actor, { id, epoch }).pipe(Effect.result)
+      const cache = responseCache(root, id)
+      const attempted = yield* run(plan, actor, { id, epoch, responseCache: cache }).pipe(Effect.result)
       const bundle: Bundle = Result.isSuccess(attempted) ? attempted.success : attempted.failure.bundle ?? {
         episode: { ...marker, status: "failed", reason: "setup-error" },
         snapshots: [], inputs: [], events: [], scores: { curve: [], final: {} }, trace: [],
       }
       yield* Effect.tryPromise(() => saveBundle(root, bundle))
+      if (bundle.episode.status === "completed" || bundle.episode.status === "limited") {
+        yield* Effect.tryPromise(() => cache.clear())
+      }
       return result(bundle.episode.status, bundle.episode.reason, false, bundle.episode.ticks, bundle.scores.final)
-    }), { concurrency })
+    })
+    return yield* Effect.forEach(jobs, job => {
+      const resource = job.actor.exclusiveResource
+      if (!resource) return work(job)
+      const lock = locks.get(resource) ?? Semaphore.makeUnsafe(1)
+      locks.set(resource, lock)
+      return lock.withPermits(1)(work(job))
+    }, { concurrency })
   })
 }
 
@@ -89,7 +103,10 @@ export function summary(cells: readonly Cell[], grader: string) {
     const samples = group.filter(c => c.status === "completed" && typeof c.scores[grader] === "number")
     return {
       scenario: group[0].scenario, actor: group[0].actor, grader, planned: group.length,
-      incomplete: group.length - samples.length, ...distribution(samples.map(c => Number(c.scores[grader]))),
+      limited: group.filter(c => c.status === "limited").length,
+      failed: group.filter(c => c.status === "failed").length,
+      incomplete: group.filter(c => !["completed", "limited", "failed"].includes(c.status)).length,
+      ...distribution(samples.map(c => Number(c.scores[grader]))),
     }
   })
 }

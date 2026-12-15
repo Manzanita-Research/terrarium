@@ -131,8 +131,8 @@ test("scripted preflight failures are charged and never dispatch. A client exit 
   assert.deepEqual(runA.trace.map(t => t.outcome), ["SeatError", "SeatError"])
 })
 
-test("offline CPU recording is a golden native and journal replay", async () => {
-  const b = await readBundle("fixtures/runs", "run-6600f075b41b620358f172e4")
+test("the original stateless pilot remains replayable after upgrading context", async () => {
+  const b = await readBundle("fixtures/pilot", "run-6600f075b41b620358f172e4")
   assert.equal(b.episode.ticks, 19)
   assert.equal(b.episode.reason, "bankrupt")
   const rejected = b.trace[54]
@@ -144,4 +144,100 @@ test("offline CPU recording is a golden native and journal replay", async () => 
   const played = await Effect.runPromise(run(Scenario(Kiosk, b.episode.scenario), nativeReplay(b)))
   verifyReplay(b, played)
   assert.equal(metrics(played).actor.calls, 0)
+})
+
+test("invalid scripted payloads are traced before RPC decoding and charged exactly once", async () => {
+  const a = await Effect.runPromise(run(kiosk(1, 1), scripted("Malformed", Operator, seat => Effect.gen(function* () {
+    for (const input of [{ units: "3" }, { units: 3.4 }, { units: 1, unexpected: true }]) {
+      yield* Effect.flip(seat.send({ _tag: "Order", ...input }))
+    }
+    yield* Effect.flip(seat.read("Dashboard", 7 as unknown as string))
+    assert.equal(seat.remaining, 8)
+  }))))
+  assert.deepEqual(a.trace.filter(r => r.kind !== "system").map(t => t.outcome), Array(4).fill("SeatError"))
+  assert.equal(a.inputs.some(i => i.command === "Order"), false)
+})
+
+test("the shipped daily CPU profile sends the prior rejection to the model", async () => {
+  const { localActor } = await import("../examples/kiosk/local.ts")
+  const { LocalModels, weights } = await import("../packages/local/runtime.ts")
+  const requests: string[] = []
+  class Inspect extends LocalModels {
+    override async complete(id: "qwen" | "smol", body: import("../packages/local/runtime.ts").Request) {
+      requests.push(JSON.stringify(body.messages))
+      return { choices: [{ message: { content: "Order 100\nEndTurn" }, finish_reason: "stop" }],
+        model: weights[id].model, usage: { prompt_tokens: 550, completion_tokens: 5 }, system_fingerprint: "mock" }
+    }
+  }
+  const b = await Effect.runPromise(run(kiosk(1, 3), localActor("smol", new Inspect())))
+  assert.equal(requests.length, 3)
+  assert.doesNotMatch(requests[0], /InsufficientFunds/)
+  assert.match(requests[1], /rejected.*InsufficientFunds/)
+  assert.match(requests[2], /rejected.*InsufficientFunds/)
+  assert.equal(metrics(b).rejections, 3)
+})
+
+test("both forms of replay stop at the last settled day after a wall timeout", async () => {
+  let n = 0
+  const layer = Layer.effect(LanguageModel.LanguageModel, LanguageModel.make({
+    generateText: () => ++n === 1 ? Effect.succeed([order, end, finish]) : Effect.never,
+    streamText: () => Stream.empty,
+  }))
+  const p = kiosk(5, 3)
+  const plan = Scenario(Kiosk, { ...p.data, budget: { ...p.data.budget, wallMs: 300 } })
+  const b = await Effect.runPromise(run(plan, native({ id: "blocked", model: layer })))
+  assert.equal(b.episode.reason, "wall-time")
+  assert.equal(b.episode.ticks, 1)
+  assert.equal(n, 2)
+  assert.equal(b.trace.at(-1)?.outcome, "interrupted")
+  const fresh = await Effect.runPromise(replay(Kiosk, b))
+  const nativeCopy = await Effect.runPromise(run(plan, nativeReplay(b)))
+  for (const result of [fresh, nativeCopy]) {
+    verifyReplay(b, result)
+    assert.equal(result.episode.ticks, 1)
+    assert.equal(result.episode.status, "limited")
+    assert.equal(result.events.length, b.snapshots[1].eventCount)
+  }
+  assert.equal(n, 2)
+})
+
+test("a canceled native cell reuses committed responses, then reconciles a single order", async t => {
+  const { sweep } = await import("../packages/index.ts")
+  const { readdir } = await import("node:fs/promises")
+  const root = await mkdtemp(join(tmpdir(), "terrarium-responses-"))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  const controller = new AbortController()
+  const requests: number[] = []
+  const layer = Layer.effect(LanguageModel.LanguageModel, LanguageModel.make({
+    generateText: ({ prompt }) => Effect.suspend(() => {
+      const day = Number(Array.from(JSON.stringify(prompt.content).matchAll(/Turn (\d+) ·/g)).at(-1)![1])
+      requests.push(day)
+      if (requests.length === 2) { controller.abort(); return Effect.never }
+      return Effect.succeed(day === 1 ? [order, end, finish] : [end, finish])
+    }), streamText: () => Stream.empty,
+  }))
+  const job = { root, scenarios: [kiosk(3, 3)], actors: [native({ id: "interrupted", model: layer })] }
+  await assert.rejects(Effect.runPromise(sweep(job), { signal: controller.signal }))
+  assert.ok((await readdir(root)).some(f => f.startsWith(".responses-")))
+  const [cell] = await Effect.runPromise(sweep(job))
+  assert.equal(cell.status, "completed")
+  assert.deepEqual(requests, [1, 2, 2, 3])
+  const result = await readBundle(root, cell.id)
+  assert.equal(result.trace.filter(t => t.reused).length, 1)
+  assert.equal(result.inputs.filter(i => i.command === "Order").length, 1)
+  assert.equal((await readdir(root)).some(f => f.startsWith(".responses-")), false)
+  await Effect.runPromise(replay(Kiosk, result))
+})
+
+test("both live Kiosk examples replay with visible prior-turn evidence", async () => {
+  for (const id of ["run-91f6868cf8300ba6af2269aa", "run-a869168738c5e62d7439b30c"]) {
+    const b = await readBundle("fixtures/runs", id)
+    assert.equal(b.episode.reason, "bankrupt")
+    const responses = b.trace.filter(t => t.kind === "model")
+    assert.equal(responses.length, b.episode.ticks)
+    assert.match(JSON.stringify(responses[1].provider), /Turn 1 ·/)
+    if (id.startsWith("run-91")) assert.match(JSON.stringify(responses[4].provider), /InsufficientFunds/)
+    await Effect.runPromise(replay(Kiosk, b))
+    verifyReplay(b, await Effect.runPromise(run(Scenario(Kiosk, b.episode.scenario), nativeReplay(b))))
+  }
 })

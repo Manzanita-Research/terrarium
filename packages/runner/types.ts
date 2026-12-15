@@ -61,6 +61,7 @@ export interface Trace {
   provider?: S.Json
   results?: S.Json
   requestId?: string
+  reused?: boolean
 }
 export type Attempt = Trace
 export interface Turn {
@@ -128,6 +129,8 @@ export interface Actor {
   readonly config?: S.Json
   /** Fork fresh per-episode state for actors that keep chat history. */
   readonly create?: () => Actor
+  /** A shared device can serialize whole episodes before their clocks begin. */
+  readonly exclusiveResource?: object
   readonly role?: string
   /** Journal playback already includes every explicit turn boundary. */
   readonly recordedTurns?: boolean
@@ -150,7 +153,14 @@ export class RunFailure extends Error {
     super(`Tick ${tick} ${stage} failed. ${reason}`, { cause })
   }
 }
+export type SavedReply = Pick<Trace, "tick" | "operation" | "input" | "output" | "provider" | "usage">
+export interface ResponseCache {
+  read(tick: number, step: number): Promise<SavedReply | undefined>
+  write(tick: number, step: number, value: SavedReply): Promise<void>
+}
+
 export interface RunOptions {
+  readonly responseCache?: ResponseCache
   readonly id?: string
   readonly epoch?: number
   readonly settleTimeoutMs?: number

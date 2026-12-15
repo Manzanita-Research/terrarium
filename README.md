@@ -122,7 +122,7 @@ The sample prints `{ world: 'Lemonade', days: 30, cashCents: 53100, events: 153,
 Try the recorded loss offline, then run the greedy policy or a five-seed sweep. The local model setup is optional. It downloads about 780 MB of public model weights and runtime files on Apple silicon. Other platforms can supply `TERRARIUM_LLAMA_SERVER`. No hosted model or credential is needed.
 
 ```sh
-./bin/terrarium.mjs replay run-6600f075b41b620358f172e4 --root fixtures/runs --native
+./bin/terrarium.mjs replay run-91f6868cf8300ba6af2269aa --root fixtures/runs --native
 ./bin/terrarium.mjs run --world kiosk --actor greedy --seed 7
 npm run models
 ./bin/terrarium.mjs sweep --actors qwen,smol,greedy --seeds 1,2,3,4,5 --root runs

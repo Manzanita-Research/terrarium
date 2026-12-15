@@ -63,7 +63,7 @@ export const kiosk = (seed = 7, ticks = 200) => Scenario(Kiosk, {
   given: [{ aggregate: "Shop", id: "one", event: {
     _tag: "Opened", cashCents: 9000, stockOnHand: 24, priceCents: 200,
   } }],
-  budget: { ticks, actionsPerTick: 12 },
+  budget: { ticks, actionsPerTick: 12, tokens: 1_000_000, wallMs: 1_200_000 },
   brief: `Run one vending machine for ${ticks} days. Maximize cash plus 80 cents per owned unit including pending stock.
 Read Dashboard, Inbox and Note with key "one". Refill from storage before sales. SetPrice accepts 1–500 cents.
 Daily demand is 14–18 minus floor(priceCents / 25), minimum zero. After sales pay 500 cents. Negative cash ends the run.
@@ -96,4 +96,4 @@ export const greedy = scripted("greedy", Operator, seat => Effect.gen(function* 
     }
   }
   if (!seat.ended) yield* seat.endTurn
-}))
+}), { type: "scripted", version: "kiosk-greedy-1" })

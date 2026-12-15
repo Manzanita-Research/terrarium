@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto"
 import * as fs from "node:fs/promises"
 import { join, resolve } from "node:path"
-import type { Bundle } from "../runner/types.ts"
+import type { Bundle, ResponseCache } from "../runner/types.ts"
 import { check, metadata, schema, Unsupported, validate } from "./validate.ts"
 
 export interface Entry {
@@ -183,4 +183,40 @@ export async function saveBundle(root: string, bundle: Bundle): Promise<void> {
   }
   // A committed directory always wins. Cleanup failure can't undo publication.
   await fs.unlink(marker(root, id)).catch(() => {})
+}
+
+/** Hold decoded responses before dispatch, while a cell has no committed
+ * directory. Recovery validates the exact request again in the native loop. */
+export function responseCache(root: string, id: string): ResponseCache & { clear(): Promise<void> } {
+  check(safe(id), "Unsafe cell id")
+  const dir = join(root, ".responses-" + id)
+  const filename = (tick: number, step: number) => {
+    check(count(tick) && count(step), "Invalid response position")
+    return join(dir, tick + "-" + step + ".json")
+  }
+  function count(n: number) { return Number.isSafeInteger(n) && n >= 0 }
+  return {
+    async read(tick, step) {
+      const path = filename(tick, step)
+      if (!await directory(dir) || !await stat(path)) return
+      const { cell, sha256, value } = parse(await file(path), "recovery response")
+      check(cell === id && value?.tick === tick && Array.isArray(value.output) &&
+        digest(json(value)) === sha256, "Damaged model recovery record")
+      return value
+    },
+    async write(tick, step, value) {
+      const path = filename(tick, step)
+      if (!await directory(dir)) await fs.mkdir(dir, { mode: 0o700 })
+      const temp = join(dir, ".write-" + randomUUID())
+      await fs.writeFile(temp, json({ cell: id, sha256: digest(json(value)), value }), { flag: "wx", mode: 0o600 })
+      await fs.rename(temp, path)
+    },
+    async clear() {
+      if (!await directory(dir)) return
+      for (const item of await fs.readdir(dir)) {
+        if (/^(?:[0-9]+-[0-9]+\.json|\.write-[0-9a-f-]+)$/.test(item)) await fs.unlink(join(dir, item))
+      }
+      await fs.rmdir(dir)
+    },
+  }
 }

@@ -1,7 +1,7 @@
 import * as DomainAi from "@alchemy.run/domain/Ai"
 import { Context, Effect, Layer, type Schema as S } from "effect"
 import { json, type RoleApi } from "../core/index.ts"
-import type { Bundle, Seat, Trace, Usage } from "./types.ts"
+import type { Bundle, ResponseCache, Seat, Trace, Usage } from "./types.ts"
 
 /** Restrict the two generated transports to exactly the same role operations. */
 export function operations(api: RoleApi) {
@@ -33,7 +33,7 @@ export const RecordExchange = Context.Reference<(payload: S.Json) => void>("Terr
   defaultValue: () => () => {},
 })
 
-export function actorLog(bundle: Bundle, start: number) {
+export function actorLog(bundle: Bundle, start: number, cache?: ResponseCache) {
   let tokens = 0
   let abandoned: string | undefined
   const { trace, events } = bundle
@@ -41,7 +41,7 @@ export function actorLog(bundle: Bundle, start: number) {
   function attach(seat: Seat) {
     const { tick, role } = seat
     const hooks = {
-      remaining,
+      remaining, cache,
       abandon: (reason: string) => { abandoned = reason },
       begin(kind: Trace["kind"], operation: string, input: unknown): Trace {
         const row: Trace = {

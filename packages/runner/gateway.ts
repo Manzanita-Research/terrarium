@@ -1,4 +1,5 @@
-import { Cause, Effect, Exit, Layer, Schema as S, Semaphore } from "effect"
+import type { Rpc } from "effect/rpc"
+import { Cause, Effect, Exit, Layer, Option, Schema as S, Semaphore } from "effect"
 import { EndTurn, Gate, SeatError, canonical, json } from "../core/index.ts"
 import type { Observation, Operation, RoleApi } from "../core/index.ts"
 import type { Attempt, Bundle, Seat } from "./types.ts"
@@ -28,6 +29,15 @@ export function gateway(
   const serial = Semaphore.makeUnsafe(1)
   const accepted = new Map<string, string>()
   const generated = new Set<string>()
+  // Generated clients decode before middleware and otherwise drop unknown fields.
+  // Check the same public contract up front so invalid scripts have a trace, too.
+  const validators = new Map<string, (value: unknown) => boolean>()
+  for (const [op, rpc] of api.group.requests) {
+    if (!api.commands.some(c => c.tag === op) && !op.endsWith(".get")) continue
+    const schema = (rpc as Rpc.AnyWithProps).payloadSchema as S.Codec<unknown>
+    const validate = S.decodeUnknownOption(S.toType(schema), { onExcessProperty: "error" })
+    validators.set(op, value => Option.isSome(validate(value)))
+  }
   const command = (name: string) => api.commands.find(c => c.tag === name)
   const views = new Set(api.serves.flatMap(e => e.kind === "View" ? [e.viewName + ".get"] : []))
   let tick = 0, remaining = 0, ended = true, playback = false
@@ -132,7 +142,8 @@ export function gateway(
       if (!playback && commandId && /^(?:action|implicit)\//.test(commandId)) {
         return check(reject(op, input, "Reserved command ID", id))
       }
-      return check(Effect.suspend(() => invoke(raw, op, input, id)))
+      return check(Effect.suspend(() => validators.get(op)?.({ input, commandId: id })
+        ? invoke(raw, op, input, id) : reject(op, input, "Invalid arguments for " + op, id)))
     }
     const send = (c: Operation, commandId?: string) => {
       const { name, input } = unpack(c)
@@ -141,7 +152,8 @@ export function gateway(
     const read = (view: string, key: string) => {
       const op = view + ".get"
       if (!views.has(op)) return check(reject(op, key, "Unknown view " + view))
-      return check(Effect.suspend(() => (Reflect.get(raw as object, view) as Read).get(key)))
+      return check(Effect.suspend(() => validators.get(op)?.({ key })
+        ? (Reflect.get(raw as object, view) as Read).get(key) : reject(op, key, "Invalid view key")))
     }
     const client = Object.create(null)
     for (const c of api.commands) {
