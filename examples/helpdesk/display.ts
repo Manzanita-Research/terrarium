@@ -14,7 +14,7 @@ export function read(h:H,p:Params,data:unknown,key:string) {
     const customer=fields(info.customer)
     return h.div.children(
       h.p.class("hint").children(String(customer.name)+" · "+customer.id),
-      h.dl.class("book pager-book").children(info.orders.map(fields).map(order=>
+      h.dl.class("book view-list").children(info.orders.map(fields).map(order=>
         h.div.children(h.dt(String(order.id)),h.dd(order.product+" · "+order.color+" · "+order.stage+(order.custom?" · custom":""))))),
       h.p.class("note").children(String(fields(info.policy).text)),more(h,p,key,"Full view",data))
   }

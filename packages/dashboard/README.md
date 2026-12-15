@@ -83,3 +83,14 @@ Serve `fixtures/helpdesk` for the scripted sweep, `fixtures/dialogue` for the re
 | Policy violation | [Start](../../docs/screenshots/09-check-before.jpg) | [Correct order, early change](../../docs/screenshots/09-check-after.jpg) |
 | Courteous failure | [Start](../../docs/screenshots/09-polite-before.jpg) | [Wrong order state](../../docs/screenshots/09-polite-after.jpg) |
 | Recorded Judge | [Start](../../docs/screenshots/09-judge-before.jpg) | [Linked rationale](../../docs/screenshots/09-judge-after.jpg) |
+
+## Desk
+
+Serve `fixtures/desk` and follow the [studio handoff](../../examples/desk/README.md). The [browser check](../../tests/browser/desk.mjs) follows a conflict, its consequence, a contrasting branch and the long-delayed file.
+
+| View | Before | After |
+| --- | --- | --- |
+| Day 12 conflict | [Start](../../docs/screenshots/09-desk-conflict-before.jpg) | [Times and invitation](../../docs/screenshots/09-desk-conflict-after.jpg) |
+| Day 12 repair | [Start](../../docs/screenshots/09-desk-move-before.jpg) | [Rescheduled booking](../../docs/screenshots/09-desk-move-after.jpg) |
+| Day 19 delivery | [Start](../../docs/screenshots/09-desk-files-before.jpg) | [File evidence](../../docs/screenshots/09-desk-files-after.jpg) |
+| Branch | [Start](../../docs/screenshots/09-desk-fork-before.jpg) | [Local replacements](../../docs/screenshots/09-desk-fork-after.jpg) |

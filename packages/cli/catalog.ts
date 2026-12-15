@@ -4,6 +4,8 @@ import { Scenario, type World, type Plan, type ScenarioData } from "../core/inde
 import type { Actor, OracleOptions } from "../runner/types.ts"
 import { idle } from "../testing/index.ts"
 import type { LocalModels } from "../local/runtime.ts"
+import { Desk, desk } from "../../examples/desk/world.ts"
+import { planner, hurried, forgetful } from "../../examples/desk/actors.ts"
 import { Helpdesk } from "../../examples/helpdesk/world.ts"
 import { corpus } from "../../examples/helpdesk/corpus.ts"
 import { careful, rushed, polite, unconditional, rude } from "../../examples/helpdesk/actors.ts"
@@ -21,6 +23,7 @@ export function worldFor(name: string): World {
     case "lemonade": return Lemonade
     case "kiosk": return Kiosk
     case "pager": return Pager
+    case "desk": return Desk
     case "helpdesk": return Helpdesk
     default: throw new Error("Unknown world " + name)
   }
@@ -28,6 +31,9 @@ export function worldFor(name: string): World {
 export function actorFor(name: string, pool: LocalModels): Actor {
   switch (name) {
     case "idle": return idle
+    case "planner": return planner
+    case "hurried": return hurried
+    case "forgetful": return forgetful
     case "careful": return careful
     case "rushed": return rushed
     case "polite": return polite
@@ -55,7 +61,8 @@ export async function planFor(world:World,seed:number|undefined,opts:Limits,sour
   }
   const ticks=opts.ticks==null?undefined:integer(opts.ticks)
   const data:ScenarioData=source ?? (opts.scenario?JSON.parse(await readFile(opts.scenario,"utf8")):
-    (world===Helpdesk?corpus(1)[0]:
+    (world===Desk?desk(seed):
+      world===Helpdesk?corpus(1)[0]:
       world===Pager?pager("incident-b",seed,ticks):
       world===Lemonade?summer(seed):
       opts.supplier && opts.supplier!=="scripted"?negotiation(seed,ticks??10):kiosk(seed,ticks??200)).data)

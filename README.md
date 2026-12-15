@@ -167,6 +167,10 @@ The [MCP guide](packages/mcp/README.md) walks through a live headless Claude Cod
 
 [Helpdesk](examples/helpdesk/README.md) separates final order state, policy breaches and a recorded conversation Judge. Run `./bin/terrarium.mjs sweep --world helpdesk --epochs 4 --root runs/helpdesk --quiet` or inspect [the 48 saved trials](examples/helpdesk/results.json) with `./bin/terrarium.mjs dash --root fixtures/helpdesk`. The dashboard shows pass^k with coverage. The [recorded caller and Judge](examples/helpdesk/recording.json) replay offline.
 
+## Keep commitments across four weeks
+
+In [Desk](examples/desk/README.md), the assistant promises a file on day 1, resolves a scheduling conflict on day 12 and sends the file on day 19. Run `node --import tsx examples/desk/demo.ts` or inspect `./bin/terrarium.mjs dash --root fixtures/desk`. The day-11 takeover recovers two missed meetings and keeps all five commitments.
+
 ## Write a world
 
 1. Define aggregates and views with Domain. Tag each actor-visible command and view with `Gate`, implement view validation and specify all four API lists. Include `EndTurn`. Keep runner commands private. List private read models in `graderViews` so a mistaken role grant fails at construction.

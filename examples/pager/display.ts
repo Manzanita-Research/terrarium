@@ -21,5 +21,5 @@ export function read(h:H,p:Params,data:unknown,key:string) {
   if(!readings.length) return jsonBlock(h,data)
   return h.div.children(
     Array.isArray(info.alerts) && info.alerts.map(a=>h.p.class("signal").children(String(a))),
-    h.dl.class("book pager-book").children(readings),more(h,p,key,"Full view",data))
+    h.dl.class("book view-list").children(readings),more(h,p,key,"Full view",data))
 }

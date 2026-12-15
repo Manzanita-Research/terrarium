@@ -72,8 +72,10 @@ export function journal(world: World, control: Control, tick: () => number) {
           import(id: string, items: typeof batch, options: { commandId: string, expectedVersion: number }): Effect.Effect<unknown, unknown>
         }
         yield* client.import(id, batch, { commandId, expectedVersion: seq - 1 })
+        // A single final drain can reorder streams in a shared view. Apply
+        // each imported commit in journal order before importing the next.
+        yield* drain
       }
-      yield* drain
       if (events.length || pending.size !== rows.length) throw new Error("Incomplete checkpoint import")
       const comparable = ({ event, envelope: { correlationId, ...rest } }: Fact) => canonical([event, rest])
       for (const row of rows) {

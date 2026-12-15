@@ -5,6 +5,7 @@ import { dayName } from "./cursor.ts"
 import { duration, icon, number, set, shortId, type Params, type H } from "./ui.ts"
 
 const labels: Record<string,string> = {
+  planner:"Planner", hurried:"Hurried", forgetful:"Forgetful",
   careful:"Careful", rushed:"Rushed", polite:"Polite", unconditional:"Unconditional", rude:"Rude",
   monitor:"Monitor health",responder:"Trace dependencies", shortcut:"Follow the alert",
   greedy:"Greedy", buyer:"Buyer", idle:"Idle", qwen:"Qwen2.5 0.5B", smol:"SmolLM2 360M", seller:"Seller",
