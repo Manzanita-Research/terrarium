@@ -36,8 +36,12 @@ export function matrix(h: H, p: Params, rows: Run[], grade: string) {
     const value = (n: number | null) => score(first.world, grade, n)
     const statuses = [s.failed && s.failed + " failed", s.limited && s.limited + " limited",
       s.incomplete && s.incomplete + " incomplete", s.missing && s.missing + " missing"].filter(Boolean)
+    const status = [s.bankrupt && s.bankrupt + " bankrupt", s.n-s.bankrupt && (s.n-s.bankrupt)+" completed", ...statuses]
+      .filter(Boolean).join(" · ")
+    const total = (n: typeof s.costs.time, format:typeof cost) =>
+      n.sum === null ? "Unknown" : format(n.sum) + (n.missing ? " +"+n.missing+" unknown" : "")
     const label = [shortActor(first.actor), first.scenario, words(grade), value(s.mean),
-      s.n + " scored", "Seeds " + s.seeds.join(", "), "Epochs " + s.epochs.join(", "), ...statuses].join(" · ")
+      s.n + " scored", "Seeds " + s.seeds.join(", "), "Epochs " + s.epochs.join(", "), status].join(" · ")
     const url = listUrl(p, { actorKey: actor.actorKey, scenarioKey: first.scenarioKey, status:null, reason:null,
       seed:null, q:null, parent:null, minScore:null, minTicks:null, minTokens:null, offset:null, filters:null, base:1 })
     return h.td.children(h.a.class("cell", s.n === 0 && "no-scores").attrs({
@@ -48,17 +52,16 @@ export function matrix(h: H, p: Params, rows: Run[], grade: string) {
       h.div.class("range").children(s.n > 1 ? value(s.min) + " – " + value(s.max) : s.n ? "Single trial" : "No complete scores",
         h.span("n=" + s.n)),
       h.div.class("coverage").children(number(s.seeds.length) + (s.seeds.length === 1 ? " seed" : " seeds"),
-        " · ", String(s.epochs.length) + (s.epochs.length === 1 ? " epoch" : " epochs"), " · ", duration(s.durationMs)),
-      h.div.class("cell-meta").children("Actor " + cost(s.actor) + " · World " + cost(s.world)),
+        " · ", String(s.epochs.length) + (s.epochs.length === 1 ? " epoch" : " epochs"), " · ", total(s.costs.time,duration)),
+      h.div.class("cell-meta").children("Actor " + total(s.costs.actor,cost) + " · World " + total(s.costs.world,cost)),
       h.div.class("cell-foot").children(h.span.class(statuses.length ? "issue" : s.bankrupt > 0 ? "bad" : "good")
-        .children(h.span.class("dot"), statuses.length ? statuses.join(" · ") :
-          s.bankrupt ? s.bankrupt + " bankrupt" + (s.bankrupt < s.n ? " of " + s.n : "") : s.n + " completed"),
+        .children(h.span.class("dot"), status),
       icon(h,"arrow",15))))
   }
   return h.section.class("panel matrix").children(
     h.div.class("section-head").children(h.h2("Scenario × actor"), h.span.class("hint").children(
       "Mean ", words(grade).toLowerCase(), direction === undefined ? "" : direction ? " · Higher is better" : " · Lower is better",
-      icon(h,direction ? "up" : "down",14))),
+      direction !== undefined && icon(h,direction ? "up" : "down",14))),
     h.div.class("scroll").children(h.table.style({minWidth: (170 + actors.length * 196) + "px"}).children(
       h.thead(h.tr(h.th("Scenario"), actors.map(a => h.th.children(identity(h,a),
         actors.filter(r => r.actor === a.actor).length > 1 && h.small(a.actorKey!.slice(0,6)))))),

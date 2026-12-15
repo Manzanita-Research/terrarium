@@ -19,6 +19,16 @@ async function click(label) {
 const text = () => p.evaluate(() => document.querySelector("main").innerText)
 await p.setViewport({width:1440,height:940,deviceScaleFactor:1})
 await page("")
+const measured=await p.evaluate(async()=>{
+  const rows=await (await fetch("./api/runs")).json()
+  const source=rows.filter(r=>!r.parent && r.actor?.startsWith("Qwen2.5") && r.scenario==="kiosk" && r.status==="completed")
+  const cell=[...document.querySelectorAll(".cell")].find(c=>c.ariaLabel.startsWith("Qwen2.5") && c.ariaLabel.includes("· kiosk ·"))
+  const total=source.reduce((n,r)=>n+r.scores.netWorth,0)
+  return {mean:total/(100*source.length),count:source.length,text:cell?.innerText}
+})
+check(measured.text.includes("$"+measured.mean.toFixed(2)) && measured.text.includes("n="+measured.count),
+  "Grid equals "+measured.count+" records · $"+measured.mean.toFixed(2))
+if(measured.count===5) check(measured.mean===82.98,"Five measured seeds")
 await p.select('select[aria-label="Score"]', "daysSolvent")
 check((await text()).includes("Mean days solvent"), "Switch score")
 await click('button "Filters"')

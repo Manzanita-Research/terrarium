@@ -28,7 +28,7 @@ Usage displays actor and world calls separately. Unknown rates and missing measu
 
 ## Visual checks
 
-The first three rows pair the initial shell with the populated view at 1440 × 940. Screenshots use the 16 measured episodes in `runs`. The committed sample shows the same paths with just three episodes.
+The first three rows show the new routes at 1440 × 940. The decision pair starts at the terminal turn and jumps back to the largest order. Screenshots use the 16 measured episodes in `runs`. The committed sample shows the same paths with just three episodes.
 
 | View | Start | Populated |
 | --- | --- | --- |
@@ -36,6 +36,8 @@ The first three rows pair the initial shell with the populated view at 1440 × 9
 | Runs | [Start](../../docs/screenshots/05-runs-start.jpg) | [Table](../../docs/screenshots/05-runs.jpg) |
 | Decision | [Start](../../docs/screenshots/05-detail-start.jpg) | [Order](../../docs/screenshots/05-detail.jpg) |
 | Other states | [Rejection](../../docs/screenshots/05-rejection.jpg) | [Supplier](../../docs/screenshots/05-oracle.jpg) · [Phone](../../docs/screenshots/05-mobile.jpg) |
+
+For [mixed outcomes](../../docs/screenshots/05-mixed.jpg), [missing records](../../docs/screenshots/05-incomplete.jpg) and [a provider failure](../../docs/screenshots/05-failure.jpg), the [test generator](../../tests/browser/mixed.ts) makes synthetic copies in a disposable folder. Serve that folder on port 4619 and run `tests/browser/mixed.mjs` with the same browser command. These screenshots contain artificial failure cases.
 
 Run `node --import tsx --test tests/dashboard.test.ts tests/inspect.test.ts` for the file reader, statistics and decision links. With the viewer running on its default port, the [browser smoke script](../../tests/browser/dashboard.mjs) exercises the actual Effect UI using a local bb browser session.
 

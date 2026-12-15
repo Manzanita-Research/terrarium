@@ -51,11 +51,11 @@ const key = (r: Run) => JSON.stringify([r.seed, r.epoch])
 export function summarize(rows: readonly Run[], grade: string, expected: readonly Run[]) {
   const trials = rows.filter(r => r.status === "completed" && typeof r.scores?.[grade] !== "undefined")
   const values = trials.map(r => Number(r.scores![grade]))
-  const spent = (pick: (r: Run) => Spend | undefined) => {
-    const costs = rows.map(pick)
-    return costs.length && costs.every(s => s?.usd != null)
-      ? costs.reduce((sum, s) => sum + s!.usd!, 0) : null
+  function total(pick:(r:Run)=>number | null | undefined) {
+    const known = rows.map(pick).filter(v=>v!=null)
+    return { sum:known.length ? known.reduce((a,v)=>a+v,0) : null, missing:rows.length-known.length }
   }
+  const costs = { actor:total(r=>r.agent?.usd), world:total(r=>r.worldSpend?.usd), time:total(r=>r.durationMs) }
   const known = new Set(rows.map(key))
   const absent = new Set(expected.filter(r => !known.has(key(r))).map(key))
   return {
@@ -66,8 +66,9 @@ export function summarize(rows: readonly Run[], grade: string, expected: readonl
     incomplete: rows.filter(r => r.status === "incomplete" || r.status === "abandoned").length,
     missing: absent.size,
     bankrupt: rows.filter(r => r.reason === "bankrupt").length,
-    durationMs: rows.some(r => r.durationMs == null) ? undefined : rows.reduce((n,r) => n + r.durationMs!, 0),
-    actor: spent(r => r.agent), world: spent(r => r.worldSpend),
+    costs,
+    durationMs: costs.time.missing ? undefined : costs.time.sum,
+    actor: costs.actor.missing ? null : costs.actor.sum, world: costs.world.missing ? null : costs.world.sum,
     tokens: rows.every(r => r.agent?.tokens != null) ? rows.reduce((n,r) => n + r.agent!.tokens!, 0) : null,
   }
 }

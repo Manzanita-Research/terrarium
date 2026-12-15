@@ -26,7 +26,7 @@ export function cursor(b: Bundle, p:Params) {
 export const at = (p:Params, row?:Trace, tick = row?.tick ?? 0) =>
   set(p,{step:row?.step, tick:row ? null : tick, command:null, provider:null, event:null, diff:null})
 export function markers(b:Bundle) {
-  const by = new Map<number,{ rejection?: Trace, oracle?: Trace, limit?: string }>()
+  const by = new Map<number,{ rejection?: Trace, oracle?: Trace, limit?: string, failure?:Trace|string }>()
   function item(tick:number) {
     if (!by.has(tick)) by.set(tick,{})
     return by.get(tick)!
@@ -37,6 +37,8 @@ export function markers(b:Bundle) {
   }
   for(const t of b.episode.turns) if (t.boundary==="action-limit") item(t.tick).limit="Action limit"
   if (b.episode.status==="limited") item(end(b)).limit=b.episode.reason
+  const failure=b.episode.failure
+  if (failure) item(failure.tick).failure=b.trace.find(t=>t.step===failure.step && t.tick===failure.tick) ?? failure.tag
   return by
 }
 export function landmarks(b:Bundle) {

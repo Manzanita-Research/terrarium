@@ -62,18 +62,20 @@ function settlement(h:H,p:Params,b:Bundle,info:Inspection) {
 function shipment(h:H,p:Params,b:Bundle,info:Inspection,cents:number) {
   const from=fields(info.before?.grader).stockValueCents
   const to=fields(info.after?.grader).stockValueCents
-  if (b.episode.world!=="Kiosk" || typeof from!=="number" || typeof to!=="number") return
+  if (b.episode.world!=="Kiosk" || typeof from!=="number" || typeof to!=="number" ||
+    info.before?.eventCount!==info.row.eventStart || info.after?.eventCount!==info.row.eventCount) return
   const batch=b.events.find(e=>e.tick===info.row.tick && eventName(e)==="Scheduled" && fields(e.event).name==="Deliver")
   const delivery=batch && b.events.find(e=>e.envelope.commandId===fields(batch.event).commandId && eventName(e)==="Delivered")
   const used=delivery && b.trace.find(t=>t.tick>delivery.tick && t.operation==="Refill" && t.outcome==="accepted")
   return h.div.class("shipment").children(
-    h.p("Prepaid stock added "+money((to-from)/100)+" in value. Net worth changed by "+signed(to-from-cents)+" at this step."),
+    h.p(h.strong("Grader calculation · "), "Prepaid stock added "+money((to-from)/100)+" in value. Net worth changed by "+signed(to-from-cents)+" at this step."),
     delivery && h.button.class("to-oracle").on("click",at(p,undefined,delivery.tick)).children(
-      "Delivery batch arrived on day "+delivery.tick+(used ? "" : " · No later refill"),icon(h,"right",13)))
+      "Day "+info.row.tick+" batch arrived on day "+delivery.tick+(used ? "" : " · No later refill"),icon(h,"right",13)))
 }
 export function evidence(h:H,p:Params,b:Bundle,info:Inspection) {
   const {row,model,text,direct,reactions,before,after}=info
   const day=dayName(b.episode.world), rejected=isRejection(row)
+  const exact=before?.eventCount===row.eventStart && after?.eventCount===row.eventCount && after?.precision==="step"
   const order=fields(direct.find(f=>eventName(f)==="Ordered")?.event)
   const amount=typeof order.costCents==="number" ? order.costCents : undefined
   const related=info.oracles.filter(t=>t.step!==row.step)
@@ -92,13 +94,13 @@ export function evidence(h:H,p:Params,b:Bundle,info:Inspection) {
     amount!==undefined && h.p.class("order-text").children(number(Number(order.units))+" units × "+
       money(Number(order.unitPriceCents)/100)+" · ", h.strong(money(amount/100)+" prepaid")),
     amount!==undefined && shipment(h,p,b,info,amount),
-    rejected && row.outcome==="InsufficientFunds" && typeof balance==="number" && typeof unit==="number" &&
+    rejected && exact && row.outcome==="InsufficientFunds" && typeof balance==="number" && typeof unit==="number" &&
       typeof units==="number" && fields(row.input).quoteId===undefined &&
       h.p.class("bad").children("The order needed "+money(units*unit/100)+". Cash available was "+money(balance/100)+"."),
     row.kind==="oracle" && oracle(h,p,row,day),
-    row.kind==="action" && accepted && before && after && after.precision==="step" && diff(h,before.visible,after.visible),
-    row.kind==="action" && accepted && (!before || !after || after.precision==="tick") &&
-      h.p.class("note").children("Step-level state change unavailable."),
+    row.kind==="action" && accepted && before && after && exact && diff(h,before.visible,after.visible),
+    row.kind==="action" && accepted && !exact &&
+      h.p.class("note").children("Tick-level approximation only. No step-level change available."),
     (read || row.kind==="harness" || row.kind==="summary" || row.kind==="system") &&
       h.pre.class("json").children(JSON.stringify(row.output,null,2)),
     (row.kind==="action" || row.kind==="oracle") &&

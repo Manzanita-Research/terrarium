@@ -349,3 +349,5 @@ h4{text-transform:uppercase;letter-spacing:1px;font-size:10.5px;font-weight:680;
 .shipment{margin:3px 0 2px;color:var(--muted);font-size:12px}
 .quote{font-size:13px;margin-block:8px}
 .diff-name{font:inherit}
+.flag.failure{background:#8f242a;box-shadow:0 0 0 1px #8f242a;transform:none}
+.cell-meta,.cell-foot span,.coverage{white-space:normal}

@@ -23,6 +23,11 @@ export const shortActor = (name = "") => name.replace(/-Instruct-Q4_K_M$/, "").r
   .replace(/^\w/, s => s.toUpperCase())
 export function set(params: Params, patch: Fields) {
   const next = new URLSearchParams(params)
+  if ("step" in patch || "run" in patch) {
+    for (const key of [...next.keys()]) {
+      if (/^(?:close|command|event|provider|diff|(?:prompt|answer|wire|read)\d+|role.+)$/.test(key)) next.delete(key)
+    }
+  }
   for (const [key, value] of Object.entries(patch)) {
     if (value == null || value === "") next.delete(key)
     else next.set(key, String(value))

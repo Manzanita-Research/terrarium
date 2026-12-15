@@ -33,7 +33,8 @@ export function knowledge(h:H,p:Params,b:Bundle,close?:Snapshot,info?:Inspection
   const state=(name:string,label:string)=>h.button.class(name===tab && "on").attr("aria-pressed",name===tab?"true":"false")
     .on("click",set(p,{state:name})).children(label)
   const actor=info?.row.actor
-  const last=info && b.snapshots.find(s=>s.tick===Math.max(0,info.row.tick-2))
+  const priorTurn=info && b.episode.turns.findLast(t=>t.tick<info.row.tick && t.actor===info.row.actor && t.role===info.row.role)
+  const last=priorTurn && b.snapshots.find(s=>s.tick===priorTurn.tick-1)
   const didRead=info && info.reads.length>0
   const oracle=info?.row.kind==="oracle" ? info.row : undefined
   const source=oracle?.source && b.trace.find(t=>t.commandId===oracle.source?.commandId && t.outcome==="accepted")
@@ -60,9 +61,10 @@ export function knowledge(h:H,p:Params,b:Bundle,close?:Snapshot,info?:Inspection
           h.strong(words(k)),book(h,p,v,"role"+k))),
         current && !Object.keys(fields(current.visible)).length && jsonBlock(h,current.visible),
         !current && h.p.class("note").children("No prior state available."),
-        info && last && info.previous && h.div.class("changes").children(h.h4("Since the previous turn"),
-          h.p.class("note").children("Opening state · "+day+" "+(info.row.tick-1)+" → "+info.row.tick),
-          diff(h,last.visible,info.previous.visible))),
+        info && last && info.before && h.div.class("changes").children(h.h4("Since the previous turn"),
+          h.p.class("note").children(day+" "+(last.tick+1)+" opening → before step "+info.row.step+
+            (info.before.eventCount===info.row.eventStart ? "" : " · Tick-level approximation")),
+          diff(h,last.visible,info.before.visible))),
       tab==="grader" && h.div.class("knowledge").children(
         h.p.class("private").children(icon(h,"lock",14),"Private · Hidden from the actor"),
         current ? h.div.children(h.h4(stateLabel!),jsonBlock(h,current.grader)) :

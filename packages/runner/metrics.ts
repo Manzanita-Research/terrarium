@@ -50,7 +50,7 @@ export function usage(rows: readonly Trace[], bucket: Usage["bucket"], prices?: 
 }
 
 export const isAttempt = (r: Trace) => r.kind === "action" || r.kind === "read"
-export const isRejection = (r: Trace) => isAttempt(r) && !["accepted", "duplicate", "pending"].includes(r.outcome)
+export const isRejection = (r: Trace) => isAttempt(r) && !["accepted", "duplicate", "pending", "interrupted"].includes(r.outcome)
 export function metrics(bundle: Bundle, prices?: Prices) {
   const attempts = bundle.trace.filter(isAttempt)
   return {

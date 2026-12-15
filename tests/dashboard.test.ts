@@ -38,6 +38,10 @@ test("recorded grades, costs, linked selection and warning marks share the same 
   assert.equal(markers(await readBundle(base,deal)).get(1)?.oracle?.step,5)
   b.episode.turns[0].boundary="action-limit"
   assert.equal(markers(b).get(1)?.limit,"Action limit")
+  b.episode.failure={stage:"actor",tick:4,tag:"ProviderError",step:18}
+  assert.equal(markers(b).get(4)?.failure,b.trace[17])
+  b.trace[18].outcome="interrupted"
+  assert.equal(markers(b).get(4)?.rejection,undefined)
   assert.deepEqual(selectRuns(rows,params(at(p,jump.spend)),"netWorth").map(r=>r.id),[loss])
 })
 
@@ -50,6 +54,7 @@ test("filters and sorting keep missing usage distinct, honor end reasons and pre
     "netWorth").map(r=>r.id),[loss])
   assert.deepEqual(selectRuns(sample,params("sort=grade&dir=asc"),"netWorth").map(r=>r.id),["limited",loss,"failed"])
   const rollup = summarize(sample,"netWorth",sample)
+  assert.deepEqual(rollup.costs.actor,{sum:0,missing:1})
   assert.deepEqual([rollup.n,rollup.mean,rollup.limited,rollup.failed,rollup.actor],[1,8385,1,1,null])
 })
 

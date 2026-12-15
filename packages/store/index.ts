@@ -121,15 +121,17 @@ export async function scanBundles<A>(root: string, select: (entry: Entry, bundle
   }
   const entries: A[] = []
   for (const id of [...ids].sort()) {
+    let found: Awaited<ReturnType<typeof inspect>>
     try {
       // Publication or retry can move a directory or marker during a dashboard scan.
-      const found = await inspect(root, id).catch(() => inspect(root, id))
-      if ("bundle" in found) entries.push(select({ id, status: "ready", episode: found.bundle.episode }, found.bundle))
-      else entries.push(select({ id, status: "incomplete", episode: found.episode }))
+      found = await inspect(root, id).catch(() => inspect(root, id))
     } catch (error) {
       entries.push(select({ id, status: error instanceof Unsupported ? "unsupported" : "corrupt",
         error: error instanceof Error ? error.message : String(error) }))
+      continue
     }
+    if ("bundle" in found) entries.push(select({ id, status: "ready", episode: found.bundle.episode }, found.bundle))
+    else entries.push(select({ id, status: "incomplete", episode: found.episode }))
   }
   return entries
 }

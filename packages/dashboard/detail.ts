@@ -35,6 +35,7 @@ function trace(h:H,p:Params,b:Bundle,tick:number,row?:Trace) {
 function header(h:H,p:Params,r:Run,b:Bundle) {
   const {episode:e}=b
   const final=b.snapshots.at(-1), balance=cash(final?.visible)
+  const failed=b.trace.find(t=>t.step===e.failure?.step && t.tick===e.failure?.tick)
   const worth=e.graders[0]?.name
   const stock=fields(fields(final?.visible).dashboard).stockOnHand
   const stat=(name:string,value:string,negative=false)=>h.div.children(h.dt(name),h.dd.class(negative && "bad").children(value))
@@ -53,7 +54,8 @@ function header(h:H,p:Params,r:Run,b:Bundle) {
         stat("Rejections",number(r.rejections)))),
     (e.status==="failed" || e.status==="abandoned" || e.status==="limited") &&
       h.div.class("warning").children(icon(h,"alert"),"Last settled "+day.toLowerCase()+" "+e.ticks+". "+
-        (e.failure ? words(e.failure.stage)+" failed at "+day.toLowerCase()+" "+e.failure.tick+" · "+e.failure.tag : words(e.reason))))
+        (e.failure ? words(e.failure.stage)+" failed at "+day.toLowerCase()+" "+e.failure.tick+" · "+e.failure.tag : words(e.reason)),
+        failed && h.button.class("clear").on("click",at(p,failed)).children("Inspect step "+failed.step)))
 }
 
 function footer(h:H,r:Run,b:Bundle) {

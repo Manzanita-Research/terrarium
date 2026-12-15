@@ -56,6 +56,7 @@ export function timeline(h:H,p:Params,b:Bundle,tick:number) {
       h.div.class("legend").children(h.span("At settlement"),
         [...marks.values()].some(m=>m.rejection) && h.span.class("legend-item").children(h.i.class("flag rejection"),"Rejection"),
         [...marks.values()].some(m=>m.oracle) && h.span.class("legend-item").children(h.i.class("flag oracle"),"Oracle"),
+        [...marks.values()].some(m=>m.failure) && h.span.class("legend-item").children(h.i.class("flag failure"),"Failure"),
         [...marks.values()].some(m=>m.limit) && h.span.class("legend-item").children(h.i.class("flag limit"),"Limit")),
       h.div.class("stepper").children(goto(tick-1), h.strong(day+" "+tick+" / "+final), goto(tick+1))),
     h.div.class("tracks").children(
@@ -66,10 +67,10 @@ export function timeline(h:H,p:Params,b:Bundle,tick:number) {
         h.input.class("scrub").attrs({type:"range",min:"0",max:String(final),step:"1","aria-label":"Selected "+day.toLowerCase()})
           .value(String(tick)).on("input",({value})=>choose(Number(value))),
         // Accessible range input supports continuous scrubbing. Marker buttons jump to the exact call.
-        [...marks].flatMap(([i,m])=> (["rejection","oracle","limit"] as const).flatMap((kind,n)=>{
+        [...marks].flatMap(([i,m])=> (["rejection","oracle","limit","failure"] as const).flatMap((kind,n)=>{
           const item=m[kind]
           if(!item) return []
-          const label=day+" "+i+" · "+(typeof item==="string" ? words(item) : kind==="oracle" ? item.operation : item.outcome)
+          const label=day+" "+i+" · "+(typeof item==="string" ? words(item) : kind==="failure" ? "Failure at step "+item.step : kind==="oracle" ? item.operation : item.outcome)
           return [h.button.class("flag-button",kind).attrs({title:label,"aria-label":label})
             .style({left:percent(i,final),top:(n*16-11)+"px"})
             .on("click",typeof item==="string"?choose(i):at(p,item)).children(h.i.class("flag",kind))]
