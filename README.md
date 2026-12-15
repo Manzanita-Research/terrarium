@@ -1,35 +1,115 @@
 # Terrarium
 
-Terrarium runs short, inspectable agent experiments in TypeScript. A world is an Alchemy Domain model with a clock, role APIs, seeded choices and graders. The default runner gives each episode a fresh in-memory host. A replay checks the ordered domain events and the score at each tick.
+**Simulated, inspectable worlds for AI agent evals — in TypeScript.**
 
-## Bring your own world
+Terrarium turns an [Alchemy Domain](https://alchemy.run/domain) model into a deterministic, scored, replayable, and forkable environment for AI agents. Define the rules of a business, market, incident, or support desk once; run scripted baselines, in-process LLM loops, and external MCP harnesses like Claude Code against the same world. Every episode commits to a checksummed plain-file bundle you can replay offline, fork at any settled tick, export for RL, and inspect in a local web dashboard.
 
-Use the same SDK and dashboard from another repository. The [Bookshop project](tests/consumer/bookshop.ts) defines two stores with the same scenario name. Both use a script named `buyer`, just like Kiosk. The script describes its book orders and the stores declare their shelf capacities. The dashboard reads those details from each recording.
+![Terrarium Sweeps view comparing Qwen2.5 0.5B, SmolLM2 360M, Buyer, and Greedy across Kiosk scenarios](docs/screenshots/projects-after-grid.jpg)
 
-With Node 24 or later, try it from the Terrarium checkout after `npm ci --ignore-scripts`.
+## Why Terrarium?
 
-```sh
-./bin/terrarium.mjs list --project tests/consumer/bookshop.ts
-./bin/terrarium.mjs sweep --project tests/consumer/bookshop.ts --root runs/books --seeds 1,2
-./bin/terrarium.mjs dash --project tests/consumer/bookshop.ts --root runs/books
+- **Stop rebuilding eval plumbing.** Every agent environment hand-rolls state, tools, simulated time, seeds, budgets, grading, isolation, and logs. Terrarium makes that plumbing a library so the world itself is what you design.
+- **Separate world bugs from model bugs.** Because a world is a typed, event-sourced Alchemy Domain model, you can unit-test its rules with Domain `Story` and enforce determinism with `npm run purity` before blaming a model for odd behavior.
+- **Explain every score, not just the number.** Every step records what the actor had read *before* deciding, every command it attempted (including typed rejections), the domain events committed, and private grader state — side by side.
+- **Fork instead of re-paying for the lead-up.** Branch any finished run at any settled tick with a replacement actor or seed, preserving settled history and pending deliveries, and diff the two trajectories from the first action that diverged.
+- **Compare models and harnesses on one world.** Seat a deterministic script, a controlled in-process Effect AI loop, or an external MCP client such as headless Claude Code behind the exact same role API and grading rules.
+- **Measure reliability, not one lucky run.** Built-in sweeps run across seeds and repeated epochs with distributions (mean, median, standard error), `pass^k` reliability with task coverage, and separated actor vs. world API costs.
+- **Stay in TypeScript — and export trajectories for RL.** Author worlds, run sweeps, and inspect episodes on Node 24+ without a Python sidecar, then export any seat's episode as per-turn NDJSON trajectories readable from Python.
+
+## How it works
+
+A Terrarium world has two faces: an **action surface** that actors use, and a **control surface** private to the runner. Every actor read and command crosses one logged gateway; everything the runner observes lands in one self-contained episode bundle.
+
+```text
+   Actors (scripted · native LLM · AI.Process · MCP / Claude Code)
+                         │  Action surface (one Domain.Api per role, guarded by Gate)
+                         ▼
+              ┌─────────────────────┐
+              │  Terrarium Gateway  │  logs reads, commands, rejections & usage
+              └──────────┬──────────┘
+                         ▼
+   ┌───────────────────────────────────────────┐
+   │        World (Alchemy Domain model)       │
+   │   Aggregates · Views · Decisions · Clock  │
+   └─────────────────────┬─────────────────────┘
+                         ▲
+                         │  Control surface (private to the runner)
+   ┌─────────────────────┴─────────────────────┐
+   │              Terrarium Runner             │
+   │   Phases · Seeded Random · Oracles ·      │
+   │   Graders (Score / Check / Judge) ·       │
+   │   Plain-file Bundle · Replay & Fork       │
+   └───────────────────────────────────────────┘
 ```
 
-Open **Buyer** in Sweeps, then **Oakland**. Choose **Open starting setup**, select hour 2 on the timeline and fork with Idle. The original fills 14 of 14 spaces. The branch stops at 8 of 14. [Compare the runs](docs/screenshots/projects-book-pair.jpg).
+### Core concepts
 
-See [installation and project metadata](packages/cli/README.md) for use outside this repository. Run `npm run test:consumer` to pack, install, run, fork and replay the example in an isolated temporary project. The package remains unpublished.
+- **World (`compose`, `World`)** — An Alchemy Domain model (aggregates, commands, views, policies, decisions) augmented with a simulated `Clock`, ordered `Phase`s, keyed seeded `Random`, private `Grader`s, optional `Oracle`s, and a `stop` predicate. Supports single-seat (`solo`) and multi-actor (`simultaneous`) worlds with sealed submissions.
+- **Action vs. control surface (`Gate`)** — Each role exposes a `Domain.Api` listing only its commands and views, guarded by `Gate`. Runner commands and `graderViews` stay private on the control surface, so an agent can never read its own answer key.
+- **Scenario (`Scenario`)** — A validated, JSON-serializable episode setup: seed, starting facts (`given`), world config, task brief, budgets (`ticks`, `actionsPerTick`, `tokens`, `wallMs`), and oracle profiles.
+- **Actors & harnesses** — Pluggable controllers seated at a role:
+  - `scripted` deterministic baselines and policies
+  - `native` in-process Effect AI `LanguageModel` tool loops with configurable `Context` policies (`Context.full`, `Context.window`, `Context.summarized`)
+  - `processActor` for optional Alchemy `AI.Process` characters
+  - External harnesses (`claudeCode`, `--spawn`, or `--connection`) over MCP HTTP via `terrarium serve`
+- **Oracles & Judges (`Oracle`, `Judgment`)** — Recorded external calls inside the world (simulated counterparties, callers, or LLM-as-judge evaluators) whose answers land on scheduled ticks. `Judgment` wraps TypeSafe (`jev-1.14.0`) for typed `probability`, `choice`, and `score` questions. Runs in `record`, `live`, `stub`, or offline `replay` mode.
+- **Graders (`Score`, `Check`, `Judge`)** — Sampled at tick 0 and every settled tick: numeric `Score` curves, boolean `Check` policy invariants linked to the step that broke them, and `Judge` verdicts landed through an Oracle.
+- **Bundles, replay & forks** — Each episode commits atomically to a checksummed plain-file directory (`episode.json`, `inputs.ndjson`, `events.ndjson`, `trace.ndjson`, `scores.json`, `snapshots/`, `manifest.json`). `replay` verifies ordered domain events and scores offline; `fork` continues from any settled tick without rewriting the parent.
 
-## Run Lemonade
+**Episode loop:** Seed a fresh host (in-memory by default, or SQLite Cloudflare Durable Objects without changing the world) with `given` facts → seat each actor with the brief and its role API → log every read, command, and rejection until `EndTurn` or the action budget → settle one tick (due delayed writes from `after`, ordered `phases`, oracle arrivals, and `graders`) → repeat until a `stop` rule or budget ends the run, then commit the bundle.
 
-Use Node 24 or newer. The lockfile pins Effect 4.2.1 and Domain 2.0.0-beta.88.
+## Dashboard
+
+`terrarium dash` serves a local Effect UI web app directly from any episode directory — no backend database and no custom UI code required for your own worlds. Launch it right now on committed fixtures (no API keys or model weights needed):
+
+```sh
+./bin/terrarium.mjs dash --demo --root fixtures/runs
+```
+
+### Inspect decisions, actor reads, and fork mid-run
+
+Scrub synchronized score curves alongside the step-by-step decision trace. **Actor reads** shows only completed reads available *before* the model acted; **Role state** shows what was visible; **Grader** keeps private scoring state separate. Pick any settled tick to branch with a different actor or seed.
+
+![Inspecting a Kiosk episode with score curves, decision trace, actor reads, and the fork panel open after day 9](docs/screenshots/06-fork-after.jpg)
+
+### Diff branches from the first divergence
+
+**Compare** aligns two runs on one score axis, marks the fork cut, jumps straight to the first differing action, and diffs both visible and private grader state at close.
+
+![Comparing SmolLM2 against a Qwen2.5 fork after day 9 showing diverging score curves, actions, and state differences](docs/screenshots/06-compare-after.jpg)
+
+### Compare harnesses on identical weights
+
+Run the exact same local weights (here, Qwen2.5 0.5B) natively and through an external MCP client (headless Claude Code), and inspect budget used, rejections, token counts, latency, and tool calls side by side.
+
+![Comparing native Qwen2.5 0.5B against headless Claude Code over MCP on the same Kiosk scenario](docs/screenshots/07-compare-after.jpg)
+
+### Track `pass^k` reliability across sweeps
+
+Multi-epoch sweeps compute `pass^k` reliability and task coverage across your scenario corpus alongside per-cell score distributions.
+
+![Helpdesk sweeps showing pass^k reliability estimates, task coverage, and the Scenario x actor matrix](docs/screenshots/09-sweep-after.jpg)
+
+See the [dashboard walkthrough](packages/dashboard/README.md) for more screens, including [multi-seat Bazaar](docs/screenshots/09-bazaar-after.jpg), [recorded LLM judges](docs/screenshots/09-judge-after.jpg), [private grader checks](docs/screenshots/08-diagnosis-after.jpg), and [lineage trees](docs/screenshots/06-lineage-after.jpg).
+
+## Quickstart
+
+Requires **Node 24 or later**. The lockfile pins Effect 4.2.1 and Alchemy Domain 2.0.0-beta.88. No API keys or model weights are needed.
 
 ```sh
 npm ci --ignore-scripts
 npm run lemonade
 ```
 
-The [tutorial world](examples/lemonade/world.ts) opens a stand with $50. The seller uses yesterday's weather to choose a price. A phase draws today's weather from the seed and day, passes the buyer count into a command, and records sales in cents. The grader reads cash after each settled day. Seed 7 finishes 30 days with **$531.00** and 153 events, including the starting fact and control events.
+This runs the 30-day [Lemonade](examples/lemonade/world.ts) tutorial world, replays the serialized bundle on a fresh in-memory host, and prints:
 
-The [entry point](examples/lemonade/run.ts) serializes the bundle and replays it on a new host. To try a different strategy, replace the actor with one that always charges $1.50.
+```text
+{ world: 'Lemonade', days: 30, cashCents: 53100, events: 153, replay: 'matched' }
+```
+
+### Run and replay in TypeScript
+
+Swap in a different actor strategy (here, always charging $1.50), run the episode, and verify deterministic replay:
 
 ```ts
 import { Effect } from "effect"
@@ -47,7 +127,7 @@ console.log(result.scores.final)
 ```
 
 <details>
-<summary>Read the complete Lemonade world</summary>
+<summary>Read the complete Lemonade world (~65 lines)</summary>
 
 ```ts
 import * as D from "@alchemy.run/domain"
@@ -131,97 +211,106 @@ export const seller = scripted("Yesterday's weather", Seller, seat => Effect.gen
 
 </details>
 
-The sample prints `{ world: 'Lemonade', days: 30, cashCents: 53100, events: 153, replay: 'matched' }`.
+### Bring your own world
 
-## Run Kiosk
-
-Try the recorded loss offline, then run the greedy policy or a five-seed sweep. The local model setup is optional. It downloads about 780 MB of public model weights and runtime files on Apple silicon. Other platforms can supply `TERRARIUM_LLAMA_SERVER`. No hosted model or credential is needed.
+Export a registry from any TypeScript file with `defineProject` to use the same CLI, sweeps, forks, and metadata-driven dashboard from your own repository. Try the standalone [Bookshop project](tests/consumer/bookshop.ts) from this checkout:
 
 ```sh
-./bin/terrarium.mjs replay run-91f6868cf8300ba6af2269aa --root fixtures/runs --native
-./bin/terrarium.mjs run --world kiosk --actor greedy --seed 7
-npm run models
-./bin/terrarium.mjs sweep --actors qwen,smol,greedy --seeds 1,2,3,4,5 --root runs
+./bin/terrarium.mjs list --project tests/consumer/bookshop.ts
+./bin/terrarium.mjs sweep --project tests/consumer/bookshop.ts --root runs/books --seeds 1,2
+./bin/terrarium.mjs dash --project tests/consumer/bookshop.ts --root runs/books
 ```
 
-See the [rules and accounting](examples/kiosk/RULES.md), [measured results and method](examples/kiosk/RESULTS.md), [native actor guide](packages/actors/README.md) and [file format](packages/store/README.md).
+See [installation, `defineProject`, and dashboard metadata](packages/cli/README.md) for using `@manzanita/terrarium` outside this repository, or run `npm run test:consumer` to pack, install, sweep, fork, and replay Bookshop in an isolated temporary project.
 
-### Negotiate an order
+## Surface area
 
-The [supplier example](examples/kiosk/NEGOTIATION.md) includes a local Qwen recording with 36 prepaid units in transit on day 3. Play it back from disk or use the deterministic stub.
+### CLI
+
+| Command | What it does |
+| --- | --- |
+| `terrarium list [--project FILE] [--world NAME]` | List registered worlds, actors, and scenario variants |
+| `terrarium run [--world NAME] [--actor ID] [--scenario NAME\|FILE] [--seed N]` | Run one episode and commit its bundle under `--root` |
+| `terrarium sweep [--world NAME] [--actors A,B] [--seeds 1,2,3] [--epochs N]` | Run a resumable sweep matrix and print summaries / `pass^k` |
+| `terrarium fork ID --at N --actor NAME [--reseed N]` | Branch a saved run after tick `N` with a new actor or seed |
+| `terrarium serve [--connection PATH \| --spawn CMD \| --claude qwen]` | Serve a role over MCP HTTP for external agents |
+| `terrarium dash [--project FILE \| --demo] [--root runs] [--port 4618]` | Launch the local web dashboard |
+| `terrarium replay ID [--native]` | Verify a saved bundle offline (journal replay, or `--native` model playback) |
+| `terrarium report ID [--prices prices.json]` | Print final scores, token usage, latency, and cost breakdown |
+| `terrarium export ID [--role NAME] [--out DIR]` | Export a seat's episode as per-turn NDJSON trajectory |
+
+Pass `--project ./terrarium.ts` to run your own project instead of the bundled demos. Budget overrides (`--ticks`, `--actions`, `--tokens`, `--wall`), `--concurrency`, and `--retry-failed` apply to runs and sweeps.
+
+### Package exports
+
+`@manzanita/terrarium` ships TypeScript source (private during development; install locally via `npm pack`).
+
+| Import path | Contents | Guide |
+| --- | --- | --- |
+| `@manzanita/terrarium` | Core, runner, actors, and `defineProject` | — |
+| `@manzanita/terrarium/core` | `compose`, `World`, `Scenario`, `Phase`, `Score`, `Check`, `Judge`, `Oracle`, `Random`, `Clock`, `Gate`, `EndTurn` | — |
+| `@manzanita/terrarium/runner` | `run`, `fork`, `replay`, `verifyReplay`, `sweep`, `matrix`, `summary`, `metrics`, `reliability`, `passK`, `simultaneous` | [Forks](packages/runner/FORKS.md) · [Oracles](packages/runner/ORACLES.md) |
+| `@manzanita/terrarium/actors` | `scripted`, `native`, `nativeReplay`, `Context`, `operations`, `exposure` | [Native actors](packages/actors/README.md) |
+| `@manzanita/terrarium/testing` | `story(plan)` (`given`, `tick`, `golden`), `idle` | — |
+| `@manzanita/terrarium/store` | `saveBundle`, `readBundle`, `listBundles`, `scanBundles`, `markRunning` | [Bundle format](packages/store/README.md) |
+| `@manzanita/terrarium/mcp` | `claudeCode`, `attach`, `spawn`, `transcript`, `linkCalls` | [MCP & Claude Code](packages/mcp/README.md) |
+| `@manzanita/terrarium/judgment` | `Judgment`, `jev`, `probability`, `choice`, `score` (TypeSafe `jev-1.14.0`) | [Judgment](packages/judgment/README.md) |
+| `@manzanita/terrarium/process` | `processActor` (optional Alchemy `AI.Process` seat adapter) | [AI.Process](packages/process/README.md) |
+| `@manzanita/terrarium/trajectory` | `trajectory`, `ndjson`, `roles` (per-seat NDJSON exporter) | [Trajectories](examples/trajectory/README.md) |
+| `@manzanita/terrarium/project` | `defineProject`, `loadProject` | [Projects & CLI](packages/cli/README.md) |
+
+## Example worlds
+
+Every bundled example runs and replays offline against committed fixtures — no hosted model or credential required.
+
+| Example | What it demonstrates | Try it offline |
+| --- | --- | --- |
+| [**Lemonade**](examples/lemonade/world.ts) | Minimal tutorial world: one aggregate, view, seeded weather phase, replay | `npm run lemonade` |
+| [**Kiosk**](examples/kiosk/RULES.md) | 200-day vending machine operations, local LLM sweeps ([results](examples/kiosk/RESULTS.md)), [supplier negotiation oracle](examples/kiosk/NEGOTIATION.md), [forking](packages/runner/FORKS.md), and [native vs. Claude Code MCP](packages/mcp/README.md) | `./bin/terrarium.mjs dash --demo --root fixtures/runs`<br>`./bin/terrarium.mjs run --world kiosk --actor greedy --seed 7` |
+| [**Pager**](examples/pager/README.md) | 8-minute outage diagnosis, private fault injection, policy `Check`s linked to commands | `node --import tsx examples/pager/demo.ts`<br>`./bin/terrarium.mjs dash --demo --root fixtures/pager` |
+| [**Helpdesk**](examples/helpdesk/README.md) | Multi-turn customer support, simulated caller + recorded LLM `Judge`, `pass^k` reliability & coverage | `./bin/terrarium.mjs sweep --world helpdesk --epochs 4 --root runs/helpdesk --quiet`<br>`./bin/terrarium.mjs dash --demo --root fixtures/helpdesk` |
+| [**Desk**](examples/desk/README.md) | 4-week studio assistant, long-horizon commitments, calendar conflicts, mid-run takeover forks | `node --import tsx examples/desk/demo.ts`<br>`./bin/terrarium.mjs dash --demo --root fixtures/desk` |
+| [**Bazaar**](examples/bazaar/README.md) | Simultaneous 3-seat sealed-bid auction, atomic multi-aggregate Domain `Decision`s, optional `AI.Process` seat | `node --import tsx examples/bazaar/demo.ts`<br>`./bin/terrarium.mjs dash --demo --root fixtures/bazaar` |
+| [**Judgment**](packages/judgment/README.md) | Typed `probability`, `choice`, and `score` oracle via TypeSafe (`jev-1.14.0`, stubbed offline) | `node --import tsx examples/judgment/run.ts` |
+| [**Durable**](examples/durable/README.md) | Same Kiosk running on local SQLite Cloudflare Durable Objects across 3 `workerd` restarts | `node --import tsx examples/durable/demo.ts` |
+| [**Trajectory**](examples/trajectory/README.md) | Per-seat NDJSON export verified with a stdlib-only Python reader | `./bin/terrarium.mjs export durable-almond --root fixtures/durable \| python3 examples/trajectory/read.py` |
+
+<details>
+<summary>Optional: run Kiosk with local Qwen2.5 0.5B and SmolLM2 360M weights</summary>
+
+`npm run models` downloads ~780 MB of public GGUF weights and `llama-server` on Apple silicon (on other platforms, point `TERRARIUM_LLAMA_SERVER` at your binary). No account or credential is required.
 
 ```sh
-./bin/terrarium.mjs replay run-2517e4464f48782e9d7e4ff0 --root fixtures/runs
-./bin/terrarium.mjs run --world kiosk --supplier stub
-# With the local weights installed
+npm run models
+./bin/terrarium.mjs sweep --actors qwen,smol,greedy --seeds 1,2,3,4,5 --root runs
 ./bin/terrarium.mjs run --world kiosk --supplier record
 ```
 
-To add a new counterparty, follow [recording a world interaction](packages/runner/ORACLES.md). For typed probability, choice and ordered rating questions, see [Judgment](packages/judgment/README.md). Run `node --import tsx examples/judgment/run.ts` for a stubbed ticket triage. The direct Jev adapter is optional.
+To inspect the paired native vs. Claude Code MCP evidence without installing weights or a client, run `node --import tsx examples/kiosk/verify-harness.ts` or open `./bin/terrarium.mjs dash --demo --root fixtures/harness`.
 
-## Inspect a loss
+</details>
 
-```sh
-./bin/terrarium.mjs dash --demo --root fixtures/runs
-```
+## Writing a world
 
-Start at **Kiosk × Qwen2.5 0.5B**, open seed 1 and choose **Largest order**. Step 13 shows the observation, payment, event and end-of-day score together. See the [walkthrough and screenshots](packages/dashboard/README.md) for the stale read, rejection and supplier paths.
+1. **Model the domain.** Define aggregates, events, commands, and views with Alchemy Domain. Tag every actor-visible command and view with `Gate`, include `EndTurn` on each role API, keep runner commands private, and list private read models in `graderViews` (world construction fails if any role exposes one).
+2. **Compose and configure.** Pass your parts to `compose(...)` to attach `Episode`, `Clock`, history projection, and the tick saga. Wire view/policy layers, `unitMs`, ordered `phases`, `observe` (split into `visible` and `grader`), `graders`, and optional `oracles` or `stop` into `World(...)`.
+3. **Keep dynamics deterministic.** Inside `phases`, draw only from `random` with explicit key paths (for example `random.pick(["weather", tick], ...)`) and schedule immediate or delayed private commands via `write` / `after`. Never read wall-clock time or `Math.random()` inside `decide` or `evolve`.
+4. **Test before running models.** Use `story(plan)` from `@manzanita/terrarium/testing`: spread `fixture.given` into a Domain `Story` to unit-test rules, run `fixture.tick(n, actor)` to simulate `n` turns, and run `fixture.golden(actor)` to verify JSON round-trip replay.
+5. **Register and inspect.** Export `defineProject({ worlds: [...] })` with optional public `metadata` (labels, descriptions, value formats, opening fields) and run `terrarium sweep` and `terrarium dash --project ./terrarium.ts`.
 
-## Take over a run
-
-Open **Lineage** in the dashboard and compare SmolLM2 and Qwen. On day 10 Qwen refilled the machine. It stayed solvent nine days longer and finished with less net worth. The [fork guide](packages/runner/FORKS.md) includes recorded run IDs, how to try another actor and what survives a checkpoint.
-
-## Compare external and native clients
-
-The [MCP guide](packages/mcp/README.md) walks through a live headless Claude Code run with the same local Qwen weights as the native actor. Read the paired evidence without installing a client or model with `node --import tsx examples/kiosk/verify-harness.ts`.
-
-## Diagnose a simulated outage
-
-[Pager](examples/pager/README.md) uses the same clock, seats, journal and fork API. Follow the first alert and the shop loses 980 customer-minutes. Inspect the dependency logs and the loss falls to 420. Watch service health before an alert and it falls to 280. Run `node --import tsx examples/pager/demo.ts` or open `./bin/terrarium.mjs dash --demo --root fixtures/pager`.
-
-## Evaluate customer support
-
-[Helpdesk](examples/helpdesk/README.md) separates final order state, policy breaches and a recorded conversation Judge. Run `./bin/terrarium.mjs sweep --world helpdesk --epochs 4 --root runs/helpdesk --quiet` or inspect [the 48 saved trials](examples/helpdesk/results.json) with `./bin/terrarium.mjs dash --demo --root fixtures/helpdesk`. The dashboard shows pass^k with coverage. The [recorded caller and Judge](examples/helpdesk/recording.json) replay offline.
-
-## Keep commitments across four weeks
-
-In [Desk](examples/desk/README.md), the assistant promises a file on day 1, resolves a scheduling conflict on day 12 and sends the file on day 19. Run `node --import tsx examples/desk/demo.ts` or inspect `./bin/terrarium.mjs dash --demo --root fixtures/desk`. The day-11 takeover recovers two missed meetings and keeps all five commitments.
-
-## Trade with other actors
-
-[Bazaar](examples/bazaar/README.md) seats two buyers and a seller. Each submits a private price, then a Domain Decision exchanges one lot for cash. Run `node --import tsx examples/bazaar/demo.ts` for the scripted rosters, optional AI.Process character, fork and offline replay. In `./bin/terrarium.mjs dash --demo --root fixtures/bazaar`, open Market at step 31 to compare Cobalt’s sealed offer with the later settlement.
-
-## Recover a pending delivery
-
-The [Durable Objects example](examples/durable/README.md) runs two Kiosks under local workerd, restarts the runtime three times and checks every result against the in-memory host. Run `node --import tsx examples/durable/demo.ts`. Both orders survive a retry and each delivery lands once.
-
-## Read one seat’s trajectory
-
-[Export a recording](examples/trajectory/README.md) with `./bin/terrarium.mjs export durable-almond --root fixtures/durable | python3 examples/trajectory/read.py`. This reads a saved five-day Kiosk episode. For a multi-actor run, select one role with `--role cobalt` or write separate files with `--out trajectories`. The export distinguishes available views from actual reads and includes the reward earned at settlement.
-
-## Write a world
-
-1. Define aggregates and views with Domain. Tag each actor-visible command and view with `Gate`, implement view validation and specify all four API lists. Include `EndTurn`. Keep runner commands private. List private read models in `graderViews` so a mistaken role grant fails at construction.
-2. Use `compose` to add Episode, Clock, the settlement stream, history projection and tick saga. Supply view and policy layers to `World`. A `Scenario` validates the seed, history, config, brief and limits. Starting events import once per fresh host.
-3. Define ordered phases. Read aggregates through Effect, draw from a stable seed path, then call `write` or `after` with a stable target. A delay is a positive number of simulated ticks. The runner applies due writes before the named phases. The in-memory host commits commands separately and uses replay after a restart.
-4. Supply an observation with separate visible and grader state. Score the initial state at tick zero and every settled tick. Scripts see only role clients. A role is an application boundary for trusted in-process code. Run external harnesses separately.
-
-Replays submit the accepted actor commands and regenerate derived writes once. They retain stream, sequence, payload, command ID and correlation ID. Volatile telemetry and host timestamps are outside event equality. An empty delivery queue is insufficient for completion. The runner also checks saga status and the per-tick settlement marker.
-
-Use `story(plan)` from `@manzanita/terrarium/testing`. Spread `fixture.given` into a Domain Story for rule tests. Run `fixture.tick(n, actor)` to simulate n turns on a fresh host or `fixture.golden(actor)` to check JSON round-trip replay. An unhandled failure carries its stage, tick and partial bundle as a `RunFailure`. The runner emits the marker after draining reactions and checking the tick saga result.
-
-## Check changes
+## Verify & develop
 
 ```sh
-npm run check
-npm run purity
-npm test
-npm run verify
+npm run check          # TypeScript typecheck
+npm run purity         # Static guard against wall-clock / Math.random in decide & evolve
+npm test               # Unit and integration tests (including the README sample)
+npm run verify         # Offline replay of Lemonade + 91 committed episodes (6 native)
+npm run test:consumer  # Pack, install, sweep, fork, and replay Bookshop in a temp project
 ```
 
-`npm run verify` disables fetch, runs Lemonade, then replays [91 committed episodes](docs/recordings.json). It also runs six native episodes through the tool loop with recorded model responses. It requires no model weights, account or client. To check interrupted turns and exports as well, run `node --import tsx examples/trajectory/demo.ts` with Python 3 available.
+To check interrupted turns and trajectory exports as well (requires Python 3), run `node --import tsx examples/trajectory/demo.ts`.
 
-The syntax guard checks local `decide` and `evolve` handlers for direct wall-clock and random reads. Review imported helpers separately. See [FINDINGS.md](FINDINGS.md) for the original probes and [the handoff](Terrarium-handoff-spec.md) for design sketches.
+For design background and early technical probes, see [Terrarium-handoff-spec.md](Terrarium-handoff-spec.md) and [FINDINGS.md](FINDINGS.md).
 
 ## License
 
