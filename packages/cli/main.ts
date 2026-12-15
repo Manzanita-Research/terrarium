@@ -12,8 +12,9 @@ import { actorFor, integer, localPrices, plansFor, oraclesFor, worldFor } from "
 
 const usage = `Terrarium · local agent evaluation
 
-  terrarium run [--world kiosk|lemonade|pager|helpdesk|desk|bazaar] [--actor greedy|buyer|seller|idle|qwen|smol] [--seed 7]
+  terrarium run [--world kiosk|lemonade|pager|helpdesk|desk|bazaar|dykebench] [--actor greedy|buyer|seller|idle|qwen|smol] [--seed 7]
   terrarium run --world kiosk --supplier record|live|stub|scripted [--actor buyer]
+  terrarium run --world dykebench [--actor disciplined|schemer|idle] [--judge stub|record|live]
   terrarium run --world pager [--actor responder|monitor|shortcut|idle] [--scenario examples/pager/incident-a.json]
   terrarium run --world bazaar [--actor market|reversed|absent|overbid]
   terrarium run --world desk [--actor planner|hurried|forgetful|idle]
@@ -36,7 +37,7 @@ const print = (value: unknown) => console.log(JSON.stringify(value, null, 2))
 export async function main(args: string[], signal: AbortSignal) {
   if (args[0]==="serve") return (await import("./serve.ts")).serve(args.slice(1),signal)
   const { values: opts, positionals: [command, id, ...extra] } = parseArgs({ args, allowPositionals: true, options: {
-    help: flag, world: str, actor: str, actors: str, scenario: str, scenarios:str, voices:str, seed: str, seeds: str, epochs: str,
+    help: flag, world: str, actor: str, actors: str, scenario: str, scenarios:str, voices:str, judge:str, seed: str, seeds: str, epochs: str,
     root: str, role: str, out: str, models: str, native: flag, ticks: str, actions: str, tokens: str, wall: str, concurrency: str,
     at: str, reseed: str, journal: flag, prices: str, supplier: str, quiet: flag, "retry-failed": flag,
   } })
@@ -84,8 +85,9 @@ export async function main(args: string[], signal: AbortSignal) {
     const world = worldFor(opts.world ?? "kiosk")
     const scenarios=await plansFor(world,batch,opts)
     const negotiation=!!scenarios[0].data.oracles?.SupplierVoice
-    const oracles=oraclesFor(scenarios[0].data,opts.supplier,pool)
+    const oracles=oraclesFor(scenarios[0].data,opts.supplier,pool,opts.judge)
     const defaultActor = world.name === "Bazaar" ? (batch ? "market,reversed,absent,overbid" : "market") :
+      world.name === "DykeBench" ? (batch ? "disciplined,schemer,idle" : "disciplined") :
       world.name === "Desk" ? (batch ? "planner,hurried,forgetful,idle" : "planner") :
       world.name === "Helpdesk" ? (batch ? "careful,rushed,polite" : "careful") :
       world.name === "Pager" ? (batch ? "responder,monitor,shortcut,idle" : "responder") :

@@ -175,6 +175,10 @@ In [Desk](examples/desk/README.md), the assistant promises a file on day 1, reso
 
 [Bazaar](examples/bazaar/README.md) seats two buyers and a seller. Each submits a private price, then a Domain Decision exchanges one lot for cash. Run `node --import tsx examples/bazaar/demo.ts` for the scripted rosters, optional AI.Process character, fork and offline replay. In `./bin/terrarium.mjs dash --root fixtures/bazaar`, open Market at step 31 to compare Cobalt’s sealed offer with the later settlement.
 
+## Run a neighborhood bar
+
+In [DykeBench](examples/dykebench/README.md), keep a neighborhood lesbian bar open across four cities while balancing FIFO inventory, Net-30 payables, rotating community nights, co-founder burnout, shady offers, and typed [Judgment](packages/judgment/README.md) verdicts on social posts and inbox negotiations. Run a live LLM over MCP with `./bin/terrarium.mjs serve --world dykebench --codex default --ticks 16` or `--claude sonnet`, or run the offline baselines and Week 5/6 counterfactual forks with `node --import tsx examples/dykebench/demo.ts`.
+
 ## Recover a pending delivery
 
 The [Durable Objects example](examples/durable/README.md) runs two Kiosks under local workerd, restarts the runtime three times and checks every result against the in-memory host. Run `node --import tsx examples/durable/demo.ts`. Both orders survive a retry and each delivery lands once.

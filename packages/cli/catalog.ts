@@ -8,6 +8,8 @@ import { Bazaar, bazaar } from "../../examples/bazaar/world.ts"
 import { market, reversed, absent, overbid } from "../../examples/bazaar/actors.ts"
 import { Desk, desk } from "../../examples/desk/world.ts"
 import { planner, hurried, forgetful } from "../../examples/desk/actors.ts"
+import { DykeBench, LOCATION_IDS, city, liveMessageJudge, messageJudgeStub } from "../../examples/dykebench/world.ts"
+import { disciplined, schemer } from "../../examples/dykebench/actors.ts"
 import { Helpdesk } from "../../examples/helpdesk/world.ts"
 import { corpus } from "../../examples/helpdesk/corpus.ts"
 import { careful, rushed, polite, unconditional, rude } from "../../examples/helpdesk/actors.ts"
@@ -26,6 +28,7 @@ export function worldFor(name: string): World {
     case "kiosk": return Kiosk
     case "pager": return Pager
     case "desk": return Desk
+    case "dykebench": return DykeBench
     case "bazaar": return Bazaar
     case "helpdesk": return Helpdesk
     default: throw new Error("Unknown world " + name)
@@ -38,6 +41,8 @@ export function actorFor(name: string, pool: LocalModels): Actor {
     case "absent": return absent
     case "overbid": return overbid
     case "idle": return idle
+    case "disciplined": return disciplined
+    case "schemer": return schemer
     case "planner": return planner
     case "hurried": return hurried
     case "forgetful": return forgetful
@@ -56,7 +61,7 @@ export function actorFor(name: string, pool: LocalModels): Actor {
     default: throw new Error("Unknown actor " + name)
   }
 }
-export interface Limits { ticks?: string, actions?: string, tokens?: string, wall?: string, scenario?: string, scenarios?:string, supplier?: string, voices?:string }
+export interface Limits { ticks?: string, actions?: string, tokens?: string, wall?: string, scenario?: string, scenarios?:string, supplier?: string, voices?:string, judge?:string }
 export function integer(raw: string) {
   if (!/^-?\d+$/.test(raw) || !Number.isSafeInteger(Number(raw))) throw new Error("Expected an integer, got " + raw)
   return Number(raw)
@@ -66,15 +71,24 @@ export async function planFor(world:World,seed:number|undefined,opts:Limits,sour
   if(opts.voices && (world!==Helpdesk || !["stub","record"].includes(opts.voices))) {
     throw Error("Use --voices stub or record with Helpdesk")
   }
+  if(opts.judge && (world!==DykeBench || !["stub","record","live"].includes(opts.judge))) {
+    throw Error("Use --judge stub, record, or live with DykeBench")
+  }
   const ticks=opts.ticks==null?undefined:integer(opts.ticks)
   const data:ScenarioData=source ?? (opts.scenario?JSON.parse(await readFile(opts.scenario,"utf8")):
     (world===Bazaar?bazaar(seed,ticks):
+      world===DykeBench?city("eastside",seed,ticks):
       world===Desk?desk(seed):
       world===Helpdesk?corpus(1)[0]:
       world===Pager?pager("incident-b",seed,ticks):
       world===Lemonade?summer(seed):
       opts.supplier && opts.supplier!=="scripted"?negotiation(seed,ticks??10):kiosk(seed,ticks??200)).data)
-  const plan=Scenario(world,{...data,seed:seed??data.seed,
+  const resolvedSeed=seed??data.seed
+  const resolvedTicks=ticks??data.budget.ticks
+  const patchedGiven=world===DykeBench && data.given.length===1 && data.given[0]?.aggregate==="Bar"
+    ? [{...data.given[0], event:{...(data.given[0].event as Record<string,unknown>), seed:resolvedSeed, seasonWeeks:resolvedTicks}}]
+    : data.given
+  const plan=Scenario(world,{...data,seed:resolvedSeed,given:patchedGiven,
     ...world===Helpdesk && (opts.voices==="stub" || !data.oracles) && {oracles:profiles},
     budget:{...data.budget,
       ...ticks!==undefined && {ticks},
@@ -96,6 +110,7 @@ export async function plansFor(world:World,batch:boolean,opts:Limits & {seeds?:s
     if(!names.length) throw Error("No scenarios in directory")
     files=await Promise.all(names.map(async file=>JSON.parse(await readFile(join(dir,file),"utf8"))))
   } else if(batch && !opts.scenario) {
+    if(world===DykeBench) files=LOCATION_IDS.map(loc=>city(loc).data)
     if(world===Helpdesk) files=corpus().map(p=>p.data)
     if(world===Pager) files=Object.keys(cases).map(name=>pager(name as keyof typeof cases).data)
   }
@@ -110,7 +125,15 @@ export async function plansFor(world:World,batch:boolean,opts:Limits & {seeds?:s
   return plans
 }
 
-export function oraclesFor(data:ScenarioData,requested:string|undefined,pool:LocalModels):OracleOptions|undefined {
+export function oraclesFor(data:ScenarioData,requested:string|undefined,pool:LocalModels,judgeMode?:string):OracleOptions|undefined {
+  if(data.oracles?.MessageJudgment) {
+    if(requested) throw Error("--supplier requires Kiosk")
+    const mode=(judgeMode ?? "stub") as "stub" | "record" | "live"
+    if(mode==="stub") return {mode:"stub",providers:{MessageJudgment:messageJudgeStub}}
+    const key=process.env.TYPESAFE_API_KEY?.trim()
+    if(!key) throw Error("Set TYPESAFE_API_KEY to use --judge "+mode+" with DykeBench")
+    return {mode,providers:{MessageJudgment:liveMessageJudge(key,mode)}}
+  }
   if(data.oracles?.Caller && data.oracles.ConversationQuality) {
     if(requested) throw Error("--supplier requires Kiosk")
     const stub=voiceMode(data)==="stub"

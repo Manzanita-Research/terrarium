@@ -10,7 +10,7 @@ export function cash(data: unknown) {
 }
 /** Use recorded clock metadata. Early Kiosk and Lemonade files predate this field. */
 export const dayName = (world:string, unitMs?:number) => unitMs===60_000?"Minute":
-  unitMs===3_600_000?"Hour":unitMs===86_400_000 ||
+  unitMs===3_600_000?"Hour":unitMs===604_800_000?"Week":unitMs===86_400_000 ||
     (!unitMs && ["Kiosk","Lemonade"].includes(world))?"Day":"Tick"
 export const rejectedWrite=(row:Trace)=>row.kind==="system" && !["accepted","pending","interrupted","duplicate"].includes(row.outcome)
 export const rejected=(row:Trace)=>isRejection(row) || rejectedWrite(row)

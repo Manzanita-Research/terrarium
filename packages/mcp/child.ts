@@ -12,7 +12,9 @@ export interface Spawn extends Options {
   args?: readonly string[]
   /** Only these additional variables and a minimal runtime environment cross the process boundary. */
   env?: Record<string,string>
-  transcript?: "claude-code"
+  /** Override child HOME when an authenticated CLI (e.g. live Claude/Codex) needs user credentials. */
+  home?: string
+  transcript?: "claude-code" | "codex"
 }
 interface Prepared extends Spawn {
   args: readonly string[]
@@ -34,7 +36,7 @@ export function child(configure:(c:Connection,dir:string)=>Promise<Prepared>):La
       const proc=start(cmd.command,[...cmd.args],{
         detached:group,
         cwd:dir,stdio:["ignore","pipe","ignore"],shell:false,
-        env:{PATH:process.env.PATH,HOME:dir,TMPDIR:dir,LANG:"en_US.UTF-8",...cmd.env,TERRARIUM_CONNECTION:file},
+        env:{PATH:process.env.PATH,HOME:cmd.home??dir,TMPDIR:dir,LANG:"en_US.UTF-8",...cmd.env,TERRARIUM_CONNECTION:file},
       })
       // A launcher may exit before the child holding its stdout. This process
       // group is created exclusively for the session and never contains the host.
@@ -103,6 +105,26 @@ export function child(configure:(c:Connection,dir:string)=>Promise<Prepared>):La
                 /KEY|AUTH|TOKEN|SECRET|PASS|URL|COOKIE|HEADER/i.test(key)).map(([,value])=>value)
               importStream(lines,arrivals,[c.url,dir,...Object.values(c.headers),...privateSettings],report,host)
               if(overflow) report.status="transcript-limit"
+            } else if(cmd.transcript==="codex") {
+              let input=0,cached=0,cacheWrite=0,output=0,reasoning=0,turns=0
+              for(const line of lines) {
+                try {
+                  const ev=JSON.parse(line) as {type?:string,usage?:Record<string,number>}
+                  if(ev.type==="turn.completed" && ev.usage) {
+                    turns++
+                    input+=Number(ev.usage.input_tokens??0)
+                    cached+=Number(ev.usage.cached_input_tokens??0)
+                    cacheWrite+=Number(ev.usage.cache_write_input_tokens??0)
+                    output+=Number(ev.usage.output_tokens??0)
+                    reasoning+=Number(ev.usage.reasoning_output_tokens??0)
+                  }
+                } catch {}
+              }
+              report.status=overflow?"transcript-limit":turns>0?"completed":"partial"
+              if(turns>0) {
+                report.calls=turns
+                report.usage=[{model:cmd.model??"codex",bucket:"actor",source:"reported",input,cached,cacheWrite,output,reasoning}]
+              }
             }
           } finally { await cleanup() }
         },
