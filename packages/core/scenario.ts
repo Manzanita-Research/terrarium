@@ -42,3 +42,10 @@ export function frozen<A>(value: A): A {
   }
   return value
 }
+
+/** Remove common transport credentials from provider telemetry. */
+export function publicPayload(value: unknown): S.Json {
+  return JSON.parse(JSON.stringify(value, (key, item) =>
+    /^(?:authorization|headers|api[-_]?key|token|password|cookie|secret|access[-_]?token)$/i.test(key)
+      ? undefined : item))
+}

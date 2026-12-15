@@ -1,6 +1,6 @@
 import { Cause, Context as Services, Effect, Exit, Layer, Schema as S, Stream } from "effect"
 import { LanguageModel, Prompt, type Response } from "effect/ai"
-import { canonical, json } from "../core/index.ts"
+import { canonical, json, publicPayload } from "../core/index.ts"
 import { adapter, RecordExchange } from "../runner/adapter.ts"
 import type { Actor, Bundle, Seat, Trace, Usage } from "../runner/types.ts"
 import { Context, conversation, estimate, type ContextPolicy } from "./context.ts"
@@ -33,11 +33,6 @@ interface Config {
 }
 type Model = NativeOptions["model"]
 
-function publicPayload(value: unknown): S.Json {
-  return JSON.parse(JSON.stringify(value, (key, item) =>
-    /^(?:authorization|headers|api[-_]?key|token|password|cookie|secret|access[-_]?token)$/i.test(key)
-      ? undefined : item))
-}
 function playbackLayer(output: S.Json): Model {
   if (!Array.isArray(output)) throw new Error("Invalid recorded model response")
   return Layer.effect(LanguageModel.LanguageModel, LanguageModel.make({
@@ -148,7 +143,7 @@ function harness(name: string, role: string | undefined, config: Config, model?:
     })
     // Domain has already captured its handlers. Its dynamic Record<string, Tool.Any>
     // exposes an erased service requirement, so supply only the caller's empty context.
-    return { name, role, config: json(config), create, recordedEnd: playback?.episode,
+    return { name, role, config: json(config), create, recordedEnd: playback?.episode, recordedWorld: playback?.trace,
       play: seat => play(seat).pipe(
         Effect.updateContext((_: Services.Context<never>) => Services.empty() as Services.Context<unknown>),
         Effect.tap(() => Effect.sync(() => {

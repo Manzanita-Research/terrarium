@@ -37,7 +37,7 @@ export function recorded(bundle: Bundle): Actor {
   }
   return {
     name: bundle.episode.actor, config: bundle.episode.actorConfig, role: bundle.episode.role, recordedTurns: true,
-    recordedEnd: bundle.episode,
+    recordedEnd: bundle.episode, recordedWorld: bundle.trace,
     play: seat => Effect.gen(function* () {
       for (const input of byTick.get(seat.tick) ?? []) {
         yield* invoke(seat.client, input.command, input.input, input.commandId).pipe(

@@ -29,8 +29,8 @@ export class OraclePort extends D.ExternalSystem("TerrariumOracle", {
   submit: { args: submission, success: { accepted: S.Boolean } },
 }) {}
 export type Port = Effect.Success<typeof OraclePort>
-export type Submission = typeof Submission.Type
 const Submission = S.Struct(submission)
+export type Submission = typeof Submission.Type
 export interface Source { readonly stream: string, readonly seq: number, readonly commandId: string }
 export interface AnyOracle {
   readonly name: string

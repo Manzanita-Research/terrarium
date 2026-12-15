@@ -1,6 +1,6 @@
 import type { Tool, Toolkit } from "effect/ai"
 import type { Effect, Schema as S } from "effect"
-import type { RoleApi, ScenarioData, Operation } from "../core/index.ts"
+import type { RoleApi, ScenarioData, Operation, Provider, Source } from "../core/index.ts"
 
 export interface Input {
   tick: number
@@ -61,6 +61,10 @@ export interface Trace {
   provider?: S.Json
   results?: S.Json
   requestId?: string
+  source?: Source
+  mode?: "live" | "stub" | "record" | "replay"
+  attempt?: number
+  landsAt?: number
   reused?: boolean
 }
 export type Attempt = Trace
@@ -83,6 +87,7 @@ export interface Bundle {
     scenario: ScenarioData
     epoch: number
     actorConfig: S.Json
+    oracleConfig?: S.Json
     turns: Turn[]
     actor: string
     role: string
@@ -134,6 +139,7 @@ export interface Actor {
   readonly role?: string
   /** Journal playback already includes every explicit turn boundary. */
   readonly recordedTurns?: boolean
+  readonly recordedWorld?: readonly Trace[]
   readonly recordedEnd?: Pick<Bundle["episode"], "ticks" | "reason" | "status">
   readonly play: (seat: Seat) => Effect.Effect<void, unknown>
 }
@@ -145,7 +151,7 @@ export function scripted<A extends RoleApi>(name: string, api: A, play: (seat: S
   } }
 }
 
-export type FailureStage = "setup" | "actor" | "settle" | "score" | "finalize"
+export type FailureStage = "setup" | "actor" | "oracle" | "settle" | "score" | "finalize"
 export class RunFailure extends Error {
   readonly _tag = "RunFailure"
   constructor(readonly stage: FailureStage, readonly tick: number, readonly bundle: Bundle | undefined, cause: unknown) {
@@ -159,7 +165,18 @@ export interface ResponseCache {
   write(tick: number, step: number, value: SavedReply): Promise<void>
 }
 
+export interface OracleOptions {
+  readonly mode?: "live" | "stub" | "record" | "replay"
+  readonly providers?: Readonly<Record<string, Provider>>
+  readonly records?: readonly Trace[]
+  /** Replay through this tick inclusively, then use the configured providers. */
+  readonly replayThrough?: number
+  readonly timeoutMs?: number
+  readonly retries?: number
+  readonly concurrency?: number
+}
 export interface RunOptions {
+  readonly oracles?: OracleOptions
   readonly responseCache?: ResponseCache
   readonly id?: string
   readonly epoch?: number

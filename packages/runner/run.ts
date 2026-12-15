@@ -9,6 +9,7 @@ import { Random, canonical, frozen, json } from "../core/index.ts"
 import type { Observation, Operation, PhaseContext, Plan } from "../core/index.ts"
 import { gateway, invoke, unpack } from "./gateway.ts"
 import { actorLog, buildToolkit } from "./adapter.ts"
+import { oracles, oracleConfig } from "./oracles.ts"
 import { journal } from "./journal.ts"
 import { RunFailure, type FailureStage } from "./types.ts"
 import type { Actor, Bundle, Input, RunOptions, Scores } from "./types.ts"
@@ -31,6 +32,7 @@ function execute({ world, data }: Plan, actor: Actor, options: RunOptions) {
     episode: {
       schema: 1, id: options.id ?? crypto.randomUUID(), world: world.name, version: world.version,
       scenario: data, actor: actor.name, role, epoch: options.epoch ?? 1, turns: [],
+      oracleConfig: oracleConfig(data, options.oracles),
       actorConfig: json(actor.config ?? { type: "scripted", name: actor.name }), status: "completed", reason: "tick-limit", ticks: 0, durationMs: 0,
       graders: world.graders.map(({ name, kind, higherIsBetter }) => ({ name, kind, higherIsBetter })),
     },
@@ -43,6 +45,9 @@ function execute({ world, data }: Plan, actor: Actor, options: RunOptions) {
   })
   let client: unknown
   let observation: Effect.Effect<Observation>
+  const exchange = oracles(world, bundle, () => tick, start, actor.recordedWorld ? {
+    mode: "replay", records: actor.recordedWorld.filter(r => r.tick <= (actor.recordedEnd?.ticks ?? Infinity)),
+  } : options.oracles ?? {})
   const turns = actorLog(bundle, start, options.responseCache)
   const gate = gateway(bundle, api, start, log.drain, () => observation)
   const issued = new Map<string, string>()
@@ -104,7 +109,7 @@ function execute({ world, data }: Plan, actor: Actor, options: RunOptions) {
       for (const item of due) {
         yield* Activity.make({
           name: item.commandId,
-          execute: dispatch({ tick, source: "scheduled", command: item.name,
+          execute: dispatch({ tick, source: item.commandId.startsWith("oracle/") ? "oracle" : "scheduled", command: item.name,
             commandId: item.commandId, input: item.input }).pipe(Effect.orDie),
         })
       }
@@ -122,7 +127,7 @@ function execute({ world, data }: Plan, actor: Actor, options: RunOptions) {
 
   const model = world.model as ModelClass<string, unknown, never>
   const layers = model.layer(Layer.mergeAll(world.handlers, log.layer, driver)).pipe(
-    Layer.provideMerge(Layer.merge(host.layer, gate.layer)),
+    Layer.provideMerge(Layer.mergeAll(host.layer, gate.layer, exchange.layer)),
   )
   const body = Effect.gen(function* () {
     client = yield* system.clientInProcess
@@ -160,6 +165,19 @@ function execute({ world, data }: Plan, actor: Actor, options: RunOptions) {
       const status = yield* run.status
       if (status._tag !== "Completed") throw new Error(`Tick ${tick} did not settle (${status._tag})`)
       yield* run.result
+    }).pipe(Effect.timeout(timeout))
+    const arrivals = Effect.gen(function* () {
+      const answers = yield* exchange.resolve
+      for (const { command, id } of answers) {
+        systemCommand(command._tag)
+        yield* issue("phase", "phase/" + id, new Schedule({
+          ...unpack(command), due: tick + 1, commandId: id,
+        }))
+      }
+      if (answers.length) yield* log.drain
+    })
+    const seal = Effect.gen(function* () {
+      const key = String(tick)
       // A later policy can enqueue another writer behind the saga's last
       // activity. Seal from the controller only after all reactions drained.
       yield* issue("control", "system/settle/" + key, new Settle({ id: key }))
@@ -210,6 +228,10 @@ function execute({ world, data }: Plan, actor: Actor, options: RunOptions) {
       stage = "settle"
       const settleStart = performance.now()
       yield* advance.pipe(Effect.annotateSpans({ "terrarium.tick": tick }))
+      stage = "oracle"
+      yield* arrivals
+      stage = "settle"
+      yield* seal
       stage = "score"
       reason = yield* measure
       turn.settleMs = performance.now() - settleStart
@@ -231,6 +253,7 @@ function execute({ world, data }: Plan, actor: Actor, options: RunOptions) {
       return bundle
     }
     stage = "finalize"
+    exchange.check()
     bundle.episode.reason = reason ?? "tick-limit"
     yield* issue("control", "system/stop", new Stop({ reason: bundle.episode.reason }))
     yield* log.drain

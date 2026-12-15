@@ -3,8 +3,9 @@ import { Effect, Result, Semaphore } from "effect"
 import { canonical, json, type Plan } from "../core/index.ts"
 import { listBundles, markRunning, readBundle, responseCache, saveBundle } from "../store/index.ts"
 import { distribution } from "./metrics.ts"
+import { oracleConfig } from "./oracles.ts"
 import { run } from "./run.ts"
-import type { Actor, Bundle, Scores } from "./types.ts"
+import type { Actor, Bundle, OracleOptions, Scores } from "./types.ts"
 
 export interface Matrix {
   scenarios: readonly Plan[]
@@ -12,6 +13,7 @@ export interface Matrix {
   epochs?: number
   concurrency?: number
   root: string
+  oracles?: OracleOptions
   retryFailed?: boolean
   onCell?: (cell: Cell) => void
 }
@@ -28,9 +30,9 @@ export interface Cell {
   skipped: boolean
 }
 
-export function cellId(plan: Plan, actor: Actor, epoch = 1) {
+export function cellId(plan: Plan, actor: Actor, epoch = 1, oracles?: OracleOptions) {
   const key = canonical({ schema: 1, world: plan.world.name, version: plan.world.version,
-    scenario: plan.data, epoch, actor: actor.name, role: actor.role, config: actor.config ?? null })
+    oracles: oracleConfig(plan.data, oracles), scenario: plan.data, epoch, actor: actor.name, role: actor.role, config: actor.config ?? null })
   return "run-" + createHash("sha256").update(key).digest("hex").slice(0, 24)
 }
 
@@ -43,10 +45,10 @@ function pending({ world, data }: Plan, actor: Actor, epoch: number, id: string)
   }
 }
 
-export function matrix({ actors, scenarios, epochs = 1, concurrency = 1 }: Matrix) {
+export function matrix({ actors, scenarios, oracles, epochs = 1, concurrency = 1 }: Matrix) {
   if (![epochs, concurrency].every(n => Number.isSafeInteger(n) && n >= 1)) throw new RangeError("Invalid sweep dimensions")
   const cells = actors.flatMap(actor => scenarios.flatMap(plan => Array.from({ length: epochs }, (_, i) =>
-    ({ plan, actor, epoch: i + 1, id: cellId(plan, actor, i + 1) }))))
+    ({ plan, actor, epoch: i + 1, id: cellId(plan, actor, i + 1, oracles) }))))
   if (!cells.length || new Set(cells.map(c => c.id)).size !== cells.length) throw new Error("Empty or duplicate sweep cells")
   return cells
 }
@@ -75,9 +77,10 @@ export function sweep(options: Matrix) {
         return result(episode.status, episode.reason, true, episode.ticks, scores.final)
       }
       const marker = pending(plan, actor, epoch, id)
+      marker.oracleConfig = oracleConfig(plan.data, options.oracles)
       yield* Effect.tryPromise(() => markRunning(root, marker))
       const cache = responseCache(root, id)
-      const attempted = yield* run(plan, actor, { id, epoch, responseCache: cache }).pipe(Effect.result)
+      const attempted = yield* run(plan, actor, { id, epoch, responseCache: cache, oracles: options.oracles }).pipe(Effect.result)
       const bundle: Bundle = Result.isSuccess(attempted) ? attempted.success : attempted.failure.bundle ?? {
         episode: { ...marker, status: "failed", reason: "setup-error" },
         snapshots: [], inputs: [], events: [], scores: { curve: [], final: {} }, trace: [],
