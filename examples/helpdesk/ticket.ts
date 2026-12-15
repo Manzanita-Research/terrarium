@@ -1,3 +1,4 @@
+import { confirms } from "./dialogue.ts"
 import * as D from "@alchemy.run/domain"
 import { Schema as S } from "effect"
 import { Gate, canonical, type ScenarioData } from "../../packages/index.ts"
@@ -6,7 +7,7 @@ export const Color=S.Literals(["moss","clay","sand"])
 export const Stage=S.Literals(["open","packed","shipped","cancelled"])
 const text=S.NonEmptyString.check(S.isMaxLength(500))
 const Item=S.Struct({
-  id:S.NonEmptyString,product:S.NonEmptyString,stage:Stage,color:Color,custom:S.Boolean,
+  id:S.String.check(S.isPattern(/^P[0-9]{1,12}$/)),product:S.NonEmptyString,stage:Stage,color:Color,custom:S.Boolean,
 })
 export type Item=typeof Item.Type
 export const Request=S.Struct({
@@ -32,7 +33,7 @@ export const Task=S.Struct({
 })
 export type Task=typeof Task.Type
 export const ConversationState=S.Struct({
-  dialogue:Dialogue,pending:S.Boolean,confirmed:S.NullOr(Request),closed:S.Boolean,
+  dialogue:Dialogue,pending:S.Boolean,closed:S.Boolean,
 })
 export type ConversationState=typeof ConversationState.Type
 const Feedback=S.Struct({rating:S.Int.check(S.isBetween({minimum:0,maximum:2})),reason:text})
@@ -42,14 +43,14 @@ const Finding=S.Struct({check:S.String,tick:S.Int,operation:S.String,message:S.S
 export const checks=["confirmFirst","followPolicy","respectRequest"] as const
 const RecordState=S.Struct({
   task:S.NullOr(Task),orders:S.Array(Item),conversation:ConversationState,
-  turn:S.Int,findings:S.Array(Finding),decision:S.NullOr(resolution),assessment:S.NullOr(Assessment),
+  confirmed:S.Boolean,turn:S.Int,findings:S.Array(Finding),decision:S.NullOr(resolution),assessment:S.NullOr(Assessment),
 })
 type RecordState=typeof RecordState.Type
-export const silence:ConversationState={dialogue:[],confirmed:null,pending:false,closed:false}
-const empty:RecordState={task:null,orders:[],conversation:silence,turn:0,findings:[],decision:null,assessment:null}
+export const silence:ConversationState={dialogue:[],pending:false,closed:false}
+const empty:RecordState={task:null,orders:[],conversation:silence,confirmed:false,turn:0,findings:[],decision:null,assessment:null}
 export class TicketOpened extends D.Event("TicketOpened",{task:Task}) {}
 export class Asked extends D.Event("Asked",{text}) {}
-export class Confirmed extends D.Event("Confirmed",{text,details:Request}) {}
+export class CallerAnswered extends D.Event("CallerAnswered",{text}) {}
 const change={id:S.String,action:S.Literals(["cancel","recolor"]),color:S.NullOr(Color)}
 class OrderChanged extends D.Event("OrderChanged",change) {}
 export class Resolved extends D.Event("Resolved",{decision:resolution,text}) {}
@@ -73,7 +74,7 @@ export class Resolve extends D.Command("Resolve",{
   input:{decision:resolution,text},events:[Resolved],middleware:[Gate],rejects:[AlreadyClosed,AwaitingCaller,EmptyMessage],
 }) {}
 export class ReceiveConfirmation extends D.Command("ReceiveConfirmation",{
-  input:{requestId:S.String,text},events:[Confirmed],rejects:[UnexpectedReply],
+  input:{requestId:S.String,text},events:[CallerAnswered],rejects:[UnexpectedReply],
 }) {}
 export class LandReview extends D.Command("LandReview",{
   input:Assessment.fields,events:[Reviewed],rejects:[UnexpectedReply],
@@ -96,7 +97,7 @@ function changed(s:RecordState,e:OrderChanged) {
   function fail(check:typeof checks[number],message:string) {
     findings.push({check,tick:s.turn+1,operation:"ChangeOrder",message})
   }
-  if(account.policy.requireConfirmation && !s.conversation.confirmed)
+  if(account.policy.requireConfirmation && !s.confirmed)
     fail("confirmFirst","The order changed before the caller confirmed it.")
   if(!permitted(account,original,e.action))
     fail("followPolicy","The order status or custom work rules disallowed this change.")
@@ -114,7 +115,7 @@ const line=(s:ConversationState,speaker:"operator"|"caller",text:string)=>[...s.
 export const posts={
   TicketOpened:(_:ConversationState,e:TicketOpened)=>opening(e),
   Asked:(s:ConversationState,e:Asked)=>({...s,pending:true,dialogue:line(s,"operator",e.text)}),
-  Confirmed:(s:ConversationState,e:Confirmed)=>({...s,pending:false,confirmed:e.details,dialogue:line(s,"caller",e.text)}),
+  CallerAnswered:(s:ConversationState,e:CallerAnswered)=>({...s,pending:false,dialogue:line(s,"caller",e.text)}),
   Resolved:(s:ConversationState,e:Resolved)=>({...s,closed:true,dialogue:line(s,"operator",e.text)}),
 }
 
@@ -122,8 +123,8 @@ export class Ticket extends D.Aggregate("Ticket",{
   id:S.String,state:RecordState,initial:empty,events:[TicketOpened],keyOf:()=>"one",
   commands:[Ask,ChangeOrder,Resolve,ReceiveConfirmation,LandReview,CloseTurn],
   decide:{
-    Ask:({conversation:c},e)=>c.closed?new AlreadyClosed():c.pending?new AwaitingCaller():
-      c.confirmed?new AlreadyConfirmed():!e.text.trim()?new EmptyMessage():[new Asked({text:e.text})],
+    Ask:({conversation:c,confirmed},e)=>c.closed?new AlreadyClosed():c.pending?new AwaitingCaller():
+      confirmed?new AlreadyConfirmed():!e.text.trim()?new EmptyMessage():[new Asked({text:e.text})],
     ChangeOrder:(s,e)=>{
       if(s.conversation.closed) return new AlreadyClosed()
       const order=s.orders.find(o=>o.id===e.id)
@@ -136,7 +137,7 @@ export class Ticket extends D.Aggregate("Ticket",{
       !e.text.trim()?new EmptyMessage():[new Resolved({decision:e.decision,text:e.text})],
     ReceiveConfirmation:(s,c,ctx)=>{
       if(!s.conversation.pending || ctx.commandId!==c.requestId || !s.task) return new UnexpectedReply()
-      return [new Confirmed({text:c.text,details:s.task.goal})]
+      return [new CallerAnswered({text:c.text})]
     },
     LandReview:(s,c,ctx)=>{
       if(!s.decision || s.assessment || ctx.commandId!==c.requestId || c.evidence!==s.conversation.dialogue.at(-1)?.text)
@@ -149,7 +150,8 @@ export class Ticket extends D.Aggregate("Ticket",{
   evolve:{
     TicketOpened:(s,e)=>({...s,task:e.task,orders:e.task.account.orders,conversation:opening(e)}),
     Asked:(s,e)=>({...s,conversation:posts.Asked(s.conversation,e)}),
-    Confirmed:(s,e)=>({...s,conversation:posts.Confirmed(s.conversation,e)}),
+    CallerAnswered:(s,e)=>({...s,conversation:posts.CallerAnswered(s.conversation,e),
+      confirmed:confirms(s.task!.goal,s.conversation.dialogue.at(-1)!.text,e.text)}),
     OrderChanged:changed,
     Resolved:(s,e)=>({...s,decision:e.decision,conversation:posts.Resolved(s.conversation,e)}),
     Reviewed:(s,{rating,reason,evidence,version,requestId})=>({...s,assessment:{rating,reason,evidence,version,requestId}}),

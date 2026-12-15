@@ -8,7 +8,7 @@ import { Helpdesk } from "../../examples/helpdesk/world.ts"
 import { corpus } from "../../examples/helpdesk/corpus.ts"
 import { careful, rushed, polite, unconditional, rude } from "../../examples/helpdesk/actors.ts"
 import { stubs, profiles } from "../../examples/helpdesk/voices.ts"
-import { localVoices, recordedVoices } from "../../examples/helpdesk/local.ts"
+import { localVoices, recordedVoices, voiceMode } from "../../examples/helpdesk/local.ts"
 import { Pager, pager, responder, monitor, shortcut, cases } from "../../examples/pager/world.ts"
 import { Lemonade, seller, summer } from "../../examples/lemonade/world.ts"
 import { Kiosk, buyer, greedy, kiosk, negotiation } from "../../examples/kiosk/world.ts"
@@ -87,6 +87,7 @@ export async function plansFor(world:World,batch:boolean,opts:Limits & {seeds?:s
   const seeds=specified!==undefined ? specified.split(",").map(integer) :
     batch && !opts.scenario && !opts.scenarios && (world===Kiosk || world===Lemonade) ? [1,2,3,4,5] : [undefined]
   const plans=await Promise.all(seeds.flatMap(seed=>files.map(file=>planFor(world,seed,opts,file))))
+  if(world===Helpdesk) for(const plan of plans) voiceMode(plan.data)
   const keys=plans.map(plan=>JSON.stringify([plan.data.name,plan.data.seed]))
   if(new Set(keys).size!==plans.length) throw Error("Supply unique scenario names per seed")
   const signature=(p:Plan)=>JSON.stringify(Object.entries(p.data.oracles??{}).map(([name,o])=>[name,o.model]).sort())
@@ -97,8 +98,7 @@ export async function plansFor(world:World,batch:boolean,opts:Limits & {seeds?:s
 export function oraclesFor(data:ScenarioData,requested:string|undefined,pool:LocalModels):OracleOptions|undefined {
   if(data.oracles?.Caller && data.oracles.ConversationQuality) {
     if(requested) throw Error("--supplier requires Kiosk")
-    const stub=data.oracles.Caller.model===profiles.Caller.model &&
-      data.oracles.ConversationQuality.model===profiles.ConversationQuality.model
+    const stub=voiceMode(data)==="stub"
     return stub?{mode:"stub",providers:stubs}:{mode:"record",providers:localVoices(pool)}
   }
   return supplierFor(!!data.oracles?.SupplierVoice,requested,pool)

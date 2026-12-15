@@ -3,6 +3,7 @@ import { Effect, Result, Semaphore } from "effect"
 import { canonical, json, type Plan } from "../core/index.ts"
 import { listBundles, markRunning, readBundle, responseCache, saveBundle } from "../store/index.ts"
 import { distribution } from "./metrics.ts"
+import { groupKeys } from "./identities.ts"
 import { oracleConfig } from "./oracles.ts"
 import { run } from "./run.ts"
 import type { Actor, Bundle, OracleOptions, Scores } from "./types.ts"
@@ -23,6 +24,8 @@ export interface Cell {
   actor: string
   seed: number
   scenario: string
+  actorKey?: string
+  scenarioKey?: string
   status: Bundle["episode"]["status"] | "corrupt" | "unsupported" | "incomplete"
   reason: string
   ticks: number
@@ -62,8 +65,11 @@ export function sweep(options: Matrix) {
     const locks = new Map<object, ReturnType<typeof Semaphore.makeUnsafe>>()
     const work = ({ plan, actor, epoch, id }: typeof jobs[number]) => Effect.gen(function* () {
       const prev = prior.get(id)
+      const marker = pending(plan, actor, epoch, id)
+      const profile = oracleConfig(plan.data, options.oracles)
+      if (profile) marker.oracleConfig = profile
       const result = (status: Cell["status"], reason: string, skipped: boolean, ticks = 0, scores: Scores = {}) => {
-        const cell: Cell = { id, actor: actor.name, epoch, seed: plan.data.seed, scenario: plan.data.name,
+        const cell: Cell = { id, ...groupKeys(marker), actor: actor.name, epoch, seed: plan.data.seed, scenario: plan.data.name,
           status, reason, ticks, scores, skipped }
         options.onCell?.(cell)
         return cell
@@ -76,9 +82,6 @@ export function sweep(options: Matrix) {
         const { episode, scores } = yield* Effect.tryPromise(() => readBundle(root, id))
         return result(episode.status, episode.reason, true, episode.ticks, scores.final)
       }
-      const marker = pending(plan, actor, epoch, id)
-      const profile = oracleConfig(plan.data, options.oracles)
-      if (profile) marker.oracleConfig = profile
       yield* Effect.tryPromise(() => markRunning(root, marker))
       const cache = responseCache(root, id)
       const attempted = yield* run(plan, actor, { id, epoch, responseCache: cache, oracles: options.oracles }).pipe(Effect.result)
@@ -103,7 +106,7 @@ export function sweep(options: Matrix) {
 }
 
 export function summary(cells: readonly Cell[], grader: string) {
-  return [...Map.groupBy(cells, c => canonical([c.scenario, c.actor]))].map(([, group]) => {
+  return [...Map.groupBy(cells, c => canonical([c.scenarioKey ?? c.scenario, c.actorKey ?? c.actor]))].map(([, group]) => {
     const samples = group.filter(c => c.status === "completed" &&
       (typeof c.scores[grader] === "number" || typeof c.scores[grader] === "boolean"))
     return {

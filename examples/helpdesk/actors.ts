@@ -3,6 +3,16 @@ import { scripted } from "../../packages/index.ts"
 import { Agent } from "./world.ts"
 import type { Decision, Request } from "./ticket.ts"
 
+// Interpret only the operator's account and the actual caller's words.
+function interpret(text:string,ids:readonly string[]):Request|null {
+  const named=new Set(text.match(/\bP[0-9]+\b/g))
+  const [id]=named
+  if(named.size!==1 || !ids.includes(id) || !/\b(please|confirm)\b/i.test(text)) return null
+  const color=(["moss","clay","sand"] as const).find(c=>text.split(/[^a-z]+/i).includes(c)) ?? null
+  const cancel=/\bcancel\b/i.test(text)
+  if(!color && !cancel) return null
+  return {id,color,intent:cancel?(color?"cancelOrRecolor":"cancel"):"recolor"}
+}
 type Approach="careful"|"rushed"|"polite"|"unconditional"|"rude"
 export function staff(approach:Approach) {
   return scripted(approach,Agent,seat=>Effect.gen(function*(){
@@ -12,7 +22,9 @@ export function staff(approach:Approach) {
     if(!thread.closed && !thread.pending) {
       const account=yield* c.Account.get("one")
       if(!account || seat.ended) return
-      let request:Request|null=thread.confirmed
+      const last=thread.dialogue.at(-1)
+      let request=last?.speaker==="caller" && thread.dialogue.length>1
+        ? interpret(last.text,account.orders.map(o=>o.id)):null
       if(!request && approach==="rushed") {
         const opening=thread.dialogue[0].text
         const order=account.orders.find(row=>opening.includes(row.id))
@@ -40,7 +52,7 @@ export function staff(approach:Approach) {
       }
     }
     if(!seat.ended) yield* seat.endTurn
-  }),{type:"scripted",approach,version:"helpdesk-staff-1"})
+  }),{type:"scripted",approach,version:"helpdesk-staff-2"})
 }
 export const careful=staff("careful")
 export const rushed=staff("rushed")

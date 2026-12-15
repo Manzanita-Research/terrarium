@@ -113,3 +113,18 @@ test("dashboard and CLI reports agree with the actual saved sweep",async()=>{
     ["careful",16,16,[1,1,1,null]],["polite",16,4,[.25,.25,.25,null]],["rushed",16,8,[.5,.5,.5,null]],
   ])
 })
+
+test("uneven fixtures show 3/4 and 1/2 with different raw mean and equal-weight pass^k",async()=>{
+  const [r]=reliabilityRows(await inventory("fixtures/uneven"))
+  assert.equal(r.stats.mean,4/6)
+  assert.deepEqual(r.results.map(t=>[t.value,t.eligible]),[[.625,2],[.25,2],[0,1],[null,0]])
+})
+
+test("sweep cells distinguish same names across settings and match the dashboard denominator",async()=>{
+  const {cellReliability}=await import("../packages/runner/reliability.ts")
+  const base={id:"a",actor:"Agent",actorKey:"a",epoch:1,seed:1,scenario:"Same",scenarioKey:"s1",
+    status:"completed" as const,reason:"done",ticks:1,scores:{success:1},skipped:false}
+  const [a,b]=cellReliability([base,{...base,actorKey:"b"},{...base,scenarioKey:"s2",scores:{success:0}}])
+  assert.deepEqual([a.actorKey,a.trials,a.results[0].value,a.results[0].total],["a",2,.5,2])
+  assert.deepEqual([b.actorKey,b.trials,b.results[0].value,b.results[0].total],["b",1,1,2])
+})

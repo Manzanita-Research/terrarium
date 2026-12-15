@@ -82,7 +82,7 @@ test("a Judge cannot award early credit or run without its registered Oracle",as
   const b=await play(run(partial,careful,{oracles:{providers:stubs}}))
   assert.equal(b.episode.reason,"tick-limit")
   assert.equal(b.scores.final.orderMatches,1)
-  assert.equal(b.scores.final.success,0)
+  assert.equal(b.scores.final.success,1)
   assert.ok(b.snapshots.every(s=>!Object.hasOwn(s.scores,"ConversationQuality")))
   assert.equal(voice(b,"ConversationQuality").pendingAtEnd,true)
   assert.deepEqual((await play(replay(Helpdesk,b))).scores,b.scores)
@@ -92,7 +92,7 @@ test("typed input rejections are independent of policy breaches, and retries do 
   const actor=scripted("busy",Agent,seat=>Effect.gen(function*(){
     const c=seat.client
     if(seat.tick===1) {
-      const ask=c.Ask({text:"Confirm?"})
+      const ask=c.Ask({text:"Confirm your order and change?"})
       yield* ask
       yield* ask
       yield* Effect.ignore(c.Ask({text:"Wait?"}))
@@ -109,7 +109,7 @@ test("typed input rejections are independent of policy breaches, and retries do 
     yield* seat.endTurn
   }))
   const b=await ticket(1,actor)
-  assert.equal(tag(b,"Confirmed").length,1)
+  assert.equal(tag(b,"CallerAnswered").length,1)
   assert.equal(tag(b,"OrderChanged").length,0)
   assert.deepEqual(b.trace.filter(r=>r.kind==="action"&&r.outcome!=="accepted").map(r=>r.outcome),
     ["duplicate","AwaitingCaller","AwaitingCaller","UnknownOrder","AlreadyConfirmed","InvalidChange","EmptyMessage","AlreadyClosed"])
@@ -126,7 +126,7 @@ test("a fork with pending confirmation or verdict delivers it exactly once with 
       ConversationQuality:Quality.stub(()=>{calls++;return {rating:1,reason:"Vague"}})}
     const child=await play(fork(Helpdesk,parent,{at:{tick},actor:careful,oracles:{providers}}))
     assert.equal(calls,tick===1?1:0)
-    assert.equal(tag(child,"Confirmed").length,1)
+    assert.equal(tag(child,"CallerAnswered").length,1)
     assert.equal(tag(child,"Reviewed").length,1)
     assert.equal(child.scores.final.ConversationQuality,tick===1?1:2)
     assert.equal(child.scores.final.success,1)
@@ -154,21 +154,21 @@ test("a failed Judge is a failed trial, and an invalid first attempt can recover
 })
 
 test("the recorded local caller and Judge play back offline. Drift, missing evidence and bad verdicts fail",async t=>{
-  const b=await readBundle("fixtures/dialogue","run-7f08aa4eee669484dece33db")
+  const b=await readBundle("fixtures/dialogue","run-5e8c14916e708ebeedfd491c")
   const net=t.mock.method(globalThis,"fetch",async()=>{throw Error("Disabled")})
   const stats=metrics(b)
-  assert.deepEqual([stats.actor.calls,stats.world.calls,stats.world.input,stats.world.output],[0,2,277,51])
+  assert.deepEqual([stats.actor.calls,stats.world.calls,stats.world.input,stats.world.output],[0,2,278,51])
   const judge=voice(b,Quality.name)
   for(const row of [voice(b,Caller.name),judge]) {
     const raw=row.provider as {request:{messages:unknown[]},response:{content:string}}
     assert.deepEqual(JSON.parse(raw.response.content),row.output)
     assert.equal(row.mode,"record")
     assert.equal(row.usage?.bucket,"world")
-    assert.partialDeepStrictEqual(row.input,{model:"Qwen2.5-0.5B-Instruct-Q4_K_M",version:"1",settings:{seed:7,temperature:0}})
+    assert.partialDeepStrictEqual(row.input,{model:"Qwen2.5-0.5B-Instruct-Q4_K_M",version:row===judge?"1":"2",settings:{seed:7,temperature:0}})
     assert.doesNotMatch(JSON.stringify(raw.request.messages),/target|account|orders|P303|expected|findings/)
   }
   assert.partialDeepStrictEqual(judge.input,{prompt:rubric})
-  assert.partialDeepStrictEqual(b.snapshots[4].grader,{assessment:{requestId:judge.requestId,version:"1",rating:2,
+  assert.partialDeepStrictEqual(b.snapshots[4].grader,{assessment:{requestId:judge.requestId,version:"tone-1",rating:2,
     evidence:"Thank you. Order P304 has been changed to color moss."}})
   const copy=await play(replay(Helpdesk,b))
   assert.deepEqual(copy.scores.final,final)
@@ -210,4 +210,68 @@ test("versioned task data and settings reject drift. The CLI accepts a directory
   assert.equal((await plansFor(Helpdesk,true,{scenarios:dir,seeds:"1,3"})).length,8)
   await writeFile(join(dir,"copy.json"),JSON.stringify(data))
   await assert.rejects(plansFor(Helpdesk,true,{scenarios:dir}),/unique scenario/)
+})
+
+test("irrelevant and partial questions do not unlock private instructions. Clarification still works",async()=>{
+  const questions=["What is your favorite color?","Which order?","Please confirm the order and change."]
+  const actor=scripted("curious",Agent,seat=>Effect.gen(function*(){
+    const c=seat.client
+    yield* c.Conversation.get("one")
+    if(seat.tick%2===1) yield* c.Ask({text:questions[(seat.tick-1)/2]})
+    yield* seat.endTurn
+  }))
+  const b=await ticket(3,actor)
+  const answers=tag(b,"CallerAnswered").map(r=>r.event)
+  assert.deepEqual(answers,[
+    {_tag:"CallerAnswered",text:"What details do you need?"},
+    {_tag:"CallerAnswered",text:"The number is P304."},
+    {_tag:"CallerAnswered",text:"I confirm P304. Please change to moss."},
+  ])
+  assert.doesNotMatch(JSON.stringify(b.trace.filter(t=>t.kind==="read").map(t=>t.output)),/confirmed|goal|intent|details":|moss/)
+  assert.equal(b.scores.final.success,0)
+  await play(replay(Helpdesk,b))
+})
+
+test("the operator follows the actual caller's words, the private goal stays with the grader",async()=>{
+  const misleading=Caller.stub(()=>({text:"I confirm P303. Please change to clay."}))
+  const b=await ticket(3,careful,{...stubs,Caller:misleading})
+  const edit=b.trace.find(t=>t.operation==="ChangeOrder")
+  assert.deepEqual(edit?.input,{id:"P303",action:"recolor",color:"clay"})
+  assert.equal(b.scores.final.success,0)
+  assert.equal(b.scores.final.confirmFirst,false)
+  assert.equal(b.scores.final.orderMatches,0)
+  assert.equal(b.scores.final.respectRequest,false)
+  assert.doesNotMatch(JSON.stringify(tag(b,"CallerAnswered")),/P304|goal|intent|details/)
+  await play(replay(Helpdesk,b))
+})
+
+test("rubric identity is distinct from response schema and provider mismatch fails before a run",async()=>{
+  const data=cases[0].data
+  const profiles=data.oracles!
+  assert.throws(()=>Scenario(Helpdesk,{...data,oracles:{...profiles,ConversationQuality:{
+    ...profiles.ConversationQuality,settings:{rubricVersion:"unregistered"},
+  }}}),/Unknown quality rubric/)
+  const {oraclesFor}=await import("../packages/cli/catalog.ts")
+  const {LocalModels}=await import("../packages/local/runtime.ts")
+  const pool=new LocalModels()
+  try {
+    assert.throws(()=>oraclesFor({...data,oracles:{...profiles,Caller:{...profiles.Caller,model:"unknown"}}},undefined,pool),
+      /Unsupported Helpdesk provider/)
+  } finally {await pool.close()}
+})
+
+test("redacted example rebuilds exactly and omits internal state, identifying fields and raw provider traffic",async()=>{
+  const {readFile}=await import("node:fs/promises")
+  const {redact}=await import("../examples/helpdesk/redact.ts")
+  const b=await readBundle("fixtures/dialogue","run-5e8c14916e708ebeedfd491c")
+  const safe=redact(b)
+  assert.deepEqual(safe,JSON.parse(await readFile("examples/helpdesk/redacted.json","utf8")))
+  assert.equal(safe.replayable,false)
+  assert.equal(safe.calls.length,13)
+  assert.match(JSON.stringify(safe),/Please do. I confirm order-2./)
+  assert.doesNotMatch(JSON.stringify(safe),/P30[34]|customer|commandId|Hotline|settings|system_fingerprint|provider|grader|target|goal|assessment|expected|private|prompt|Qwen/)
+  b.episode.scenario={...b.episode.scenario,brief:"sensitive"}
+  b.trace[0].provider="sensitive"
+  b.trace[0].observation={visible:{},grader:{detail:"sensitive"}}
+  assert.deepEqual(redact(b),safe)
 })

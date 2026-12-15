@@ -13,6 +13,8 @@ export function judges(h:H,p:Params,b:Bundle) {
     h.dl.children(grades.map(({name})=>h.div.children(h.dt(words(name)),h.dd(score(e.world,name,final[name]))))),
     judges.map(({name})=>{
       const profile=e.scenario.oracles?.[name]
+      const rubric=fields(profile?.settings).rubricVersion
+      const version=typeof rubric==="string"?rubric:"v"+profile?.version
       const verdict=final[name]
       const matching=b.trace.filter(t=>t.kind==="oracle" && t.operation===name && t.requestId && !t.expired &&
         ["accepted","playback"].includes(t.outcome) && !t.pendingAtEnd && b.events.some(f=>
@@ -21,7 +23,7 @@ export function judges(h:H,p:Params,b:Bundle) {
       const reason=fields(row?.output).reason
       return h.div.class("judge-result").children(
         h.div.children(h.strong(words(name)),h.b(verdict==null?"Unscored":score(e.world,name,verdict)),
-          profile && h.span("Judge v"+profile.version+" · "+profile.model)),
+          profile && h.span("Judge · "+version+" · "+profile.model)),
         typeof reason==="string" && h.p(reason),
         row && h.button.class("check-jump").on("click",at(p,row)).children(
           "Review evidence · Step "+row.step,icon(h,"right",13)))

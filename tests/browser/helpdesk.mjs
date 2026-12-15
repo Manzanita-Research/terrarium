@@ -1,8 +1,8 @@
 // Serve fixtures/helpdesk on port 4618.
 const p=await browser.getPage("main")
 const root="http://127.0.0.1:4618/"
-const early="?run=run-fdcae164853c5933f7a20f58"
-const promised="?run=run-d9c16d1f94f888046135ee5d"
+const early="?run=run-28419584a164b3884384bc82"
+const promised="?run=run-a6277178dc5ec36c8b1cdc76"
 const results=[]
 const read=()=>p.evaluate(()=>document.querySelector("main").innerText)
 async function open(path) {

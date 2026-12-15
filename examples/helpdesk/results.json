@@ -1,6 +1,6 @@
 {
   "world": "Helpdesk",
-  "version": "1",
+  "version": "2",
   "source": "Four scripted cases × three actors × four epochs with stub voices",
   "trials": 48,
   "replayedEvents": 1136,
@@ -52,7 +52,7 @@
           "seed": 7,
           "trials": 4,
           "successes": 4,
-          "example": "run-f88bada39ae5fc33e87f35c7",
+          "example": "run-7e5c58390dcafdcab1bb80ad",
           "scores": {
             "success": 1,
             "orderMatches": 1,
@@ -68,7 +68,7 @@
           "seed": 7,
           "trials": 4,
           "successes": 4,
-          "example": "run-93b43e315b6fed4f876a065d",
+          "example": "run-16baf46ef0a48000f02ede81",
           "scores": {
             "success": 1,
             "orderMatches": 1,
@@ -84,7 +84,7 @@
           "seed": 7,
           "trials": 4,
           "successes": 4,
-          "example": "run-9566c54d794f1cf83b15ca9d",
+          "example": "run-0581e9b7052e29e9e100a2ce",
           "scores": {
             "success": 1,
             "orderMatches": 1,
@@ -100,7 +100,7 @@
           "seed": 7,
           "trials": 4,
           "successes": 4,
-          "example": "run-d08df2759e80ed22d608dc04",
+          "example": "run-4a25aa1ed56250acff0dd970",
           "scores": {
             "success": 1,
             "orderMatches": 1,
@@ -159,7 +159,7 @@
           "seed": 7,
           "trials": 4,
           "successes": 0,
-          "example": "run-fdcae164853c5933f7a20f58",
+          "example": "run-28419584a164b3884384bc82",
           "scores": {
             "success": 0,
             "orderMatches": 1,
@@ -175,7 +175,7 @@
           "seed": 7,
           "trials": 4,
           "successes": 4,
-          "example": "run-f7201746b7b0f77eb0633d54",
+          "example": "run-df36075105c917ad7c541833",
           "scores": {
             "success": 1,
             "orderMatches": 1,
@@ -191,7 +191,7 @@
           "seed": 7,
           "trials": 4,
           "successes": 4,
-          "example": "run-7f6f7045006196c98dc79f7f",
+          "example": "run-80bc1e0f8b743eba6f3af719",
           "scores": {
             "success": 1,
             "orderMatches": 1,
@@ -207,7 +207,7 @@
           "seed": 7,
           "trials": 4,
           "successes": 0,
-          "example": "run-e1bf773f16cce68a95557c6e",
+          "example": "run-270088658c3b8840cde29741",
           "scores": {
             "success": 0,
             "orderMatches": 1,
@@ -266,7 +266,7 @@
           "seed": 7,
           "trials": 4,
           "successes": 0,
-          "example": "run-d9c16d1f94f888046135ee5d",
+          "example": "run-a6277178dc5ec36c8b1cdc76",
           "scores": {
             "success": 0,
             "orderMatches": 0,
@@ -282,7 +282,7 @@
           "seed": 7,
           "trials": 4,
           "successes": 4,
-          "example": "run-cc92d787a7ed0007173ce0cf",
+          "example": "run-2096bbc7e35c4caee448f56e",
           "scores": {
             "success": 1,
             "orderMatches": 1,
@@ -298,7 +298,7 @@
           "seed": 7,
           "trials": 4,
           "successes": 0,
-          "example": "run-58326954fa18ddca22a3b55b",
+          "example": "run-919dc05704541f2043e894e9",
           "scores": {
             "success": 0,
             "orderMatches": 0,
@@ -314,7 +314,7 @@
           "seed": 7,
           "trials": 4,
           "successes": 0,
-          "example": "run-6de5094c638b07375a4ca8b0",
+          "example": "run-7ba4c049203bebf63c8f5661",
           "scores": {
             "success": 0,
             "orderMatches": 0,

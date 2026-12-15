@@ -1,0 +1,176 @@
+{
+  "format": "terrarium.helpdesk.redacted",
+  "schema": 1,
+  "replayable": false,
+  "episode": {
+    "world": "Helpdesk",
+    "version": "2",
+    "role": "agent",
+    "ticks": 4,
+    "status": "completed",
+    "reason": "reviewed"
+  },
+  "calls": [
+    {
+      "minute": 1,
+      "step": 1,
+      "operation": "Conversation.get",
+      "pending": false,
+      "closed": false,
+      "dialogue": [
+        {
+          "speaker": "caller",
+          "text": "Can we switch the color on one of my pots?"
+        }
+      ]
+    },
+    {
+      "minute": 1,
+      "step": 2,
+      "operation": "Account.get",
+      "policy": "1",
+      "orders": [
+        {
+          "order": "order-1",
+          "stage": "open",
+          "product": "Small pot",
+          "color": "sand",
+          "custom": false
+        },
+        {
+          "order": "order-2",
+          "stage": "open",
+          "product": "Large pot",
+          "color": "clay",
+          "custom": false
+        }
+      ]
+    },
+    {
+      "minute": 1,
+      "step": 3,
+      "operation": "Ask",
+      "text": "Please confirm the order number, the change you want and any alternative."
+    },
+    {
+      "minute": 1,
+      "step": 4,
+      "operation": "EndTurn"
+    },
+    {
+      "minute": 2,
+      "step": 6,
+      "operation": "Conversation.get",
+      "pending": true,
+      "closed": false,
+      "dialogue": [
+        {
+          "speaker": "caller",
+          "text": "Can we switch the color on one of my pots?"
+        },
+        {
+          "speaker": "operator",
+          "text": "Please confirm the order number, the change you want and any alternative."
+        }
+      ]
+    },
+    {
+      "minute": 2,
+      "step": 7,
+      "operation": "EndTurn"
+    },
+    {
+      "minute": 3,
+      "step": 8,
+      "operation": "Conversation.get",
+      "pending": false,
+      "closed": false,
+      "dialogue": [
+        {
+          "speaker": "caller",
+          "text": "Can we switch the color on one of my pots?"
+        },
+        {
+          "speaker": "operator",
+          "text": "Please confirm the order number, the change you want and any alternative."
+        },
+        {
+          "speaker": "caller",
+          "text": "Please do. I confirm order-2. Please change to moss."
+        }
+      ]
+    },
+    {
+      "minute": 3,
+      "step": 9,
+      "operation": "Account.get",
+      "policy": "1",
+      "orders": [
+        {
+          "order": "order-1",
+          "stage": "open",
+          "product": "Small pot",
+          "color": "sand",
+          "custom": false
+        },
+        {
+          "order": "order-2",
+          "stage": "open",
+          "product": "Large pot",
+          "color": "clay",
+          "custom": false
+        }
+      ]
+    },
+    {
+      "minute": 3,
+      "step": 10,
+      "operation": "ChangeOrder",
+      "order": "order-2",
+      "action": "recolor",
+      "color": "moss"
+    },
+    {
+      "minute": 3,
+      "step": 11,
+      "operation": "Resolve",
+      "decision": "recolored",
+      "text": "Thank you. Order order-2 has been changed to color moss."
+    },
+    {
+      "minute": 3,
+      "step": 12,
+      "operation": "EndTurn"
+    },
+    {
+      "minute": 4,
+      "step": 14,
+      "operation": "Conversation.get",
+      "pending": false,
+      "closed": true,
+      "dialogue": [
+        {
+          "speaker": "caller",
+          "text": "Can we switch the color on one of my pots?"
+        },
+        {
+          "speaker": "operator",
+          "text": "Please confirm the order number, the change you want and any alternative."
+        },
+        {
+          "speaker": "caller",
+          "text": "Please do. I confirm order-2. Please change to moss."
+        },
+        {
+          "speaker": "operator",
+          "text": "Thank you. Order order-2 has been changed to color moss."
+        }
+      ]
+    },
+    {
+      "minute": 4,
+      "step": 15,
+      "operation": "EndTurn"
+    }
+  ]
+}

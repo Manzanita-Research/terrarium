@@ -21,7 +21,6 @@ export function read(h:H,p:Params,data:unknown,key:string) {
   if(Array.isArray(info.dialogue)) return h.div.class("conversation").children(
     info.dialogue.map(fields).map(msg=>h.div.children(h.strong(words(String(msg.speaker))),h.p(String(msg.text)))),
     info.pending===true && h.p.class("hint").children("Awaiting confirmation"),
-    info.confirmed!=null && h.p.class("good").children("Confirmed · "+fields(info.confirmed).id),
     more(h,p,key,"Full view",data))
   return jsonBlock(h,data)
 }

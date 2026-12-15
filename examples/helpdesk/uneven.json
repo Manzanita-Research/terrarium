@@ -1,0 +1,107 @@
+{
+  "fixture": true,
+  "report": {
+    "tasks": [
+      {
+        "task": "case-01",
+        "trials": 4,
+        "successes": 3,
+        "excluded": 0,
+        "limited": 0,
+        "stats": {
+          "n": 4,
+          "mean": 0.75,
+          "min": 0,
+          "median": 1,
+          "max": 1,
+          "stderr": 0.25
+        }
+      },
+      {
+        "task": "case-03",
+        "trials": 2,
+        "successes": 1,
+        "excluded": 0,
+        "limited": 0,
+        "stats": {
+          "n": 2,
+          "mean": 0.5,
+          "min": 0,
+          "median": 0.5,
+          "max": 1,
+          "stderr": 0.5
+        }
+      }
+    ],
+    "results": [
+      {
+        "k": 1,
+        "value": 0.625,
+        "eligible": 2,
+        "total": 2,
+        "stats": {
+          "n": 2,
+          "mean": 0.625,
+          "min": 0.5,
+          "median": 0.625,
+          "max": 0.75,
+          "stderr": 0.125
+        }
+      },
+      {
+        "k": 2,
+        "value": 0.25,
+        "eligible": 2,
+        "total": 2,
+        "stats": {
+          "n": 2,
+          "mean": 0.25,
+          "min": 0,
+          "median": 0.25,
+          "max": 0.5,
+          "stderr": 0.25
+        }
+      },
+      {
+        "k": 4,
+        "value": 0,
+        "eligible": 1,
+        "total": 2,
+        "stats": {
+          "n": 1,
+          "mean": 0,
+          "min": 0,
+          "median": 0,
+          "max": 0,
+          "stderr": null
+        }
+      },
+      {
+        "k": 5,
+        "value": null,
+        "eligible": 0,
+        "total": 2,
+        "stats": {
+          "n": 0,
+          "mean": null,
+          "min": null,
+          "median": null,
+          "max": null,
+          "stderr": null
+        }
+      }
+    ],
+    "trials": 6,
+    "successes": 4,
+    "excluded": 0,
+    "limited": 0,
+    "stats": {
+      "n": 6,
+      "mean": 0.6666666666666666,
+      "min": 0,
+      "median": 1,
+      "max": 1,
+      "stderr": 0.21081851067789195
+    }
+  }
+}

@@ -88,9 +88,14 @@ export function verdict(value:unknown) {
   return value===true || value===1 ? true : value===false || value===0 ? false : undefined
 }
 
-/** CLI sweeps require one configuration per actor name and one file per name and seed. */
+/** Use the same configuration keys as dashboard inventory. Allow older cells
+ * without keys when the caller has ensured names uniquely identify configs. */
 export function cellReliability(cells:readonly import("./sweep.ts").Cell[],ks?:readonly number[]) {
-  return [...Map.groupBy(cells,c=>c.actor)].map(([actor,rows])=>({actor,...reliability(rows.map(c=>({
-    task:JSON.stringify([c.scenario,c.seed]),epoch:c.epoch,status:c.status,success:verdict(c.scores.success),
-  })),ks)}))
+  const task=(c:typeof cells[number])=>JSON.stringify([c.scenario,c.seed,...c.scenarioKey?[c.scenarioKey]:[]])
+  const planned=[...new Set(cells.map(task))]
+  return [...Map.groupBy(cells,c=>c.actorKey??c.actor).values()].map(rows=>({
+    actor:rows[0].actor,actorKey:rows[0].actorKey,...reliability(rows.map(c=>({
+      task:task(c),epoch:c.epoch,status:c.status,success:verdict(c.scores.success),
+    })),ks,planned),
+  }))
 }

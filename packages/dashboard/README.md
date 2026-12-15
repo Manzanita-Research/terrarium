@@ -70,3 +70,16 @@ Serve `fixtures/harness` and follow the [three-day comparison](../mcp/README.md)
 | Runs | [Start](../../docs/screenshots/07-runs-start.jpg) | [Harness names](../../docs/screenshots/07-runs-after.jpg) |
 | Decision | [Start](../../docs/screenshots/07-detail-start.jpg) | [Protocol and permissions](../../docs/screenshots/07-detail-after.jpg) |
 | Comparison | [Start](../../docs/screenshots/07-compare-start.jpg) | [Costs and latency](../../docs/screenshots/07-compare-after.jpg) |
+
+## Conversations and reliability
+
+Serve `fixtures/helpdesk` for the scripted sweep, `fixtures/dialogue` for the recorded Qwen exchange, or `fixtures/uneven` for different trial counts. See [Helpdesk](../../examples/helpdesk/README.md) for how to read the grades. A cell uses equal weight for each eligible seed. The reliability panel considers all scenarios in the current world, independent of the selected score dropdown.
+
+| View | Before | After |
+| --- | --- | --- |
+| Reliability | [Start](../../docs/screenshots/09-sweep-before.jpg) | [All trials](../../docs/screenshots/09-sweep-after.jpg) |
+| Small screen | [Start](../../docs/screenshots/09-phone-before.jpg) | [Coverage](../../docs/screenshots/09-phone-after.jpg) |
+| Uneven trials | [Start](../../docs/screenshots/09-uneven-before.jpg) | [Different denominators](../../docs/screenshots/09-uneven-after.jpg) |
+| Policy violation | [Start](../../docs/screenshots/09-check-before.jpg) | [Correct order, early change](../../docs/screenshots/09-check-after.jpg) |
+| Courteous failure | [Start](../../docs/screenshots/09-polite-before.jpg) | [Wrong order state](../../docs/screenshots/09-polite-after.jpg) |
+| Recorded Judge | [Start](../../docs/screenshots/09-judge-before.jpg) | [Linked rationale](../../docs/screenshots/09-judge-after.jpg) |
