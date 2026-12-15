@@ -1,0 +1,46 @@
+# Reading an episode
+
+Use Node 24+ and `npm ci --ignore-scripts` in the repository root. No model weights or tokens are needed for the three committed episodes.
+
+```sh
+./bin/terrarium.mjs dash --root fixtures/runs
+# To inspect the full local sweep after running it
+./bin/terrarium.mjs dash --root runs --port 4619
+```
+
+The viewer binds to loopback. The default port is 4618. It bundles the Effect UI app with esbuild on startup and serves local fonts. The CLI loads the file reader separately from the world catalog. It validates each manifest, record and snapshot before showing data. Refresh rescans the directory. Each filter and step is saved in the page URL.
+
+## How did Qwen go bankrupt?
+
+1. From **Sweeps**, open **Kiosk × Qwen2.5 0.5B**. Pick seed 1, run `run-91f6868cf8300ba6af2269aa`. The top line shows the terminal state. On day 6, cash was −$1.75 with 107 units in storage. Prepaid inventory still counts toward the $83.85 net worth.
+2. Choose **Largest order**, or open [the decision](http://127.0.0.1:4618/?run=run-91f6868cf8300ba6af2269aa&step=13) on the machine running the viewer. At day 3, step 13 the model saw $111.50, three units in the machine, seven in storage and no pending stock. Spending $100 left $11.50. The purchase added $80 of stock value, so its immediate net worth effect was −$20. Sales added $6.75 and the fee took $5. Cash closed at $13.25, net worth at $98.85, down $20.65 on the day.
+3. Move right one step. The dashboard read is now one event old. **Actor reads** shows only completed reads available to the author of the decision. A tool requested in the same model response could not inform that response. The displayed read history documents what reached the actor. A later context window may evict messages. **Role state** shows what was available, including changes since the previous turn. **Grader** is private.
+4. **First rejection** goes to day 4, step 19. A second $100 order hit `InsufficientFunds`. There is no order event. Sales were zero. The prepaid batch arrived at day 5 settlement and no subsequent refill moved those units to the machine.
+5. For a world response, open the **Negotiation × Buyer** cell, run `run-2517e4464f48782e9d7e4ff0`. Choose **First oracle**. Inspect the public correspondence, exact prompt and exchange, and expand **SupplierReplied** to see where the request ID lands on day 2. The quote is used on day 3.
+
+Each line shows one grader or the recorded Kiosk cash balance on its own scale. The labels show the selected tick's close. Drag the chart, use a marker or choose a tick. Left and right move a single trace step. An initial or missing step shows the available snapshot with its tick. A start marker has no finished detail until publication. Unsupported and damaged records are listed separately.
+
+## Reading a sweep
+
+The grid separates actor configurations and scenario profiles. Seed and epoch vary within the same profile. Each cell's dots show complete outcomes on that cell's range. Hover for the median, standard error and seed list. A single outcome has no standard error. Incomplete, failed and limited runs retain their status and stay out of completed-score means. Coverage gaps use the observed seed and epoch combinations for that scenario. No files imply no knowledge of unplanned combinations. A completed bankruptcy is a valid scored outcome.
+
+Usage displays actor and world calls separately. Unknown rates and missing measurements do not become zeros. Local inference has a zero API rate, which excludes the cost of the computer. For a different price table use the CLI report.
+
+## Visual checks
+
+The first three rows pair the initial shell with the populated view at 1440 × 940. Screenshots use the 16 measured episodes in `runs`. The committed sample shows the same paths with just three episodes.
+
+| View | Start | Populated |
+| --- | --- | --- |
+| Sweep | [Start](../../docs/screenshots/05-sweeps-start.jpg) | [Results](../../docs/screenshots/05-sweeps.jpg) |
+| Runs | [Start](../../docs/screenshots/05-runs-start.jpg) | [Table](../../docs/screenshots/05-runs.jpg) |
+| Decision | [Start](../../docs/screenshots/05-detail-start.jpg) | [Order](../../docs/screenshots/05-detail.jpg) |
+| Other states | [Rejection](../../docs/screenshots/05-rejection.jpg) | [Supplier](../../docs/screenshots/05-oracle.jpg) · [Phone](../../docs/screenshots/05-mobile.jpg) |
+
+Run `node --import tsx --test tests/dashboard.test.ts tests/inspect.test.ts` for the file reader, statistics and decision links. With the viewer running on its default port, the [browser smoke script](../../tests/browser/dashboard.mjs) exercises the actual Effect UI using a local bb browser session.
+
+```sh
+bb browser-automation run "$SESSION" --script-file "$PWD/tests/browser/dashboard.mjs" --script-host "$HOST" --json
+```
+
+Screenshots contain fictional public examples. A different runs directory may contain private inputs, grading criteria and provider text. Treat access to the viewer like access to the corresponding files.

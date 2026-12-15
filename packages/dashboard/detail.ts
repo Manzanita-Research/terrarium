@@ -1,0 +1,92 @@
+import type { Bundle, Trace } from "../runner/types.ts"
+import { isRejection } from "../runner/metrics.ts"
+import { type Run } from "./data.ts"
+import { at, cash, cursor, dayName, fields, landmarks } from "./cursor.ts"
+import { inspect } from "./inspect.ts"
+import { timeline } from "./timeline.ts"
+import { evidence } from "./evidence.ts"
+import { knowledge } from "./knowledge.ts"
+import { cost, duration, icon, operation, listUrl, money, number, score, shortActor, shortId, status, words, type H, type Params } from "./ui.ts"
+
+const kind = (r:Trace) => r.kind==="read" ? "eye" : r.kind==="model" ? "sparkle" :
+  r.kind==="oracle" ? "text" : r.operation==="EndTurn" ? "stop" : "tool"
+function trace(h:H,p:Params,b:Bundle,tick:number,row?:Trace) {
+  const rows=b.trace.filter(t=>t.tick===tick)
+  const day=dayName(b.episode.world)
+  const jump=landmarks(b)
+  function quick(t:Trace|undefined, label:string, name:"chart"|"alert"|"text") {
+    return t && h.button.class("jump",t.step===row?.step && "here")
+      .on("click",at(p,t)).children(icon(h,name,14),label,h.span(day+" "+t.tick))
+  }
+  return h.section.class("panel trace").children(h.div.class("section-head").children(
+    h.h2("Decision trace"),h.span.class("hint").children(day+" "+tick)),
+    h.div.class("steps").children(rows.length ? rows.map(t=>
+      h.button.class("step",row?.step===t.step && "selected", isRejection(t) && "failed")
+        .attrs({"aria-pressed":row?.step===t.step ? "true" : "false", title:t.operation+" · "+t.outcome})
+        .on("click",at(p,t)).children(
+          h.span.class("index").children(String(t.step)), icon(h,kind(t),15),
+          h.span.class("op").children(operation(t)),isRejection(t) ? icon(h,"alert",15) :
+            t.kind==="oracle" ? h.i.class("flag oracle") : row?.step===t.step && icon(h,"right",14)))
+      : h.p.class("note").children(tick===0?"Starting state":"No calls recorded for this tick.")),
+    (jump.spend || jump.rejection || jump.supplier) && h.div.class("jumps").children(h.h4("Jump to"),
+      quick(jump.spend,"Largest order","chart"), quick(jump.rejection,"First rejection","alert"), quick(jump.supplier,"First oracle","text")))
+}
+
+function header(h:H,p:Params,r:Run,b:Bundle) {
+  const {episode:e}=b
+  const final=b.snapshots.at(-1), balance=cash(final?.visible)
+  const worth=e.graders[0]?.name
+  const stock=fields(fields(final?.visible).dashboard).stockOnHand
+  const stat=(name:string,value:string,negative=false)=>h.div.children(h.dt(name),h.dd.class(negative && "bad").children(value))
+  const day=dayName(e.world)
+  return h.div.class("episode-head").children(
+    h.div.class("breadcrumbs").children(h.a.attr("href",listUrl(p)).children("Runs"),icon(h,"right",13),
+      h.span(words(e.scenario.name)),icon(h,"right",13),h.code.attr("title",r.id).children(shortId(r.id))),
+    h.div.class("page-head").children(
+      h.div.class("episode-title").children(h.div.class("title-row").children(h.h1.attr("title",e.actor).children(shortActor(e.actor)), status(h,r)),
+        h.p("Seed "+r.seed+" · Epoch "+r.epoch+" · "+e.ticks+" of "+e.scenario.budget.ticks+" "+day.toLowerCase()+"s · "+
+          duration(e.durationMs)+(r.reason==="bankrupt"?"": " · "+words(r.reason)))),
+      h.dl.class("end-stats").children(
+        worth && stat("Final "+words(worth).toLowerCase(),score(e.world,worth,b.scores.final[worth])),
+        balance!==undefined && stat("Final cash",money(balance/100),balance<0),
+        typeof stock==="number" && stat("In storage",number(stock)+" units"),
+        stat("Rejections",number(r.rejections)))),
+    (e.status==="failed" || e.status==="abandoned" || e.status==="limited") &&
+      h.div.class("warning").children(icon(h,"alert"),"Last settled "+day.toLowerCase()+" "+e.ticks+". "+
+        (e.failure ? words(e.failure.stage)+" failed at "+day.toLowerCase()+" "+e.failure.tick+" · "+e.failure.tag : words(e.reason))))
+}
+
+function footer(h:H,r:Run,b:Bundle) {
+  const usage=(label:string,data:Run["agent"])=> h.div.children(h.strong(label),
+    h.span(number(data?.calls)+" calls · "+(data?.tokens == null ? "Unknown tokens" : number(data.tokens)+" tokens")+
+      " · "+cost(data?.usd)+(data?.estimated?" estimated":"")))
+  return h.footer.class("provenance").children(
+    h.div.children(h.strong(r.world+" v"+r.version),h.span(b.episode.actor)),
+    usage("Actor",r.agent),usage("World",r.worldSpend),
+    h.div.children(h.strong("Recorded episode"),h.code(r.id)))
+}
+
+export function detail(h:H,p:Params,r:Run|undefined,b?:Bundle) {
+  if (!r || !b) return h.section.class("panel empty").children(icon(h,"alert",28), h.h1(r ? words(r.status)+" record":"Run unavailable"),
+    h.p(r?.error ?? (r?.status==="incomplete" ? "This run has a start marker and no final bundle yet." :
+      "This run could not be opened. Check the record and refresh.")),
+    h.code(p.get("run") ?? ""), h.p(h.a.class("clear").attr("href",listUrl(p)).children("Back to runs")))
+  const {row,tick,missing}=cursor(b,p)
+  const current = row && inspect(b,row.step)
+  const close=b.snapshots.find(s=>s.tick===tick)
+  const index=row ? b.trace.indexOf(row) : b.trace.findLastIndex(x=>x.tick<tick)
+  const previous=b.trace[row ? index-1:index], next=b.trace[index+1]
+  const move=(target:Trace|undefined,forward=false)=>
+    h.button.class("square").disabled(!target)
+      .attrs({"aria-label":forward?"Next step":"Previous step",title:forward?"Next step (→)":"Previous step (←)"})
+      .attr("data-move",forward?"next":"previous").on("click",at(p,target)).children(icon(h,forward?"right":"left"))
+  return h.article.class("detail").children(header(h,p,r,b),
+    missing && h.div.class("warning").children("Step unavailable. Showing the closest recorded turn."),
+    timeline(h,p,b,tick),
+    h.div.class("inspection").children(trace(h,p,b,tick,row),
+      h.section.class("panel decision").children(h.div.class("section-head").children(
+        h.h2(row ? "Step "+row.step+" of "+b.trace.length : dayName(r.world!)+" "+tick),
+        h.div.class("stepper").children(move(previous),move(next,true))),
+        current ? evidence(h,p,b,current) : h.div.class("inset").children(h.p("No recorded step."))),
+      knowledge(h,p,b,close,current)), footer(h,r,b))
+}

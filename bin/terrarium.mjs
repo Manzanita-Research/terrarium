@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 import { register } from "tsx/esm/api"
 register()
-const { main } = await import("../packages/cli/main.ts")
+const { main } = process.argv[2] === "dash"
+  ? await import("../packages/dashboard/server.ts")
+  : await import("../packages/cli/main.ts")
 const controller = new AbortController()
 const cancel = () => controller.abort()
 process.once("SIGINT", cancel)

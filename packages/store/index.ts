@@ -106,7 +106,12 @@ export async function readBundle(root: string, id: string): Promise<Bundle> {
   return found.bundle
 }
 
-export async function listBundles(root: string): Promise<readonly Entry[]> {
+export function listBundles(root: string): Promise<readonly Entry[]> {
+  return scanBundles(root, entry => entry)
+}
+
+/** Decode each committed bundle once. Keep only the caller's summary between reads. */
+export async function scanBundles<A>(root: string, select: (entry: Entry, bundle?: Bundle) => A): Promise<A[]> {
   if (!await directory(root)) return []
   const ids = new Set<string>()
   for (const item of await fs.readdir(root, { withFileTypes: true })) {
@@ -114,16 +119,16 @@ export async function listBundles(root: string): Promise<readonly Entry[]> {
     if (id && safe(id)) ids.add(id)
     else if (!item.isFile() && safe(item.name)) ids.add(item.name)
   }
-  const entries: Entry[] = []
+  const entries: A[] = []
   for (const id of [...ids].sort()) {
     try {
       // Publication or retry can move a directory or marker during a dashboard scan.
       const found = await inspect(root, id).catch(() => inspect(root, id))
-      if ("bundle" in found) entries.push({ id, status: "ready", episode: found.bundle.episode })
-      else entries.push({ id, status: "incomplete", episode: found.episode })
+      if ("bundle" in found) entries.push(select({ id, status: "ready", episode: found.bundle.episode }, found.bundle))
+      else entries.push(select({ id, status: "incomplete", episode: found.episode }))
     } catch (error) {
-      entries.push({ id, status: error instanceof Unsupported ? "unsupported" : "corrupt",
-        error: error instanceof Error ? error.message : String(error) })
+      entries.push(select({ id, status: error instanceof Unsupported ? "unsupported" : "corrupt",
+        error: error instanceof Error ? error.message : String(error) }))
     }
   }
   return entries

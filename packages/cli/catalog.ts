@@ -2,16 +2,13 @@ import { readFile } from "node:fs/promises"
 import { Scenario, type World } from "../core/index.ts"
 import type { Actor, OracleOptions } from "../runner/types.ts"
 import { idle } from "../testing/index.ts"
-import { type LocalModels, weights } from "../local/runtime.ts"
+import type { LocalModels } from "../local/runtime.ts"
 import { Lemonade, seller, summer } from "../../examples/lemonade/world.ts"
 import { Kiosk, buyer, greedy, kiosk, negotiation } from "../../examples/kiosk/world.ts"
 import { localSupplier, supplierStub } from "../../examples/kiosk/supplier.ts"
 import { localActor } from "../../examples/kiosk/local.ts"
 
-export const localPrices = {
-  version: "local-api-1",
-  usdPerMillion: Object.fromEntries(Object.values(weights).map(({ model }) => [model, { input: 0, output: 0 }])),
-}
+export { localPrices } from "../local/catalog.ts"
 export function worldFor(name: string): World {
   switch (name.toLowerCase()) {
     case "lemonade": return Lemonade

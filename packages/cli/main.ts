@@ -13,6 +13,7 @@ const usage = `Terrarium · local agent evaluation
   terrarium run [--world kiosk|lemonade] [--actor greedy|buyer|seller|idle|qwen|smol] [--seed 7]
   terrarium run --world kiosk --supplier record|live|stub|scripted [--actor buyer]
   terrarium sweep [--actors qwen,smol,greedy] [--seeds 1,2,3,4,5] [--epochs 1] [--concurrency 1]
+  terrarium dash [--root runs] [--port 4618]
   terrarium replay ID [--native]
   terrarium report ID [--prices prices.json]
 

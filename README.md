@@ -143,6 +143,14 @@ The [supplier example](examples/kiosk/NEGOTIATION.md) includes a local Qwen reco
 
 To add a new counterparty, follow [recording a world interaction](packages/runner/ORACLES.md). For typed probability, choice and ordered rating questions, see [Judgment](packages/judgment/README.md). Run `node --import tsx examples/judgment/run.ts` for a stubbed ticket triage. The direct Jev adapter is optional.
 
+## Inspect a loss
+
+```sh
+./bin/terrarium.mjs dash --root fixtures/runs
+```
+
+Start at **Kiosk × Qwen2.5 0.5B**, open seed 1 and choose **Largest order**. Step 13 shows the observation, payment, event and end-of-day score together. See the [walkthrough and screenshots](packages/dashboard/README.md) for the stale read, rejection and supplier paths.
+
 ## Write a world
 
 1. Define aggregates and views with Domain. Tag each actor-visible command and view with `Gate`, implement view validation and specify all four API lists. Include `EndTurn`. Keep runner commands private. List private read models in `graderViews` so a mistaken role grant fails at construction.
