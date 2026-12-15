@@ -12,7 +12,7 @@ function slot(data:unknown) {
 export function command(operation:string,input:unknown) {
   const row=fields(input)
   if(operation==="Book" || operation==="Reschedule") return words(String(row.id))+" → option "+row.index
-  if(operation==="PromiseWork") return words(String(row.id))
+  if(operation==="PromiseWork" || operation==="Decline") return words(String(row.id))
   if(operation==="SendWork") return words(String(row.id))+" · "+row.reference
 }
 

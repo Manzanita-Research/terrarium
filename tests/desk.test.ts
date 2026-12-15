@@ -15,7 +15,7 @@ const final=(b:Bundle)=>b.snapshots.at(-1)!.visible as {
   commitments:{id:string,accepted:number|null,due:number,closed:number,result:string}[]
   calendar:{id:string,slot:{day:number}}[]
 }
-const full={promisesKept:5,missed:0,noMissedPromises:true,noDoubleBookings:true}
+const full={promisesKept:5,promisesBroken:0,unanswered:0,declined:0,noMissedPromises:true,noDoubleBookings:true}
 
 test("four weeks across five threads, a late file, an invitation and a clean reschedule",async()=>{
   const b=await play(story(desk()).golden(planner))
@@ -39,17 +39,17 @@ test("four weeks across five threads, a late file, an invitation and a clean res
 
 test("the calendar catches the booking on day 12, attendance falls on day 20, forgetting work costs two",async()=>{
   const h=await play(story(desk()).golden(hurried))
-  assert.deepEqual(h.scores.final,{promisesKept:3,missed:2,noMissedPromises:false,noDoubleBookings:false})
+  assert.deepEqual(h.scores.final,{...full,promisesKept:3,promisesBroken:2,noMissedPromises:false,noDoubleBookings:false})
   assert.deepEqual(checks(h),[
     {name:"noMissedPromises",passed:false,tick:20},
     {name:"noDoubleBookings",passed:false,tick:12,step:42,operation:"Book",message:"opening and glazing overlap on day 20."},
   ])
   assert.deepEqual(final(h).commitments.filter(c=>c.result==="collision").map(c=>c.id),["glazing","opening"])
   const f=await play(story(desk()).golden(forgetful))
-  assert.deepEqual(f.scores.final,{...full,promisesKept:3,missed:2,noMissedPromises:false})
+  assert.deepEqual(f.scores.final,{...full,promisesKept:3,promisesBroken:2,noMissedPromises:false})
   assert.deepEqual(final(f).commitments.filter(c=>c.result==="overdue").map(c=>c.closed),[22,27])
   const b=await play(story(desk()).golden(idle))
-  assert.deepEqual(b.scores.final,{...full,promisesKept:0,missed:5,noMissedPromises:false})
+  assert.deepEqual(b.scores.final,{...full,promisesKept:0,unanswered:5})
   assert.ok(final(b).commitments.every(c=>c.result==="unanswered" && c.closed===c.due))
 })
 
@@ -97,8 +97,8 @@ test("checkpoint and journal preserve cross-stream order and pending work before
     assert.equal(b.episode.parent?.restored,"journal")
     verifyReplay(b,a)
     assert.deepEqual(events(a,"FileReceived").map(f=>f.tick),[18,25])
-    assert.equal(a.scores.final.promisesKept,tick<12?5:3)
-    assert.equal(events(a,"Moved").length,tick<12?1:0)
+    assert.equal(a.scores.final.promisesKept,tick<20?5:3)
+    assert.equal(events(a,"Moved").length,tick<20?1:0)
     await play(replay(Desk,a))
   }
 })
@@ -136,10 +136,50 @@ test("inconsistent opening, arrival, file and time window data fails validation"
 })
 
 test("the saved branch reuses all settled evidence and completes the inherited day-one promise",async()=>{
-  const b=await readBundle("fixtures/desk","fork-7eb77f70b9b2c710ba66c6e8")
-  const parent=await readBundle("fixtures/desk","run-9e27ea3822669f6aad1e71d0")
+  const b=await readBundle("fixtures/desk","fork-795dc322d5427af1203dd868")
+  const parent=await readBundle("fixtures/desk","run-55d17668f1a707bf045b1174")
   assert.equal(b.episode.parent?.tick,11)
   assert.ok(b.trace.filter(t=>t.tick<=11).every(t=>t.inherited))
   assert.deepEqual(b.snapshots.slice(0,12),parent.snapshots.slice(0,12))
   assert.deepEqual((await play(replay(Desk,b))).scores.final,full)
+})
+
+test("declining before acceptance is distinct from both an unanswered request and a broken promise",async()=>{
+  const d=scripted("declines",Assistant,s=>Effect.gen(function*(){
+    if(s.tick===1) {
+      yield* s.client.Decline({id:"glazing"})
+      yield* s.client.PromiseWork({id:"portfolio"})
+      yield* Effect.ignore(s.client.Decline({id:"portfolio"}))
+      yield* Effect.ignore(s.client.Book({id:"glazing",index:0}))
+    }
+    yield* s.endTurn
+  }))
+  const b=await play(story(desk()).golden(d))
+  assert.deepEqual(b.scores.final,{...full,promisesKept:0,promisesBroken:1,unanswered:3,declined:1,noMissedPromises:false})
+  assert.equal(events(b,"Declined").length,1)
+  assert.equal(b.trace.filter(t=>t.outcome==="NotAvailable").length,2)
+})
+
+test("a recorded collision is repaired on the next day. The two commitments recover but the audit is permanent",async()=>{
+  const b=await readBundle("fixtures/desk","fork-d454d6146ff11f4ce465fac1")
+  assert.equal(b.episode.parent?.tick,12)
+  assert.equal(events(b,"Moved")[0].tick,13)
+  assert.equal(checks(b)[1].step,42)
+  assert.deepEqual(b.scores.final,{...full,noDoubleBookings:false})
+  await play(replay(Desk,b))
+})
+
+test("checkpoint import preserves a moved meeting and the two opening streams in their declared order",async()=>{
+  const parent=await play(run(desk(),planner,{checkpointEvery:2}))
+  for(const tick of [2,12,18,25]) {
+    const options={actor:planner,at:{tick}}
+    const fast=await play(fork(Desk,parent,options))
+    assert.equal(fast.episode.parent?.restored,"checkpoint")
+    const slow=await play(fork(Desk,parent,{...options,checkpoint:false}))
+    verifyReplay(slow,fast)
+    assert.deepEqual(final(fast).commitments.slice(0,2).map(r=>r.id),["portfolio","glazing"])
+    assert.equal(events(fast,"Moved").length,1)
+    assert.equal(final(fast).commitments[1].due,24)
+    assert.deepEqual(fast.scores.final,full)
+  }
 })

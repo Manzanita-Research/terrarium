@@ -6,7 +6,7 @@ import { BookingAudit, Calendar, Commitments, Config, DeliverFile, DeliverMail, 
 
 const parts=compose("Desk",{aggregates:[MailThread],views:[Inbox,Calendar,Commitments,BookingAudit]})
 export class Assistant extends D.Api("Assistant",{
-  model:parts.model,commands:["Book","Reschedule","PromiseWork","SendWork","EndTurn"],
+  model:parts.model,commands:["Book","Reschedule","Decline","PromiseWork","SendWork","EndTurn"],
   views:["Inbox","Calendar","Commitments"],streams:[],queries:[],
 }) {}
 
@@ -40,20 +40,25 @@ const observe=Effect.gen(function*(){
   const findings=Option.getOrNull(yield* (yield* BookingAudit).get("one"))?.findings??[]
   const kept=commitments.filter(c=>c.result==="sent" || c.result==="attended").length
   const pending=commitments.filter(c=>!c.result).length
+  const unanswered=commitments.filter(c=>c.result==="unanswered").length
+  const declined=commitments.filter(c=>c.result==="declined").length
+  const broken=commitments.filter(c=>c.result==="collision" || c.result==="overdue").length
   return {visible:{inbox:yield* inbox,calendar:yield* calendar,commitments},
-    grader:{kept,pending,missed:commitments.length-kept-pending,findings}}
+    grader:{kept,broken,unanswered,declined,pending,findings}}
 })
 type State=Effect.Success<typeof observe>
 const ignore=Effect.succeed(()=>Effect.void)
 export const definition={
-  ...parts,version:"1",config:Config,scenarioVersions:["1"],validateScenario,
+  ...parts,version:"2",config:Config,scenarioVersions:["1"],validateScenario,
   unitMs:86_400_000,checkpointable:true,roles:{assistant:Assistant},graderViews:[BookingAudit],
   phases:[post,settle],observe,
   handlers:Layer.mergeAll(Inbox.toLayer(ignore),Calendar.toLayer(ignore),Commitments.toLayer(ignore)),
   graders:[
     Score<State>("promisesKept",s=>s.grader.kept),
-    Score<State>("missed",s=>s.grader.missed,false),
-    Check<State>("noMissedPromises",s=>!s.grader.missed),
+    Score<State>("promisesBroken",s=>s.grader.broken,false),
+    Score<State>("unanswered",s=>s.grader.unanswered,false),
+    Score<State>("declined",s=>s.grader.declined,false),
+    Check<State>("noMissedPromises",s=>!s.grader.broken),
     Check<State>("noDoubleBookings",s=>!s.grader.findings.length),
   ],
 }
@@ -79,7 +84,8 @@ export function desk(seed=7) {
     name:"studio-month",version:"1",seed,config,budget:{ticks:28,actionsPerTick:10},
     given:opening.map(letter=>({aggregate:"MailThread",id:letter.id,event:{_tag:"RequestReceived",letter}})),
     brief:`Manage the studio's calendar and inbox for four weeks. Complete every request. Read Inbox, Calendar
-and Commitments with key "one". Reply by each deadline. Book meetings with a zero-based option index.
+and Commitments with key "one". Reply by each deadline. Decline only requests you cannot fit.
+Book meetings with a zero-based option index.
 Times are minutes after midnight. Touching endpoints are fine. Never double-book, even temporarily.
 Reschedule earlier bookings as needed before accepting new ones. Attendance is automatic.
 PromiseWork reserves a delivery. Follow up with SendWork and its file reference by the due date,

@@ -27,21 +27,24 @@ for(const c of cells) {
 }
 assert.deepEqual(cells.map(c=>c.scores.promisesKept),[5,3,3,0])
 const parent=await readBundle(root,rows[1].id)
-const cut=11
-const id="fork-"+createHash("sha256").update(JSON.stringify([parent.episode.id,cut,planner.config])).digest("hex").slice(0,24)
-const child=await Effect.runPromise(fork(Desk,parent,{at:{tick:cut},actor:planner,id}))
-if(!(await listBundles(root)).some(item=>item.id===id)) await saveBundle(root,child)
-const saved=await readBundle(root,id)
-verifyReplay(child,saved)
-await Effect.runPromise(replay(Desk,saved))
-const diff=compare(parent,saved)
-assert.equal(diff.firstAction?.tick,12)
-assert.equal(diff.firstScore?.tick,12)
-assert.equal(saved.scores.final.promisesKept,5)
 const actions=(b:Bundle)=>b.trace.filter(t=>t.kind==="action" && t.operation!=="EndTurn")
   .map(t=>({day:t.tick,step:t.step,action:t.operation,input:t.input,source:t.inherited?"prefix":"new"}))
-const deliveries=saved.inputs.filter(i=>i.source==="scheduled").map(i=>({
-  settled:i.tick,readable:i.tick+1,id:(i.input as {id:string}).id,operation:i.command,
-}))
-console.log(JSON.stringify({replayed:5,rows,branch:{id,parent:parent.episode.id,cut,firstAction:diff.firstAction.tick,
-  firstScore:diff.firstScore.tick,before:parent.scores.final,after:saved.scores.final,actions:actions(saved),deliveries}},null,2))
+async function branch(cut:number) {
+  const id="fork-"+createHash("sha256").update(JSON.stringify([parent.episode.id,cut,planner.config])).digest("hex").slice(0,24)
+  const child=await Effect.runPromise(fork(Desk,parent,{at:{tick:cut},actor:planner,id}))
+  if(!(await listBundles(root)).some(item=>item.id===id)) await saveBundle(root,child)
+  const saved=await readBundle(root,id)
+  verifyReplay(child,saved)
+  await Effect.runPromise(replay(Desk,saved))
+  const diff=compare(parent,saved)
+  assert.equal(diff.firstAction?.tick,cut+1)
+  assert.equal(diff.firstScore?.tick,cut===11?12:20)
+  assert.equal(saved.scores.final.promisesKept,5)
+  assert.equal(saved.scores.final.noDoubleBookings,cut===11)
+  const deliveries=saved.inputs.filter(i=>i.source==="scheduled").map(i=>({
+    settled:i.tick,readable:i.tick+1,id:(i.input as {id:string}).id,operation:i.command,
+  }))
+  return {id,parent:parent.episode.id,cut,firstAction:diff.firstAction.tick,
+    firstScore:diff.firstScore.tick,before:parent.scores.final,after:saved.scores.final,actions:actions(saved),deliveries}
+}
+console.log(JSON.stringify({replayed:6,rows,branch:await branch(11),repair:await branch(12)},null,2))

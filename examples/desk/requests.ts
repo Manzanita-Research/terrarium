@@ -19,6 +19,7 @@ export type Config=typeof Config.Type
 
 export class RequestReceived extends D.Event("RequestReceived",{letter:Letter}) {}
 class FileReceived extends D.Event("FileReceived",file) {}
+class Declined extends D.Event("Declined",{id:key,day:positive}) {}
 class WorkPromised extends D.Event("WorkPromised",{id:key,day:positive,due:positive}) {}
 class WorkSent extends D.Event("WorkSent",{id:key,day:positive,reference:S.String}) {}
 const time={id:key,day:positive,index:S.Int,slot:Slot}
@@ -39,6 +40,7 @@ const staff={middleware:[Gate],rejects:[UnknownRequest,NotAvailable]} as const
 const booking={input:{...id,index:S.Int},middleware:[Gate],rejects:[...staff.rejects,NoSuchTime]} as const
 export class Book extends D.Command("Book",{...booking,events:[Booked]}) {}
 export class Reschedule extends D.Command("Reschedule",{...booking,events:[Moved]}) {}
+export class Decline extends D.Command("Decline",{...staff,input:id,events:[Declined]}) {}
 export class PromiseWork extends D.Command("PromiseWork",{...staff,input:id,events:[WorkPromised]}) {}
 export class SendWork extends D.Command("SendWork",{
   ...staff,input:{...id,reference:S.String},events:[WorkSent],rejects:[...staff.rejects,NoMaterials,WrongReference],
@@ -70,7 +72,7 @@ function appointment(s:State,c:Book|Reschedule) {
 // The actor never supplies a date, the attendance result or the required file.
 export class MailThread extends D.Aggregate("MailThread",{
   id:key,keyOf:c=>c.id,initial,state:State,
-  commands:[DeliverMail,DeliverFile,Book,Reschedule,PromiseWork,SendWork,FinishDay],
+  commands:[DeliverMail,DeliverFile,Book,Reschedule,Decline,PromiseWork,SendWork,FinishDay],
   decide:{
     DeliverMail:(s,{id,letter})=>s.letter || letter.id!==id?new BadDelivery():[new RequestReceived({letter})],
     DeliverFile:(s,c)=>s.reference || s.letter?.kind!=="work" || c.day!==s.day+1 ? new BadDelivery():
@@ -83,6 +85,8 @@ export class MailThread extends D.Aggregate("MailThread",{
       const result=appointment(s,c)
       return "slot" in result?[new Moved(result)]:result
     },
+    Decline:(s,c)=>!s.letter?new UnknownRequest():s.done||s.accepted?
+      new NotAvailable():[new Declined({id:c.id,day:s.day})],
     PromiseWork:(s,c)=>!s.letter?new UnknownRequest():s.done||s.accepted||s.letter.kind!=="work"?
       new NotAvailable():[new WorkPromised({id:c.id,day:s.day,due:s.letter.due})],
     SendWork:(s,c)=>!s.letter?new UnknownRequest():s.done||!s.accepted||s.letter.kind!=="work"?
@@ -104,6 +108,7 @@ export class MailThread extends D.Aggregate("MailThread",{
     FileReceived:(s,e)=>({...s,reference:e.reference}),
     Booked:(s,e)=>({...s,slot:e.slot,accepted:true}),
     Moved:(s,e)=>({...s,slot:e.slot}),
+    Declined:s=>({...s,done:true}),
     WorkPromised:s=>({...s,accepted:true}),
     WorkSent:s=>({...s,done:true}),
     RequestClosed:s=>({...s,done:true,day:s.day+1}),
@@ -131,7 +136,7 @@ export class Calendar extends D.View("Calendar",{
 }) {}
 
 const Reply=S.Struct({id:key,accepted:S.NullOr(positive),due:positive,
-  result:S.NullOr(S.Literals(["attended","sent","collision","unanswered","overdue"])),closed:S.NullOr(positive)})
+  result:S.NullOr(S.Literals(["attended","sent","collision","unanswered","overdue","declined"])),closed:S.NullOr(positive)})
 type Reply=typeof Reply.Type
 const update=(s:readonly Reply[],id:string,change:Partial<Reply>)=>s.map(r=>r.id===id?{...r,...change}:r)
 export class Commitments extends D.View("Commitments",{
@@ -140,6 +145,7 @@ export class Commitments extends D.View("Commitments",{
     RequestReceived:(s,{letter:l})=>[...s,{id:l.id,accepted:null,due:l.replyBy,result:null,closed:null}],
     Booked:(s,e)=>update(s,e.id,{accepted:e.day,due:e.slot.day}),
     Moved:(s,e)=>update(s,e.id,{due:e.slot.day}),
+    Declined:(s,e)=>update(s,e.id,{result:"declined",closed:e.day}),
     WorkPromised:(s,e)=>update(s,e.id,{accepted:e.day,due:e.due}),
     WorkSent:(s,e)=>update(s,e.id,{result:"sent",closed:e.day}),
     RequestClosed:(s,e)=>update(s,e.id,{result:e.result,closed:e.day}),

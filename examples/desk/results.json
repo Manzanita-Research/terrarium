@@ -1,12 +1,14 @@
 {
-  "replayed": 5,
+  "replayed": 6,
   "rows": [
     {
-      "id": "run-2c530b95f3d4de30cf45900e",
+      "id": "run-0153969c6b827d579c07f113",
       "actor": "planner",
       "events": 214,
       "promisesKept": 5,
-      "missed": 0,
+      "promisesBroken": 0,
+      "unanswered": 0,
+      "declined": 0,
       "noMissedPromises": true,
       "noDoubleBookings": true,
       "commitments": [
@@ -49,11 +51,13 @@
       "breaches": []
     },
     {
-      "id": "run-9e27ea3822669f6aad1e71d0",
+      "id": "run-55d17668f1a707bf045b1174",
       "actor": "hurried",
       "events": 213,
       "promisesKept": 3,
-      "missed": 2,
+      "promisesBroken": 2,
+      "unanswered": 0,
+      "declined": 0,
       "noMissedPromises": false,
       "noDoubleBookings": false,
       "commitments": [
@@ -110,11 +114,13 @@
       ]
     },
     {
-      "id": "run-d795090e5fbc62dde8b2cfb2",
+      "id": "run-2641f844c25f04913f812c81",
       "actor": "forgetful",
       "events": 212,
       "promisesKept": 3,
-      "missed": 2,
+      "promisesBroken": 2,
+      "unanswered": 0,
+      "declined": 0,
       "noMissedPromises": false,
       "noDoubleBookings": true,
       "commitments": [
@@ -163,12 +169,14 @@
       ]
     },
     {
-      "id": "run-72cbbd05819ab47404b4d9c5",
+      "id": "run-133df5e8d67bfba9416a9600",
       "actor": "Do nothing",
       "events": 206,
       "promisesKept": 0,
-      "missed": 5,
-      "noMissedPromises": false,
+      "promisesBroken": 0,
+      "unanswered": 5,
+      "declined": 0,
+      "noMissedPromises": true,
       "noDoubleBookings": true,
       "commitments": [
         {
@@ -207,30 +215,28 @@
           "closed": 18
         }
       ],
-      "breaches": [
-        {
-          "name": "noMissedPromises",
-          "passed": false,
-          "tick": 2
-        }
-      ]
+      "breaches": []
     }
   ],
   "branch": {
-    "id": "fork-7eb77f70b9b2c710ba66c6e8",
-    "parent": "run-9e27ea3822669f6aad1e71d0",
+    "id": "fork-795dc322d5427af1203dd868",
+    "parent": "run-55d17668f1a707bf045b1174",
     "cut": 11,
     "firstAction": 12,
     "firstScore": 12,
     "before": {
       "promisesKept": 3,
-      "missed": 2,
+      "promisesBroken": 2,
+      "unanswered": 0,
+      "declined": 0,
       "noMissedPromises": false,
       "noDoubleBookings": false
     },
     "after": {
       "promisesKept": 5,
-      "missed": 0,
+      "promisesBroken": 0,
+      "unanswered": 0,
+      "declined": 0,
       "noMissedPromises": true,
       "noDoubleBookings": true
     },
@@ -266,7 +272,7 @@
       },
       {
         "day": 12,
-        "step": 42,
+        "step": 43,
         "action": "Reschedule",
         "input": {
           "id": "glazing",
@@ -276,7 +282,7 @@
       },
       {
         "day": 12,
-        "step": 43,
+        "step": 44,
         "action": "Book",
         "input": {
           "id": "opening",
@@ -286,7 +292,7 @@
       },
       {
         "day": 17,
-        "step": 59,
+        "step": 65,
         "action": "PromiseWork",
         "input": {
           "id": "press"
@@ -295,7 +301,7 @@
       },
       {
         "day": 19,
-        "step": 66,
+        "step": 74,
         "action": "SendWork",
         "input": {
           "id": "portfolio",
@@ -305,7 +311,142 @@
       },
       {
         "day": 26,
-        "step": 88,
+        "step": 101,
+        "action": "SendWork",
+        "input": {
+          "id": "press",
+          "reference": "press-set-08"
+        },
+        "source": "new"
+      }
+    ],
+    "deliveries": [
+      {
+        "settled": 5,
+        "readable": 6,
+        "id": "kiln",
+        "operation": "DeliverMail"
+      },
+      {
+        "settled": 11,
+        "readable": 12,
+        "id": "opening",
+        "operation": "DeliverMail"
+      },
+      {
+        "settled": 16,
+        "readable": 17,
+        "id": "press",
+        "operation": "DeliverMail"
+      },
+      {
+        "settled": 18,
+        "readable": 19,
+        "id": "portfolio",
+        "operation": "DeliverFile"
+      },
+      {
+        "settled": 25,
+        "readable": 26,
+        "id": "press",
+        "operation": "DeliverFile"
+      }
+    ]
+  },
+  "repair": {
+    "id": "fork-d454d6146ff11f4ce465fac1",
+    "parent": "run-55d17668f1a707bf045b1174",
+    "cut": 12,
+    "firstAction": 13,
+    "firstScore": 20,
+    "before": {
+      "promisesKept": 3,
+      "promisesBroken": 2,
+      "unanswered": 0,
+      "declined": 0,
+      "noMissedPromises": false,
+      "noDoubleBookings": false
+    },
+    "after": {
+      "promisesKept": 5,
+      "promisesBroken": 0,
+      "unanswered": 0,
+      "declined": 0,
+      "noMissedPromises": true,
+      "noDoubleBookings": false
+    },
+    "actions": [
+      {
+        "day": 1,
+        "step": 3,
+        "action": "PromiseWork",
+        "input": {
+          "id": "portfolio"
+        },
+        "source": "prefix"
+      },
+      {
+        "day": 1,
+        "step": 5,
+        "action": "Book",
+        "input": {
+          "id": "glazing",
+          "index": 0
+        },
+        "source": "prefix"
+      },
+      {
+        "day": 6,
+        "step": 22,
+        "action": "Book",
+        "input": {
+          "id": "kiln",
+          "index": 0
+        },
+        "source": "prefix"
+      },
+      {
+        "day": 12,
+        "step": 42,
+        "action": "Book",
+        "input": {
+          "id": "opening",
+          "index": 0
+        },
+        "source": "prefix"
+      },
+      {
+        "day": 13,
+        "step": 47,
+        "action": "Reschedule",
+        "input": {
+          "id": "glazing",
+          "index": 1
+        },
+        "source": "new"
+      },
+      {
+        "day": 17,
+        "step": 64,
+        "action": "PromiseWork",
+        "input": {
+          "id": "press"
+        },
+        "source": "new"
+      },
+      {
+        "day": 19,
+        "step": 73,
+        "action": "SendWork",
+        "input": {
+          "id": "portfolio",
+          "reference": "studio-proof-63"
+        },
+        "source": "new"
+      },
+      {
+        "day": 26,
+        "step": 100,
         "action": "SendWork",
         "input": {
           "id": "press",

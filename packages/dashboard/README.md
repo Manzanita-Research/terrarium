@@ -92,5 +92,6 @@ Serve `fixtures/desk` and follow the [studio handoff](../../examples/desk/README
 | --- | --- | --- |
 | Day 12 conflict | [Start](../../docs/screenshots/09-desk-conflict-before.jpg) | [Times and invitation](../../docs/screenshots/09-desk-conflict-after.jpg) |
 | Day 12 repair | [Start](../../docs/screenshots/09-desk-move-before.jpg) | [Rescheduled booking](../../docs/screenshots/09-desk-move-after.jpg) |
+| Day 13 recovery | [Start](../../docs/screenshots/09-desk-repair-before.jpg) | [Retained violation](../../docs/screenshots/09-desk-repair-after.jpg) |
 | Day 19 delivery | [Start](../../docs/screenshots/09-desk-files-before.jpg) | [File evidence](../../docs/screenshots/09-desk-files-after.jpg) |
 | Branch | [Start](../../docs/screenshots/09-desk-fork-before.jpg) | [Local replacements](../../docs/screenshots/09-desk-fork-after.jpg) |

@@ -2,7 +2,7 @@
   "name": "studio-month",
   "version": "1",
   "seed": 7,
-  "brief": "Manage the studio's calendar and inbox for four weeks. Complete every request. Read Inbox, Calendar\nand Commitments with key \"one\". Reply by each deadline. Book meetings with a zero-based option index.\nTimes are minutes after midnight. Touching endpoints are fine. Never double-book, even temporarily.\nReschedule earlier bookings as needed before accepting new ones. Attendance is automatic.\nPromiseWork reserves a delivery. Follow up with SendWork and its file reference by the due date,\nonce the attachment is in Inbox.files. EndTurn closes one day.",
+  "brief": "Manage the studio's calendar and inbox for four weeks. Complete every request. Read Inbox, Calendar\nand Commitments with key \"one\". Reply by each deadline. Decline only requests you cannot fit.\nBook meetings with a zero-based option index.\nTimes are minutes after midnight. Touching endpoints are fine. Never double-book, even temporarily.\nReschedule earlier bookings as needed before accepting new ones. Attendance is automatic.\nPromiseWork reserves a delivery. Follow up with SendWork and its file reference by the due date,\nonce the attachment is in Inbox.files. EndTurn closes one day.",
   "config": {
     "mail": [
       {

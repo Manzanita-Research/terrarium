@@ -24,6 +24,21 @@ function assistant(mode:"planner"|"hurried"|"forgetful") {
     const inbox=yield* c.Inbox.get("one")
     if(!inbox || seat.ended) return
     const jobs=yield* c.Commitments.get("one")
+    // A previous operator may already have promised overlapping appointments.
+    // Rescue attendance where an offered alternative remains available.
+    if(mode!=="hurried" && !seat.ended && (jobs??[]).filter(j=>j.accepted && !j.closed).length>=2) {
+      const book=(yield* c.Calendar.get("one"))??[]
+      for(const row of book) {
+        if(row.slot.day<seat.tick || !book.some(other=>other.id!==row.id && overlaps(row.slot,other.slot))) continue
+        const existing=inbox.letters.find(l=>l.id===row.id)
+        if(existing?.kind!=="meeting") continue
+        const index=existing.options.findIndex(s=>s.day>=seat.tick &&
+          !book.some(other=>other.id!==row.id && overlaps(s,other.slot)))
+        if(index<0 || seat.ended) continue
+        yield* c.Reschedule({id:row.id,index})
+        break
+      }
+    }
     for(const job of jobs??[]) {
       if(seat.ended || job.result) continue
       const letter=inbox.letters.find(l=>l.id===job.id)!
@@ -35,14 +50,18 @@ function assistant(mode:"planner"|"hurried"|"forgetful") {
       } else if(!job.accepted) {
         const book=(yield* c.Calendar.get("one"))??[]
         const proposal=mode==="hurried"?{index:0}:choose(seat.tick,letter,inbox.letters,book)
-        if(!proposal || seat.ended) continue
+        if(seat.ended) continue
+        if(!proposal) {
+          if(seat.tick===letter.replyBy) yield* c.Decline({id})
+          continue
+        }
         if(proposal.move && seat.remaining>=2) yield* c.Reschedule(proposal.move)
         else if(proposal.move) continue
         if(!seat.ended) yield* c.Book({id,index:proposal.index})
       }
     }
     if(!seat.ended) yield* seat.endTurn
-  }),{type:"scripted",mode,version:"studio-1"})
+  }),{type:"scripted",mode,version:"studio-2"})
 }
 export const planner=assistant("planner")
 export const hurried=assistant("hurried")
