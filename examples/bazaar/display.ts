@@ -22,7 +22,8 @@ export function settlement(h:H,state:unknown) {
   if(Array.isArray(board) && board.length) {
     const row=fields(board.at(-1))
     return h.div.children(h.p(h.strong(outcome(row))),
-      h.p.class("note").children("Best bid "+cents(row.topBidCents)+" · Ask "+cents(row.askCents)))
+      h.p.class("note").children("Best bid "+cents(row.topBidCents)+" · Ask "+cents(row.askCents)),
+      Array.isArray(row.unfundedCents) && h.p.class("note").children("Unfunded · "+row.unfundedCents.map(cents).join(", ")))
   }
 }
 export function read(h:H,p:Params,data:unknown,key:string) {

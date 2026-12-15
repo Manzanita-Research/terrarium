@@ -99,7 +99,11 @@ export function gateway(
         return yield* refuse("Invalid input")
       }
     }
-    const result = yield* Effect.exit(next)
+    // Never disclose the global Episode/run version to a seated client.
+    // Its EndTurn acknowledgement is a logical cursor for this seat. The
+    // shared Domain commit remains in the private event journal.
+    const result = yield* Effect.exit(next.pipe(Effect.map(value=>scoped && op==="EndTurn"?
+      {...value,stream:"turn/"+role,version:tick,commits:[],sig:undefined}:value)))
     if (Exit.isFailure(result)) {
       const failure = Cause.squash(result.cause)
       entry.outcome = typeof failure === "object" && failure && "_tag" in failure ? String(failure._tag) : "Error"

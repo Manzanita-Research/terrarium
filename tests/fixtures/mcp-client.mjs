@@ -14,13 +14,29 @@ if(mode==="denied") {
 }
 const client=new Client({name:"Terrarium smoke",version:"1"})
 const transport=new StreamableHTTPClientTransport(new URL(c.url),{requestInit:{headers:c.headers}})
-const call=(name,args)=>client.callTool({name:"Operator_"+name,arguments:args})
+const title=c.role[0].toUpperCase()+c.role.slice(1)
+const call=(name,args)=>client.callTool({name:(mode==="trader"?title:"Operator")+"_"+name,arguments:args})
 try {
   await client.connect(transport)
   const {tools}=await client.listTools()
   assert.deepEqual(tools.map(t=>t.name).sort(),[...c.tools].sort())
   assert.equal(transport.protocolVersion,"2025-11-25")
   if(mode==="depart") process.exit(0)
+  if(mode==="trader") {
+    const bid="Bid"+title+"_send"
+    const args={input:{priceCents:c.role==="saffron"?404:420},commandId:"same"}
+    const end={input:{},commandId:"closed"}
+    const tag="mcp__terrarium__"+title+"_"
+    console.log(JSON.stringify({type:"assistant",message:{id:"one",model:"fiction",content:[
+      {type:"tool_use",id:"trade",name:tag+bid,input:args},
+      {type:"tool_use",id:"turn",name:tag+"EndTurn_send",input:end},
+    ],usage:{input_tokens:2,output_tokens:1}}}))
+    assert.ok(!(await call(bid,args)).isError)
+    assert.ok(!(await call("EndTurn_send",end)).isError)
+    console.log(JSON.stringify({type:"result",subtype:"success",modelUsage:{fiction:{inputTokens:8,outputTokens:4,costUSD:.002}}}))
+    await client.close()
+    process.exit(0)
+  }
   const tag="mcp__terrarium__Operator_"
   const args={commandId:"refill",input:{units:6}}
   if(mode==="stream") {

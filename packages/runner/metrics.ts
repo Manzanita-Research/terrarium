@@ -59,6 +59,22 @@ export const isAttempt = (r: Trace) => r.kind === "action" || r.kind === "read"
 export const isRejection = (r: Trace) => isAttempt(r) && !["accepted", "duplicate", "pending", "interrupted"].includes(r.outcome)
 function actorSpend(bundle: Bundle, prices?: Prices) {
   const h=bundle.episode.harness
+  const reports=bundle.episode.byRoleHarness
+  if(reports && Object.keys(reports).length) {
+    const measured=bundle.trace.filter(t=>!Object.hasOwn(reports,t.role) && !t.inherited &&
+      t.usage?.bucket==="actor" && t.outcome!=="playback").map(t=>t.usage!)
+    let count=measured.length,known=true
+    for(const [role,report] of Object.entries(reports)) {
+      const seat=bundle.trace.filter(t=>t.role===role && !t.inherited && t.usage?.bucket==="actor" &&
+        t.outcome!=="playback").map(t=>t.usage!)
+      const items=report.usage?.length?report.usage:seat
+      measured.push(...items)
+      count+=report.calls??seat.length
+      if(report.calls===undefined && !seat.length) known=false
+    }
+    const data=totals(measured,prices)
+    return {...data,calls:count,callsKnown:known,...!known&&{input:null,output:null,usd:null,reportedUsd:null}}
+  }
   const rows=usage(bundle.trace,"actor",prices)
   if (!h) return { ...rows, callsKnown:true }
   // Claude's result is cumulative. Per-message snapshots can be partial, so

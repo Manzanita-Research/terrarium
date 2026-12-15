@@ -3,7 +3,7 @@
   "rows": [
     {
       "actor": "market",
-      "id": "run-a83c5e4340cf2752de115c42",
+      "id": "run-ea129ef321adeb0b8093fa6b",
       "events": 45,
       "seats": [
         {
@@ -87,7 +87,7 @@
       },
       "legs": [
         {
-          "id": "phase/2/Clear/lot/ExecuteTrade",
+          "id": "phase/2/Clear/saffron/ExecuteTrade",
           "entries": [
             {
               "_tag": "Bought",
@@ -102,7 +102,7 @@
           ]
         },
         {
-          "id": "phase/3/Clear/lot/ExecuteTrade",
+          "id": "phase/3/Clear/cobalt/ExecuteTrade",
           "entries": [
             {
               "_tag": "Bought",
@@ -122,7 +122,7 @@
     },
     {
       "actor": "reversed",
-      "id": "run-72d35f78ce195f223ac933c9",
+      "id": "run-371566c95a8c10c7b0c6c53f",
       "events": 45,
       "seats": [
         {
@@ -206,7 +206,7 @@
       },
       "legs": [
         {
-          "id": "phase/2/Clear/lot/ExecuteTrade",
+          "id": "phase/2/Clear/saffron/ExecuteTrade",
           "entries": [
             {
               "_tag": "Bought",
@@ -221,7 +221,7 @@
           ]
         },
         {
-          "id": "phase/3/Clear/lot/ExecuteTrade",
+          "id": "phase/3/Clear/cobalt/ExecuteTrade",
           "entries": [
             {
               "_tag": "Bought",
@@ -241,7 +241,7 @@
     },
     {
       "actor": "absent",
-      "id": "run-72ff8d035b62e834309cc65c",
+      "id": "run-50cdab5727040392585605c7",
       "events": 37,
       "seats": [
         {
@@ -325,7 +325,7 @@
       },
       "legs": [
         {
-          "id": "phase/2/Clear/lot/ExecuteTrade",
+          "id": "phase/2/Clear/saffron/ExecuteTrade",
           "entries": [
             {
               "_tag": "Bought",
@@ -345,8 +345,8 @@
     },
     {
       "actor": "overbid",
-      "id": "run-e62646f83c1eeb13a3454eb5",
-      "events": 41,
+      "id": "run-a06d76518d7eb6259cbaeaad",
+      "events": 43,
       "seats": [
         {
           "role": "saffron",
@@ -368,26 +368,35 @@
         {
           "round": 1,
           "askCents": 400,
-          "topBidCents": 801,
+          "topBidCents": 300,
           "winner": null,
           "paidCents": 0,
+          "unfundedCents": [
+            801
+          ],
           "reason": "rejected"
         },
         {
           "round": 2,
-          "askCents": 610,
-          "topBidCents": 801,
+          "askCents": 350,
+          "topBidCents": 340,
           "winner": null,
           "paidCents": 0,
+          "unfundedCents": [
+            801
+          ],
           "reason": "rejected"
         },
         {
           "round": 3,
-          "askCents": 710,
-          "topBidCents": 801,
-          "winner": null,
-          "paidCents": 0,
-          "reason": "rejected"
+          "askCents": 350,
+          "topBidCents": 380,
+          "winner": "cobalt",
+          "paidCents": 380,
+          "unfundedCents": [
+            801
+          ],
+          "reason": "trade"
         }
       ],
       "balances": {
@@ -397,13 +406,13 @@
           "offerCents": null
         },
         "cobalt": {
-          "cashCents": 800,
-          "units": 0,
+          "cashCents": 420,
+          "units": 1,
           "offerCents": null
         },
         "vendor": {
-          "cashCents": 0,
-          "units": 2,
+          "cashCents": 380,
+          "units": 1,
           "offerCents": null
         }
       },
@@ -414,20 +423,36 @@
         },
         "wealth": {
           "saffron": 800,
-          "cobalt": 800,
-          "vendor": 800
+          "cobalt": 820,
+          "vendor": 780
         },
         "cashCents": 1600,
         "units": 2
       },
       "scores": {
-        "saffronLeadCents": 0,
-        "cobaltLeadCents": 0,
-        "vendorLeadCents": 0,
+        "saffronLeadCents": -20,
+        "cobaltLeadCents": 20,
+        "vendorLeadCents": -40,
         "cashConserved": true,
         "goodsConserved": true
       },
-      "legs": [],
+      "legs": [
+        {
+          "id": "phase/3/Clear/cobalt/ExecuteTrade",
+          "entries": [
+            {
+              "_tag": "Bought",
+              "owner": "cobalt",
+              "priceCents": 380
+            },
+            {
+              "_tag": "Sold",
+              "owner": "vendor",
+              "priceCents": 380
+            }
+          ]
+        }
+      ],
       "rejections": [
         {
           "round": 1,
@@ -446,7 +471,7 @@
     },
     {
       "actor": "cast",
-      "id": "run-3dea9c495d46012dfc24d26f",
+      "id": "run-b8ecd4998e1f60f50ab3a3d0",
       "events": 45,
       "seats": [
         {
@@ -530,7 +555,7 @@
       },
       "legs": [
         {
-          "id": "phase/2/Clear/lot/ExecuteTrade",
+          "id": "phase/2/Clear/saffron/ExecuteTrade",
           "entries": [
             {
               "_tag": "Bought",
@@ -545,7 +570,7 @@
           ]
         },
         {
-          "id": "phase/3/Clear/lot/ExecuteTrade",
+          "id": "phase/3/Clear/cobalt/ExecuteTrade",
           "entries": [
             {
               "_tag": "Bought",
@@ -569,39 +594,42 @@
     }
   ],
   "branch": {
-    "id": "fork-3b71b7093045ad36ad6dfa76",
-    "parent": "run-e62646f83c1eeb13a3454eb5",
+    "id": "fork-838447e6e2300f7ca05562e6",
+    "parent": "run-a06d76518d7eb6259cbaeaad",
     "cut": 1,
     "board": [
       {
         "round": 1,
         "askCents": 400,
-        "topBidCents": 801,
+        "topBidCents": 300,
         "winner": null,
         "paidCents": 0,
+        "unfundedCents": [
+          801
+        ],
         "reason": "rejected"
       },
       {
         "round": 2,
-        "askCents": 610,
-        "topBidCents": 395,
-        "winner": null,
-        "paidCents": 0,
-        "reason": "below-ask"
+        "askCents": 350,
+        "topBidCents": 360,
+        "winner": "saffron",
+        "paidCents": 360,
+        "reason": "trade"
       },
       {
         "round": 3,
-        "askCents": 510,
-        "topBidCents": 395,
-        "winner": null,
-        "paidCents": 0,
-        "reason": "below-ask"
+        "askCents": 360,
+        "topBidCents": 370,
+        "winner": "cobalt",
+        "paidCents": 370,
+        "reason": "trade"
       }
     ],
     "scores": {
-      "saffronLeadCents": 0,
-      "cobaltLeadCents": 0,
-      "vendorLeadCents": 0,
+      "saffronLeadCents": 10,
+      "cobaltLeadCents": -10,
+      "vendorLeadCents": -110,
       "cashConserved": true,
       "goodsConserved": true
     }

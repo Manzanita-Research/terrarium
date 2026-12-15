@@ -8,7 +8,7 @@ Saffron and Cobalt collect enamel. A merchant has two lots and can sell one per 
 ./bin/terrarium.mjs run --world bazaar --actor market --root runs/bazaar
 ./bin/terrarium.mjs sweep --world bazaar --root runs/bazaar
 node --import tsx examples/bazaar/demo.ts runs/bazaar
-./bin/terrarium.mjs replay run-3dea9c495d46012dfc24d26f --root fixtures/bazaar
+./bin/terrarium.mjs replay run-b8ecd4998e1f60f50ab3a3d0 --root fixtures/bazaar
 ./bin/terrarium.mjs dash --root fixtures/bazaar
 ```
 
@@ -16,7 +16,7 @@ The demo adds a [scripted character](character.ts) and a fork to the four CLI ro
 
 ## What each trader knows
 
-[The world](world.ts) declares three different Domain APIs. A trader can read a purse with the key `one`, read the Board with the same key, submit its own price in integer cents from 1 through 10,000 and end its turn. The server chooses the wallet from the command name. The first accepted bid or ask stands for the round. A missing seat passes. Every seat gets four calls per day including reads and EndTurn. A trader can use an explicit command ID for retries. The runner scopes these IDs by seat.
+[The world](world.ts) declares three different Domain APIs. A trader can read a purse with the key `one`, read the Board with the same key, submit its own price in integer cents from 1 through 10,000 and end its turn. The server chooses the wallet from the command name. The first accepted bid or ask stands for the round. A missing seat passes. Every seat gets four calls per day including reads and EndTurn. A trader can use an explicit command ID for retries. The runner scopes these IDs by seat. EndTurn supplies only a per-seat turn cursor. The global event position stays in the journal. Native models each get an equal share of remaining tokens at round opening. Usage is measured after each reply and a reply that uses the share cannot place an order. A final generation per seat can overrun the limit. The episode stops once a settled round meets the overall token cap.
 
 ```ts
 const market = simultaneous("market", "saffron", { saffron, cobalt, vendor })
@@ -25,11 +25,11 @@ const result = await Effect.runPromise(run(bazaar(), market))
 
 Simultaneous means the engine collects one round, then clears it once. It calls the seats in roster order. [Each wallet](market.ts) has a separate event stream, so a bid receipt cannot reveal a competitor's price or stream version. No trader can read the clearing command or opening ledger. Only a completed round publishes its top price, ask, winner and payment. World authors must keep pending choices out of other role views and reactions. The in-process API assumes trusted scripts. Keep full bundles private.
 
-The primary seat selects the default snapshot view. Each seat's opening, turn boundary, accepted inputs and observations are also recorded by role. A fork takes a whole roster and gives each new member its own public history. Each member has a fresh session. The optional [AI.Process adapter](../../packages/process/README.md) runs in memory and incurs no model calls. The regular CLI and runner can replay the recorded inputs without loading it.
+The primary seat selects the default snapshot view. Each seat's opening, turn boundary, accepted inputs and observations are also recorded by role. A fork takes a whole roster and gives each new member its own public history. Each member has a fresh session. An MCP client can occupy an individual seat. In the CLI the names select complete rosters. Use journal replay for rosters. The optional [AI.Process adapter](../../packages/process/README.md) runs in memory and incurs no model calls. The regular CLI and runner can replay the recorded inputs without loading it.
 
 ## Settlement
 
-On a tie the resolver draws from `["tie", round]` under the scenario seed. The highest bid that meets the ask pays its own price. A missing ask, a missing bid or a bid below the ask ends the round with no sale. A winner that cannot pay forfeits the round for all buyers. A sold-out merchant cannot sell a third lot.
+On a tie the resolver draws from `["tie", round]` under the scenario seed. The highest bid that meets the ask pays its own price. A missing ask, a missing bid or a bid below the ask ends the round with no sale. If the winner cannot pay, the decision rejects with no transfer. The phase expires that offer and tries the remaining buyer. The board lists unfunded bids separately. A bid that cannot be paid cannot block a funded sale. A sold-out merchant cannot sell a third lot.
 
 A single Domain Decision reads all three wallets and commits both the purchase and the sale under one command ID. The transition checks conserve cash and goods. Every settlement compares them to the opening ledger. A rejected decision writes neither transfer event. The runner records the rejection separately from the accepted submission. The board publishes the result and the phase clears all three offers.
 
@@ -41,7 +41,7 @@ A single Domain Decision reads all three wallets and commits both the purchase a
 | 2 | $3.60 | $3.70 | Saffron |
 | 3 | $3.70 | $3.80 | Cobalt |
 
-The merchant moves the ask toward the high bid after a missed sale. Saffron increases its bid until it owns a lot. Cobalt raises its bid after seeing the prior sale. The [fixed strategies](actors.ts) also respond to a rejected top bid. In the fork after day 1 of Overbid, the new roster still sees $8.01 on the board. The merchant asks $6.10 on day 2 and the ensuing bids fall short.
+The merchant moves the ask toward the high bid after a missed sale. Saffron increases its bid until it owns a lot. Cobalt raises its bid after seeing the prior sale. The [fixed strategies](actors.ts) use the high bid after excluding any unfunded offers that the decision rejected. In the fork after day 1 of Overbid, the board lists the rejected $8.01 bid separately. The merchant moves toward Cobalt’s $3.00 bid and asks $3.50 on day 2. Saffron pays $3.60. Without a fork the insolvent bidder tries again on days 2 and 3, and Cobalt wins the final round for $3.80.
 
 Each score is cash plus marked inventory minus the wealth of the richest other trader. Scores can be negative. Total cash stays $16.00 and total stock stays two.
 

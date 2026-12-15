@@ -2,7 +2,7 @@ import { Context, Effect } from "effect"
 import { frozen, json, type Observation, type World } from "../core/index.ts"
 import { actorLog, buildToolkit } from "./adapter.ts"
 import { gateway } from "./gateway.ts"
-import type { Actor, ActorSession, Bundle, Seat, SeatTurn, Turn } from "./types.ts"
+import type { Actor, ActorSession, Bundle, Seat, SeatTurn, Trace, Turn } from "./types.ts"
 
 export class WallLimit extends Error {}
 
@@ -12,7 +12,7 @@ export function simultaneous(name:string,primary:string,players:Readonly<Record<
   if(!Object.hasOwn(players,primary) || !players[primary]) throw Error("Seat the primary role")
   const roster=Object.freeze({...players})
   const seats=Object.entries(roster).map(([role,a])=>{
-    if(a && (a.roster || a.recordedTurns || a.role && a.role!==role)) throw Error("Invalid participant for "+role)
+    if(a && (a.roster || a.recording || a.recordedTurns || a.role && a.role!==role)) throw Error("Invalid participant for "+role)
     return {role,actor:a?.name??null,config:a?.config??null}
   })
   return {name,role:primary,roster,config:json({type:"simultaneous",seats}),
@@ -30,6 +30,40 @@ export function roleState(world:World,state:Observation,role:string):Observation
 type Gate=ReturnType<typeof gateway>
 type Table=Map<string,{raw:unknown,toolkit:Seat["toolkit"],gate:Gate}>
 type Player={role:string,actor:Actor|null,session?:ActorSession,history?:Seat["history"]}
+
+/** Transcript importers annotate a dense per-seat list and can insert
+ * model messages ahead of tool calls. Rebase links once into global order. */
+function reportSeat(trace:Trace[],role:string,annotate:(rows:Trace[])=>void) {
+  const parents=new Map<Trace,Trace>()
+  for(const row of trace) if(row.parentStep) parents.set(row,trace[row.parentStep-1])
+  const own=trace.filter(t=>t.role===role)
+  const order=new Map(own.map((row,i)=>[row,i+1]))
+  for(const row of own) {
+    row.step=order.get(row)!
+    if(row.parentStep) row.parentStep=order.get(parents.get(row)!)
+  }
+  annotate(own)
+  const before=new Map<Trace,Trace[]>()
+  let inserted:Trace[]=[]
+  for(const row of own) {
+    if(row.role!==role) throw Error("Harness changed its role")
+    if(row.parentStep) parents.set(row,own[row.parentStep-1])
+    if(!order.has(row)) inserted.push(row)
+    else if(inserted.length) {
+      before.set(row,inserted)
+      inserted=[]
+    }
+  }
+  const merged=trace.flatMap(row=>[...before.get(row)??[],row]).concat(inserted)
+  // A transcript can also have an unlinked note between turns.
+  merged.sort((a,b)=>a.tick-b.tick)
+  trace.length=0
+  for(const row of merged) {
+    row.step=trace.length+1
+    trace.push(row)
+  }
+  for(const [row,parent] of parents) row.parentStep=parent.step
+}
 
 /** Each in-process RPC client captures a different instance of Gate. The
  * controller and the world layer are shared. Actors never receive either. */
@@ -67,18 +101,18 @@ export function seating(
         const api=world.roles[role]
         const session=member?.connect && (yield* member.connect({
           api,role,brief,budget,
-          progress:()=>({tick:e.turns.at(-1)?.tick??e.ticks,step:bundle.trace.length,
+          progress:()=>({tick:e.turns.at(-1)?.tick??e.ticks,step:multi?bundle.trace.filter(t=>t.role===role).length:bundle.trace.length,
             elapsed:performance.now()-start,eventCount:bundle.events.length}),
           report(info,annotate) {
             if(multi) {
               ;(e.byRoleHarness??={})[role]=info
-              annotate?.(bundle.trace.filter(t=>t.role===role))
+              if(annotate) reportSeat(bundle.trace,role,annotate)
             } else {
               e.harness=info
               annotate?.(bundle.trace)
             }
           },
-        }))
+        }).pipe(Effect.provide(gates.get(role)!.layer,{local:true})))
         if(session) clients.get(role)!.gate.bind(session.authorize)
         const history=e.parent?frozen(bundle.snapshots.map(s=>({tick:s.tick,visible:multi?s.byRole![role]:s.visible}))):undefined
         live.push({role,actor:member,session,history})
@@ -98,6 +132,9 @@ export function seating(
     return Effect.gen(function*(){
       if(multi) turn.seats=[]
       const tick=turn.tick
+      // Freeze the native allowance at round opening. A large reply by
+      // one seat cannot suppress a later participant's current turn.
+      const share=multi?Math.max(1,Math.floor(turns.remaining()/roles.length)):undefined
       for(const {role,actor:a,session,history} of lineup(operator,tick)) {
         const mark=performance.now()
         const record:SeatTurn={role,actor:a?.name??"",startMs:mark-start,durationMs:0,actions:0,boundary:"absent"}
@@ -110,7 +147,7 @@ export function seating(
         record.boundary="partial"
         const {gate,raw,toolkit}=clients.get(role)!
         const seat=gate.open(raw,tick,a.name,toolkit,operator.recordedTurns,history)
-        turns.attach(seat,a.name,roles.indexOf(role),roles.length)
+        turns.attach(seat,a.name,roles.indexOf(role),roles.length,share)
         const effect=Effect.gen(function*(){
           yield* Effect.suspend(()=>session?session.play(seat):a.play(seat)).pipe(
             Effect.annotateSpans({"terrarium.tick":tick,"terrarium.actor":a.name,"terrarium.role":role,

@@ -114,10 +114,13 @@ export function listen(host:SessionHost, barrier:Barrier, report:HarnessReport, 
           // automatic identities while preserving explicit retry IDs.
           const args=item.params?.arguments
           const command=tools.find(t=>t.tool===item.params?.name)?.send
-          if(command && args && args.commandId==null && item.id!=null) {
-            args.commandId="mcp/"+role+"/"+seat.tick+"/"+encodeURIComponent(JSON.stringify(item.id))
-            body=JSON.stringify(item)
-            headers.delete("content-length")
+          if(command && args) {
+            const id=args.commandId??(item.id==null?undefined:"mcp/"+role+"/"+seat.tick+"/"+encodeURIComponent(JSON.stringify(item.id)))
+            if(typeof id==="string" && (seat.scopeCommandId || args.commandId==null)) {
+              args.commandId=seat.scopeCommandId?.(id)??id
+              body=JSON.stringify(item)
+              headers.delete("content-length")
+            }
           }
         }
         const request=new Request("http://127.0.0.1/mcp",{method,headers,body,signal:signal.signal})

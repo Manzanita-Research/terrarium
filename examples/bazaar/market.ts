@@ -11,7 +11,7 @@ const Price=S.Int.check(S.isBetween({minimum:1,maximum:10000}))
 const funds={owner:Role,cashCents:S.Int,units:S.Int}
 const Receipt=S.Struct({
   round:S.Int,askCents:S.NullOr(Price),topBidCents:S.NullOr(Price),
-  winner:S.NullOr(Buyer),paidCents:S.Int,
+  winner:S.NullOr(Buyer),paidCents:S.Int,unfundedCents:S.optionalKey(S.Array(Price)),
   reason:S.Literals(["trade","no-ask","no-bid","below-ask","rejected"]),
 })
 export type Receipt=typeof Receipt.Type

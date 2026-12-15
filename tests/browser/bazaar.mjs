@@ -1,8 +1,8 @@
 // Serve fixtures/bazaar on port 4618.
 const p=await browser.getPage("main")
 const root="http://127.0.0.1:4618/"
-const market="run-a83c5e4340cf2752de115c42",cast="run-3dea9c495d46012dfc24d26f"
-const absent="run-72ff8d035b62e834309cc65c",overbid="run-e62646f83c1eeb13a3454eb5"
+const market="run-ea129ef321adeb0b8093fa6b",cast="run-b8ecd4998e1f60f50ab3a3d0"
+const absent="run-50cdab5727040392585605c7",overbid="run-a06d76518d7eb6259cbaeaad"
 const results=[]
 const read=()=>p.evaluate(()=>document.querySelector("main").innerText)
 const world=()=>p.evaluate(()=>document.querySelector(".world").innerText)
@@ -31,7 +31,7 @@ const missed=await open(absent,"tick=2")
 check(missed.includes("Absent · Cobalt")&&!missed.includes("BidCobalt"),"Absent seat")
 const failure=await open(overbid,"tick=1")
 check(failure.includes("System rejections\n3")&&failure.includes("Actor rejections\n0"),"Rejections counted separately")
-check(failure.includes("InsufficientFunds")&&failure.includes("Trade rejected · No transfer"),"Rejected trade is reachable")
+check(failure.includes("InsufficientFunds")&&failure.includes("Trade rejected · No transfer")&&failure.includes("Unfunded · $8.01"),"Rejected trade is reachable")
 const character=await open(cast,"step=14")
 check(character.includes("AI.Process.prompt")&&character.includes("Last round")&&character.includes("310 cents"),"Character history")
 const form=await open(market,"tick=1&fork=1")

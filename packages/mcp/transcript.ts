@@ -235,7 +235,8 @@ export function linkCalls(records: Transcript, attempts: readonly Trace[]): Arra
       // A failed HTTP call with the same arguments as a later success did
       // not cause that success. Use explicit result evidence when available.
       if (failed !== undefined && failed === ["accepted", "duplicate"].includes(a.outcome)) continue
-      if (!read && input.commandId !== undefined && a.commandId !== input.commandId) continue
+      if (!read && input.commandId !== undefined && a.commandId !== input.commandId &&
+        a.commandId!=="seat/"+encodeURIComponent(a.role)+"/"+input.commandId) continue
       if (canonical(a.input) !== args) continue
       links.push({ message, call, step: a.step })
       next = i + 1

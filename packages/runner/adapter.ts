@@ -37,10 +37,11 @@ export function actorLog(bundle: Bundle, start: number, cache?: ResponseCache, t
   let abandoned: string | undefined
   const { trace, events } = bundle
   const remaining = () => Math.max(0, (bundle.episode.scenario.budget.tokens ?? Infinity) - tokens)
-  function attach(seat: Seat,name=bundle.episode.actor,index=0,count=1) {
+  function attach(seat: Seat,name=bundle.episode.actor,index=0,count=1,allowance?:number) {
     const { tick, role } = seat
+    const initial=tokens
     const hooks = {
-      remaining,
+      remaining:allowance===undefined?remaining:()=>Math.max(0,allowance-(tokens-initial)),
       cache: cache && count>1 ? {
         read:(tick:number,step:number)=>cache.read(tick,step*count+index),
         write:(tick:number,step:number,value:Parameters<ResponseCache["write"]>[2])=>cache.write(tick,step*count+index,value),

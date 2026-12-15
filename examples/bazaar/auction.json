@@ -2,7 +2,7 @@
   "name": "studio-auction-2",
   "version": "1",
   "seed": 7,
-  "brief": "Trade one lot of enamel per day. Read your Purse and the shared Board with key \"one\".\nSubmit one sealed bid or ask in cents, then EndTurn. Skipping is allowed.\nAfter all seats finish, the highest bid meeting the ask pays its bid for one lot.\nTies use a seeded draw. If the winner cannot pay or the vendor is out of stock, nobody trades.\nOnly the previous rounds appear on the board. Mark each lot at 400 cents.\nMaximize your final wealth relative to the richest other trader.",
+  "brief": "Trade one lot of enamel per day. Read your Purse and the shared Board with key \"one\".\nSubmit one sealed bid or ask in cents, then EndTurn. Skipping is allowed.\nAfter all seats finish, the highest bid meeting the ask pays its bid for one lot.\nTies use a seeded draw. A winner who cannot pay loses its bid. Try the next bid. Nobody trades if the vendor has no stock.\nOnly the previous rounds appear on the board. Mark each lot at 400 cents.\nMaximize your final wealth relative to the richest other trader.",
   "config": {
     "lots": 2
   },

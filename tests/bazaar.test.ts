@@ -20,6 +20,13 @@ const book=(b:Bundle)=>b.snapshots.map(s=>s.byRole)
 test("opposite submission orders leave the board, balances and standings unchanged",async()=>{
   const plan=bazaar()
   const a=await play(run(plan,market)),b=await play(run(plan,reversed))
+  const incomplete=await play(run(plan,absent))
+  for(const role of roles) {
+    const acknowledgments=(trial:Bundle)=>trial.trace.filter(t=>t.operation==="EndTurn" && t.role===role).map(t=>t.output)
+    assert.deepEqual(acknowledgments(a),[1,2,3].map(version=>({stream:"turn/"+role,version,commits:[]})))
+    assert.deepEqual(acknowledgments(a),acknowledgments(b))
+    if(role!=="cobalt") assert.deepEqual(acknowledgments(a),acknowledgments(incomplete))
+  }
   assert.notEqual(cellId(plan,market),cellId(plan,reversed))
   assert.deepEqual(a.episode.turns[0].seats?.map(s=>s.role),roles)
   assert.deepEqual(b.episode.turns[0].seats?.map(s=>s.role),roles.toReversed())
@@ -91,12 +98,12 @@ test("one lot and two eligible buyers, seeded ties ignore arrival order and sold
   }
   assert.deepEqual(winners,new Set(["saffron","cobalt"]))
 })
-test("an unaffordable winning offer moves no money or goods, even with a solvent runner-up",async()=>{
-  const b=await play(run(bazaar(9,1,1),fixed(801,400,390)))
+test("an unaffordable winning offer moves no money or goods when the other buyer falls short",async()=>{
+  const b=await play(run(bazaar(9,1,1),fixed(801,385,390)))
   assert.deepEqual(b.trace.filter(t=>t.kind==="system" && t.operation==="ExecuteTrade").map(t=>t.outcome),["InsufficientFunds"])
   assert.deepEqual(legs(b),[])
   for(const role of roles) assert.deepEqual(at(b,1,role).purse,at(b,0,role).purse)
-  assert.deepEqual(at(b,1).board,[{round:1,askCents:390,topBidCents:801,winner:null,paidCents:0,reason:"rejected"}])
+  assert.deepEqual(at(b,1).board,[{round:1,askCents:390,topBidCents:385,unfundedCents:[801],winner:null,paidCents:0,reason:"rejected"}])
   assert.equal((await play(replay(Bazaar,b))).trace.at(-1)?.outcome,"InsufficientFunds")
 })
 test("no submission is a pass, with fresh offers required in each subsequent round",async()=>{
@@ -201,7 +208,7 @@ test("native agents share neither tools, response cache entries nor generated ID
         return [
           {type:"tool-call" as const,name:api.apiName+"_Bid"+api.apiName+"_send",id:"same",params:{input:{priceCents}}},
           {type:"tool-call" as const,name:api.apiName+"_EndTurn_send",id:"close",params:{input:{}}},
-          {type:"finish" as const,reason:"tool-calls" as const,usage:{inputTokens:{total:45},outputTokens:{total:10}}},
+          {type:"finish" as const,reason:"tool-calls" as const,usage:{inputTokens:{total:role==="cobalt"?3:45},outputTokens:{total:role==="cobalt"?2:10}}},
         ]
       }),streamText:()=>Stream.empty,
     }))
@@ -224,6 +231,17 @@ test("native agents share neither tools, response cache entries nor generated ID
   }
   await play(replay(Bazaar,b))
   assert.equal(prompts.length,2)
+  const base=bazaar(7,3,1).data
+  const plan=Scenario(Bazaar,{...base,budget:{...base.budget,tokens:30}})
+  for(const order of [["saffron","cobalt","vendor"],["vendor","cobalt","saffron"]]) {
+    const roster=simultaneous("budget","saffron",Object.fromEntries(order.map(r=>[r,actor.roster![r]])))
+    const limited=await play(run(plan,roster))
+    assert.equal(limited.episode.reason,"token-limit")
+    assert.equal(limited.episode.ticks,1)
+    assert.equal(limited.trace.filter(t=>t.kind==="model").length,2)
+    assert.equal(at(limited,1).board[0].winner,"cobalt")
+    await play(replay(Bazaar,limited))
+  }
 })
 test("scenario and roster inconsistencies fail before the market opens",async()=>{
   const p=bazaar()
@@ -268,5 +286,88 @@ test("a seat's exhausted action budget doesn't stop other submissions or force a
   assert.ok(b.episode.turns[0].seats?.every(r=>r.boundary==="action-limit"))
   assert.equal(b.inputs.filter(i=>i.command==="EndTurn").length,0)
   assert.equal(at(b,1).board[0].winner,"cobalt")
+  await play(replay(Bazaar,b))
+})
+
+test("an attached non-primary MCP client uses its own gate and the same acknowledgement as a script",async()=>{
+  const {Client}=await import("@modelcontextprotocol/sdk/client/index.js")
+  const {StreamableHTTPClientTransport}=await import("@modelcontextprotocol/sdk/client/streamableHttp.js")
+  const {attach}=await import("../packages/mcp/index.ts")
+  let done:Promise<void>|undefined,error:unknown
+  const guest=attach({role:"cobalt",onReady(connection,exit) {
+    done=(async()=>{
+      const client=new Client({name:"guest",version:"1"})
+      const transport=new StreamableHTTPClientTransport(new URL(connection.url),{requestInit:{headers:connection.headers}})
+      try {
+        await client.connect(transport)
+        const names=(await client.listTools()).tools.map(t=>t.name).sort()
+        assert.deepEqual(names,operations(Cobalt).map(o=>o.tool).sort())
+        const call=(name:string,args:Record<string,unknown>)=>client.callTool({name:"Cobalt_"+name,arguments:args})
+        const bid=await call("BidCobalt_send",{input:{priceCents:430},commandId:"my-offer"})
+        assert.ok(!bid.isError,JSON.stringify(bid))
+        const result=await call("EndTurn_send",{input:{}})
+        assert.ok(!result.isError)
+        assert.doesNotMatch(JSON.stringify(result),/Episode|Wallet|saffron|vendor/)
+        assert.match(JSON.stringify(result),/turn.{0,3}\/cobalt/)
+      }catch(e){error=e}
+      finally {await client.close();exit()}
+    })()
+  }})
+  const base=bazaar(7,1).data
+  const b=await play(run(Scenario(Bazaar,{...base,budget:{...base.budget,wallMs:5000}}),
+    simultaneous("MCP","saffron",{saffron,cobalt:guest,vendor})))
+  await done
+  if(error) throw error
+  assert.equal(b.episode.status,"completed")
+  const calls=b.trace.filter(r=>r.role==="cobalt")
+  assert.deepEqual(calls.map(r=>r.operation),["BidCobalt","EndTurn"])
+  assert.equal(calls[0].commandId,"seat/cobalt/my-offer")
+  assert.ok(calls[1].commandId?.startsWith("seat/cobalt/mcp/cobalt/"))
+  assert.equal(at(b,1).board[0].winner,"cobalt")
+  assert.equal(b.episode.byRoleHarness?.cobalt?.forwarded,2)
+  await play(replay(Bazaar,b))
+})
+
+test("an insolvent overbid cannot block a fully funded sale or move either leg of the rejected trade",async()=>{
+  for(const reverse of [true,false]) {
+    const trial=await play(run(bazaar(7,1,1),fixed(801,410,400,reverse)))
+    const failed=trial.trace.find(t=>t.operation==="ExecuteTrade")!
+    assert.equal(failed.outcome,"InsufficientFunds")
+    assert.ok(!trial.events.some(e=>e.envelope.commandId===failed.commandId))
+    assert.deepEqual(at(trial,1).purse,at(trial,0).purse)
+    assert.deepEqual(at(trial,1).board[0],{round:1,askCents:400,topBidCents:410,winner:"cobalt",
+      paidCents:410,reason:"trade",unfundedCents:[801]})
+    assert.deepEqual(legs(trial).map(r=>r.envelope.id),["cobalt","vendor"])
+    await play(replay(Bazaar,trial))
+  }
+  const b=await play(run(bazaar(7,1,1),fixed(802,801,400)))
+  assert.deepEqual(at(b,1).board[0].unfundedCents,[802,801])
+  assert.equal(legs(b).length,0)
+  await play(replay(Bazaar,b))
+})
+
+test("two imported MCP transcripts join the original seat calls in global order with cumulative usage",async()=>{
+  const {spawn}=await import("../packages/mcp/index.ts")
+  const {resolve}=await import("node:path")
+  const {metrics}=await import("../packages/runner/metrics.ts")
+  const agent=(role:string)=>spawn({role,name:role,command:process.execPath,
+    args:[resolve("tests/fixtures/mcp-client.mjs"),"trader"],transcript:"claude-code"})
+  const base=bazaar(7,1).data
+  const b=await play(run(Scenario(Bazaar,{...base,budget:{...base.budget,wallMs:8000}}),
+    simultaneous("MCP","saffron",{saffron:agent("saffron"),vendor,cobalt:agent("cobalt")})))
+  assert.equal(b.episode.status,"completed")
+  for(const [i,t] of b.trace.entries()) assert.equal(t.step,i+1)
+  for(const role of ["cobalt","saffron"]) {
+    const group=b.trace.filter(t=>t.role===role)
+    assert.equal(b.episode.byRoleHarness?.[role].unlinked,0)
+    assert.deepEqual(group.map(r=>r.kind),["model","action","action"])
+    assert.equal(group[1].parentStep,group[0].step)
+    assert.equal(group[2].parentStep,group[0].step)
+  }
+  assert.equal(at(b,1).board[0].winner,"cobalt")
+  assert.equal(metrics(b).actor.calls,2)
+  assert.equal(metrics(b).actor.input,16)
+  assert.equal(metrics(b).actor.output,8)
+  assert.equal(metrics(b).actor.usd,.004)
   await play(replay(Bazaar,b))
 })

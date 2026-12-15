@@ -39,7 +39,9 @@ for(const cell of cells) {
 }
 assert.deepEqual(trials[0].snapshots,trials[1].snapshots)
 assert.deepEqual(trials[0].snapshots,trials[4].snapshots)
-assert.equal(rows[3].legs.length,0)
+assert.equal(rows[3].legs.length,1)
+assert.equal(rows[3].board[0].reason,"rejected")
+assert.equal(rows[3].board[2].winner,"cobalt")
 assert.equal(rows[3].rejections.length,3)
 
 const parent=trials[3],at={tick:1}

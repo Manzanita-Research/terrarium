@@ -32,15 +32,29 @@ const clear=Phase<Config>("Clear",({tick,random,write})=>Effect.gen(function*(){
   const book:Table={saffron:yield* wallet.get("saffron"),cobalt:yield* wallet.get("cobalt"),vendor:yield* wallet.get("vendor")}
   const priority=random.pick(["tie",tick],["saffron","cobalt"] as const)
   let receipt=resolve(book,priority,tick)
-  if(receipt.winner) {
-    yield* write("lot",new ExecuteTrade({priority}))
-    // A declared domain rejection is recorded by the runner. Only publish a
-    // sale if the decision actually wrote the seller's leg.
+  const unfunded:number[]=[]
+  const expired=new Set<string>()
+  while(receipt.winner) {
+    const owner=receipt.winner
+    yield* write(owner,new ExecuteTrade({priority}))
+    // A rejection writes neither leg. Remove that bid before considering
+    // another. A trader who cannot pay must not be able to block a sale.
     const after=yield* wallet.get("vendor")
-    if(after.units===book.vendor.units) receipt={...receipt,winner:null,paidCents:0,reason:"rejected"}
+    if(after.units<book.vendor.units) break
+    if(!after.units) {
+      receipt={...receipt,winner:null,paidCents:0,reason:"rejected"}
+      break
+    }
+    if(book[owner].cashCents>=receipt.paidCents || expired.has(owner)) throw Error("Inconsistent market outcome")
+    unfunded.push(receipt.paidCents)
+    yield* write(owner,new Expire({owner}))
+    expired.add(owner)
+    book[owner]=yield* wallet.get(owner)
+    receipt=resolve(book,priority,tick)
   }
+  if(unfunded.length) receipt={...receipt,unfundedCents:unfunded,reason:receipt.winner?"trade":"rejected"}
   yield* write("one",new Publish({receipt}))
-  for(const owner of roles) yield* write(owner,new Expire({owner}))
+  for(const owner of roles) if(!expired.has(owner)) yield* write(owner,new Expire({owner}))
 }))
 
 export type Visible={purse:Purse,board:readonly Receipt[]}
@@ -62,7 +76,7 @@ const observe=Effect.gen(function*(){
 type State=Effect.Success<typeof observe>
 const ignore=Effect.succeed(()=>Effect.void)
 export const definition={
-  ...parts,turnMode:"simultaneous" as const,version:"1",config:Config,scenarioVersions:["1"],validateScenario,
+  ...parts,turnMode:"simultaneous" as const,version:"2",config:Config,scenarioVersions:["1"],validateScenario,
   unitMs:86_400_000,checkpointable:true,roles:{saffron:Saffron,cobalt:Cobalt,vendor:Vendor},
   graderViews:[Opening],phases:[clear],observe,
   handlers:Layer.mergeAll(Board.toLayer(ignore),SaffronPurse.toLayer(ignore),
@@ -81,7 +95,7 @@ export function bazaar(seed=7,ticks=3,lots=2) {
     brief:`Trade one lot of enamel per day. Read your Purse and the shared Board with key "one".
 Submit one sealed bid or ask in cents, then EndTurn. Skipping is allowed.
 After all seats finish, the highest bid meeting the ask pays its bid for one lot.
-Ties use a seeded draw. If the winner cannot pay or the vendor is out of stock, nobody trades.
+Ties use a seeded draw. A winner who cannot pay loses its bid. Try the next bid. Nobody trades if the vendor has no stock.
 Only the previous rounds appear on the board. Mark each lot at 400 cents.
 Maximize your final wealth relative to the richest other trader.`,
   })
