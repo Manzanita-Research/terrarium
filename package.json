@@ -1,41 +1,16 @@
 {
   "name": "@manzanita/terrarium",
+  "version": "0.1.0",
   "private": true,
   "type": "module",
-  "scripts": {
-    "check": "tsc --noEmit",
-    "test": "node --import tsx --test --test-concurrency=1 tests/*.test.ts",
-    "purity": "node scripts/check-purity.mjs",
-    "verify": "node --import tsx examples/verify.ts",
-    "lemonade": "node --import tsx examples/lemonade/run.ts",
-    "terrarium": "node bin/terrarium.mjs",
-    "models": "node scripts/models.mjs"
-  },
-  "devDependencies": {
-    "@alchemy.run/ai": "2.0.0-beta.88",
-    "@alchemy.run/domain": "2.0.0-beta.88",
-    "@cloudflare/workers-types": "5.20261208.1",
-    "@effect/ai-typesafe": "4.2.1",
-    "@effect/platform-node": "4.2.1",
-    "@fontsource-variable/dm-sans": "5.3.1",
-    "@fontsource-variable/jetbrains-mono": "5.3.1",
-    "@fontsource-variable/newsreader": "5.3.1",
-    "@modelcontextprotocol/sdk": "1.32.2",
-    "@types/node": "26.6.12",
-    "@types/react": "19.3.4",
-    "alchemy": "2.0.0-beta.88",
-    "effect": "4.2.1",
-    "esbuild": "0.28.2",
-    "miniflare": "5.20261208.1",
-    "oxc-parser": "0.141.0",
-    "tsx": "4.23.16",
-    "typescript": "7.0.2"
-  },
-  "version": "0.1.0",
   "license": "SEE LICENSE IN LICENSE",
   "engines": {
     "node": ">=24"
   },
+  "bin": {
+    "terrarium": "./bin/terrarium.mjs"
+  },
+  "types": "./packages/index.ts",
   "exports": {
     ".": "./packages/index.ts",
     "./core": "./packages/core/index.ts",
@@ -46,9 +21,57 @@
     "./store": "./packages/store/index.ts",
     "./mcp": "./packages/mcp/index.ts",
     "./process": "./packages/process/index.ts",
-    "./judgment": "./packages/judgment/index.ts"
+    "./judgment": "./packages/judgment/index.ts",
+    "./project": "./packages/cli/project.ts"
   },
-  "bin": {
-    "terrarium": "./bin/terrarium.mjs"
+  "files": [
+    "bin/terrarium.mjs",
+    "packages/**/*.ts",
+    "packages/dashboard/*.css",
+    "packages/dashboard/*.svg",
+    "scripts/models.mjs",
+    "examples/*.ts",
+    "examples/*/*.ts",
+    "examples/*/*.json",
+    "!examples/*/recording.json"
+  ],
+  "scripts": {
+    "check": "tsc --noEmit",
+    "test": "node --import tsx --test --test-concurrency=1 tests/*.test.ts",
+    "purity": "node scripts/check-purity.mjs",
+    "verify": "node --import tsx examples/verify.ts",
+    "lemonade": "node --import tsx examples/lemonade/run.ts",
+    "terrarium": "node bin/terrarium.mjs",
+    "models": "node scripts/models.mjs"
+  },
+  "dependencies": {
+    "@alchemy.run/domain": "2.0.0-beta.88",
+    "@effect/ai-typesafe": "4.2.1",
+    "@effect/platform-node": "4.2.1",
+    "@fontsource-variable/dm-sans": "5.3.1",
+    "@fontsource-variable/jetbrains-mono": "5.3.1",
+    "@fontsource-variable/newsreader": "5.3.1",
+    "@types/node": "26.6.12",
+    "@types/react": "19.3.4",
+    "alchemy": "2.0.0-beta.88",
+    "effect": "4.2.1",
+    "esbuild": "0.28.2",
+    "tsx": "4.23.16"
+  },
+  "peerDependencies": {
+    "@alchemy.run/ai": "2.0.0-beta.88"
+  },
+  "peerDependenciesMeta": {
+    "@alchemy.run/ai": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@alchemy.run/ai": "2.0.0-beta.88",
+    "@cloudflare/workers-types": "5.20261208.1",
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "miniflare": "5.20261208.1",
+    "oxc-parser": "0.141.0",
+    "typescript": "7.0.2"
   }
 }

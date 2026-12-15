@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-import { register } from "tsx/esm/api"
-register()
+// Project files can live in either ESM or CommonJS package scopes.
+import "tsx"
 const { main } = process.argv[2] === "dash"
   ? await import("../packages/dashboard/server.ts")
   : await import("../packages/cli/main.ts")
