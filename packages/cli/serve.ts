@@ -4,7 +4,6 @@ import { join, resolve } from "node:path"
 import { tmpdir } from "node:os"
 import { parseArgs } from "node:util"
 import { Effect, Result } from "effect"
-import { localPrices } from "../local/catalog.ts"
 import { loadProject } from "./project.ts"
 import { integer, plansFor, oraclesFor } from "./selection.ts"
 import { messages, constraints } from "../local/messages.ts"
@@ -32,7 +31,8 @@ export async function serve(args:string[],signal:AbortSignal) {
     (!opts.spawn && positionals.length)) throw new Error(usage)
   const idleMs=opts.idle===undefined?undefined:integer(opts.idle)
   if(idleMs!==undefined && (idleMs<0 || opts.claude || opts.spawn)) throw new Error("Use --idle with attach and a nonnegative duration")
-  const entry=(await loadProject(opts.project)).lookup(opts.world)
+  const project=await loadProject(opts.project)
+  const entry=project.lookup(opts.world)
   const [plan]=await plansFor(entry,false,opts)
   const pool=new LocalModels(opts.models)
   const root=opts.root??"runs"
@@ -78,7 +78,7 @@ export async function serve(args:string[],signal:AbortSignal) {
     await saveBundle(root,b)
     const e=b.episode
     console.log(JSON.stringify({id,status:e.status,reason:e.reason,ticks:e.ticks,actor:e.actor,
-      harness:e.harness,requests:gateway?.requests,scores:b.scores.final,metrics:metrics(b,localPrices)},null,2))
+      harness:e.harness,requests:gateway?.requests,scores:b.scores.final,metrics:metrics(b,project.prices)},null,2))
     if(e.status==="abandoned") process.exitCode=1
   } finally {
     await Promise.all([remove(),gateway?.close(),pool.close()])

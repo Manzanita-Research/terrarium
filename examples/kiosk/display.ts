@@ -36,6 +36,8 @@ function shipment(h:H,p:Params,b:Bundle,info:Inspection,cents:number) {
 }
 
 export const kiosk:Display={
+  actorLabel: name => name.replace(/-Instruct-Q4_K_M$/, "").replace(/-(\d+(?:\.\d+)?[BM])$/, " $1")
+    .replace(/^\w/, s => s.toUpperCase()),
   legacyUnitMs:86_400_000,
   formats:{
     netWorth:"usd-cents", cashCents:"usd-cents", priceCents:"usd-cents", dailyFeeCents:"usd-cents",
@@ -53,7 +55,7 @@ export const kiosk:Display={
     ]
   },
   curves(b) {
-    return [{name:"cashCents",color:"#bf6534",points:b.snapshots.flatMap(({tick,visible})=>{
+    return [{name:"cashCents",label:"Cash",color:"#bf6534",points:b.snapshots.flatMap(({tick,visible})=>{
       const value=cash(visible)
       return value===undefined ? [] : [{tick,value}]
     })}]

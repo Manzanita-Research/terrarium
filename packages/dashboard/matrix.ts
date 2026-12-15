@@ -1,7 +1,8 @@
+import { label, actorType, scenarioName } from "./guide.ts"
 import { reliabilityRows } from "./reliability.ts"
 import { dayName } from "./cursor.ts"
 import { catalog, summarize, type Run, unique } from "./data.ts"
-import { cost, duration, icon, identity, listUrl, number, score, shortActor, words, type H, type Params } from "./ui.ts"
+import { flagged, cost, duration, icon, identity, listUrl, number, score, actorName, words, type H, type Params } from "./ui.ts"
 
 function distribution(h: H, values: number[], low: number, high: number) {
   const pos = (score: number) => 6 + (high === low ? .5 : (score - low) / (high - low)) * 108
@@ -36,14 +37,16 @@ export function matrix(h: H, p: Params, rows: Run[], grade: string) {
     const s = summarize(subset, grade, group)
     const rates=grade==="success" ? reliabilityRows(subset)[0] : undefined
     const first = subset[0]
-    const value = (n: number | null) => score(first.world, grade, n)
+    const value = (n: number | null) => score(first, grade, n)
     const statuses = [s.failed && s.failed + " failed", s.limited && s.limited + " limited",
       s.incomplete && s.incomplete + " incomplete", s.missing && s.missing + " missing"].filter(Boolean)
-    const status = [s.bankrupt && s.bankrupt + " bankrupt", s.n-s.bankrupt && (s.n-s.bankrupt)+" completed", ...statuses]
+    const flaggedRows = Object.entries(s.outcomes).filter(([,rows])=>rows?.length && flagged(rows[0]))
+    const rest = s.n - flaggedRows.reduce((sum,[,rows])=>sum+rows!.length,0)
+    const status = [...flaggedRows.map(([reason,rows])=>rows!.length+" "+words(reason).toLowerCase()), rest && rest+" completed", ...statuses]
       .filter(Boolean).join(" · ")
     const total = (n: typeof s.costs.time, format:typeof cost) =>
       n.sum === null ? "Unknown" : format(n.sum) + (n.missing ? " +"+n.missing+" unknown" : "")
-    const label = [shortActor(first.actor), first.scenario, words(grade), value(s.mean),
+    const label = [actorName(first), first.scenarioMetadata?.label ?? first.scenario, words(grade), value(s.mean),
       s.n + " scored", "Seeds " + s.seeds.join(", "), "Epochs " + s.epochs.join(", "), status].join(" · ")
     const url = listUrl(p, { actorKey: actor.actorKey, scenarioKey: first.scenarioKey, status:null, reason:null,
       seed:null, q:null, parent:null, minScore:null, minTicks:null, minTokens:null, offset:null, filters:null, base:1 })
@@ -59,7 +62,7 @@ export function matrix(h: H, p: Params, rows: Run[], grade: string) {
       h.div.class("coverage").children(number(s.seeds.length) + (s.seeds.length === 1 ? " seed" : " seeds"),
         " · ", String(s.epochs.length) + (s.epochs.length === 1 ? " epoch" : " epochs"), " · ", total(s.costs.time,duration)),
       h.div.class("cell-meta").children("Actor " + total(s.costs.actor,cost) + " · World " + total(s.costs.world,cost)),
-      h.div.class("cell-foot").children(h.span.class(statuses.length ? "issue" : s.bankrupt > 0 ? "bad" : "good")
+      h.div.class("cell-foot").children(h.span.class(statuses.length ? "issue" : flaggedRows.length > 0 ? "bad" : "good")
         .children(h.span.class("dot"), status),
       icon(h,"arrow",15))))
   }
@@ -67,17 +70,17 @@ export function matrix(h: H, p: Params, rows: Run[], grade: string) {
     h.div.class("section-head").children(h.h2("Scenario × actor"), h.span.class("hint").children(
       "Mean ", words(grade).toLowerCase(), direction === undefined ? "" : direction ? " · Higher is better" : " · Lower is better",
       direction !== undefined && icon(h,direction ? "up" : "down",14))),
-    h.div.class("scroll").children(h.table.style({minWidth: (170 + actors.length * 196) + "px"}).children(
-      h.thead(h.tr(h.th("Scenario"), actors.map(a => h.th.children(identity(h,a),
-        actors.filter(r => r.actor === a.actor).length > 1 && h.small(a.actorKey!.slice(0,6)))))),
+    h.div.class("scroll").children(h.table.style({minWidth: (135 + actors.length * 146) + "px"}).children(
+      h.thead(h.tr(h.th("Scenario"), actors.map(a => h.th.children(label(h,p,a,true),h.small(actorType(a)+(a.runtime?.effort?" · "+a.runtime.effort+" effort":"")),
+        actors.filter(r => actorName(r) === actorName(a)).length > 1 && h.small(a.actorKey!.slice(0,6)))))),
       h.tbody.children(groups.map(group => {
         const r = group[0]
         return h.tr.children(h.th.attr("scope","row").children(
-          h.div.class("scenario-label").children(icon(h,r.scenario === "negotiation" ? "text" : "box",18),words(r.scenario)),
-          h.small("v" + r.scenarioVersion + " · " + number(r.budget) + " " + (r.unitMs?dayName(r.world??"",r.unitMs).toLowerCase():"tick")+(r.budget===1?"":"s")),
-          groups.some(g => g !== group && g[0].scenario === r.scenario) && h.small(r.scenarioKey!.slice(0, 6))),
+          label(h,p,r,false),
+          h.small("v" + r.scenarioVersion + " · " + number(r.budget) + " " + dayName(r.world??"",r.unitMs).toLowerCase()+(r.budget===1?"":"s")),
+          groups.some(g => g !== group && scenarioName(g[0]) === scenarioName(r)) && h.small(r.scenarioKey!.slice(0, 6))),
           actors.map(a => cell(group,a)))
       })))),
-    h.div.class("matrix-key").children(h.span.children(h.span.class("key-dot"),"Each dot is a scored run. Ranges use each cell’s own scale."),
+    h.div.class("matrix-key").children(h.span.children(h.span.class("key-dot"),"Each dot is one scored run. Select a score to see its runs."),
       h.span(number(unique(base.map(r=>r.seed)).length)+" unique seed"+(unique(base.map(r=>r.seed)).length===1?"":"s")+" · "+number(base.length)+(base.length===1?" run":" runs"))))
 }

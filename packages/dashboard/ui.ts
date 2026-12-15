@@ -1,3 +1,5 @@
+import type { ValueFormat } from "../core/metadata.ts"
+import { display } from "./display.ts"
 import type { Html } from "effect/ui/html"
 import type { Run } from "./data.ts"
 
@@ -9,18 +11,25 @@ export const money = (n: number) => n.toLocaleString("en-US", { style: "currency
 export const cost = (n?: number | null) => n == null ? "Unknown" : n > 0 && n < .01 ? "<$0.01" : money(n)
 export const duration = (ms?: number | null) => ms == null ? "—" : ms < 1000 ? Math.round(ms) + " ms" :
   ms < 60_000 ? (ms / 1000).toFixed(1) + "s" : Math.floor(ms / 60_000) + "m " + Math.floor(ms % 60_000 / 1000) + "s"
-export const currency = (world = "", name = "") => name.endsWith("Cents") || world === "Kiosk" && name === "netWorth" ||
-  world === "Lemonade" && name === "cash"
-export function score(world: string | undefined, name: string, value?: number | boolean | null) {
+export function formatValue(value:number, format?:ValueFormat) {
+  if (format==="usd-cents") return money(value/100)
+  if (format==="percent") return number(value*100)+"%"
+  return number(value)
+}
+type ScoreOwner = string | Pick<Run,"world"|"worldMetadata"> | undefined
+export function score(owner: ScoreOwner, name: string, value?: number | boolean | null) {
   if (value == null) return "—"
   if (typeof value === "boolean") return value ? "Pass" : "Fail"
-  return currency(world, name) ? money(value / 100) : number(value)
+  const world=typeof owner==="string" ? owner : owner?.world
+  const format=typeof owner==="object" ? owner.worldMetadata?.formats?.[name] : undefined
+  return formatValue(value,format ?? display(world??"")?.formats?.[name])
 }
 export const words = (name = "") => name.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[-_]/g," ")
-  .replace(/Cents$/, "").trim().toLowerCase().replace(/^./, s => s.toUpperCase())
+  .trim().toLowerCase().replace(/^./, s => s.toUpperCase())
 export const shortId = (id: string) => id.replace(/^(?:run|fork|mcp)-/, "").slice(0, 8)
-export const shortActor = (name = "") => name.replace(/-Instruct-Q4_K_M$/, "").replace(/-(\d+(?:\.\d+)?[BM])$/, " $1")
-  .replace(/^\w/, s => s.toUpperCase())
+export function shortActor(name = "", world = "") {
+  return display(world)?.actorLabel?.(name) ?? name.replace(/^\w/, s => s.toUpperCase())
+}
 export function set(params: Params, patch: Fields) {
   const next = new URLSearchParams(params)
   if ("step" in patch || "run" in patch) {
@@ -35,7 +44,7 @@ export function set(params: Params, patch: Fields) {
   return "?" + next
 }
 export const listUrl = (p: Params, fields: Fields = {}) => set(p,
-  { left: null, right: null, root: null, fork: null, run: null, step: null, tick: null, state: null, tab: null, page: "runs", ...fields })
+  { about:null, setup:null, opening:null, left: null, right: null, root: null, fork: null, run: null, step: null, tick: null, state: null, tab: null, page: "runs", ...fields })
 export const paths = {
   grid: "M3 3h7v7H3zm11 0h7v7h-7zM3 14h7v7H3zm11 0h7v7h-7z",
   list: "M9 5h12M9 12h12M9 19h12M3 5h1M3 12h1M3 19h1",
@@ -74,14 +83,17 @@ export function picker(h: H, p: Params, key: string, label: string, values: read
       .children(values.map(([id, name]) => h.option.attr("value", id).children(name))),
     icon(h, "more", 14))
 }
-export const badge = (h: H, name = "") => h.span.class("actor-badge", name.startsWith("Qwen") ? "violet" :
-  name.startsWith("Smol") ? "gold" : name === "buyer" ? "aqua" : "forest").attr("aria-hidden","true")
-  .children(name.startsWith("Qwen") || name.startsWith("Smol") ? icon(h, "sparkle", 14) : icon(h, "tool", 15))
-export const identity = (h:H, r:Run) => h.span.class("actor").attr("title", r.actor)
-  .children(badge(h, r.actor), shortActor(r.actor) || "Unknown")
+export function badge(h:H, r:Run) {
+  const model=r.type==="native" || r.type==="mcp"
+  return h.span.class("actor-badge",model?"violet":r.type==="simultaneous"?"aqua":"forest")
+    .attr("aria-hidden","true").children(icon(h,model?"sparkle":"tool",14))
+}
+export const actorName = (r:Run) => r.actorMetadata?.label ?? (shortActor(r.actor,r.world) || "Unknown")
+export const identity = (h:H, r:Run) => h.span.class("actor").children(badge(h,r), actorName(r))
+export const flagged = (r:Run) => r.status === "completed" && r.reason && display(r.world??"")?.reasonInStatus?.(r.reason)
 export function status(h: H, r: Run, showFailure = true) {
-  const outcome = showFailure && r.status === "completed" && r.reason === "bankrupt" ? "bankrupt" : r.status
-  return h.span.class("status", outcome).attr("title", words(r.status) + (r.reason ? " · " + words(r.reason) : ""))
+  const outcome = showFailure && flagged(r) ? r.reason! : r.status
+  return h.span.class("status", outcome===r.status?r.status:"negative").attr("title", words(r.status) + (r.reason ? " · " + words(r.reason) : ""))
     .children(h.span.class("dot"), words(outcome))
 }
 export const jsonBlock = (h:H, data:unknown) => h.pre.class("json").children(JSON.stringify(data, null, 2) ?? "Unavailable")

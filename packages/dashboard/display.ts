@@ -8,6 +8,7 @@ type Content = View.Content<string> | undefined
 
 /** Browser presentation only. A recorded world name never loads code. */
 export interface Display {
+  actorLabel?(name:string): string
   formats?: Record<string, "usd-cents" | "percent" | "number">
   legacyUnitMs?: number
   command?(operation:string, input:unknown): string | undefined

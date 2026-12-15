@@ -73,6 +73,8 @@ export function localActor(id: LocalId, pool: LocalModels) {
   }))
   const code = createHash("sha256").update([format, grammar, parseAction, messages].join("\n")).digest("hex")
   return { ...native({
+    metadata: { description: "Runs " + info.model + " locally with llama.cpp. Reads the dashboard and chooses one plan per day.",
+      source: "https://github.com/Manzanita-Research/terrarium/blob/0deff6c/examples/kiosk/local.ts" },
     id: info.model, model, context: Context.window(900, 1), initialReads: [{ view: "Dashboard", key: "one" }],
     maxStepsPerTurn: 1, retries: 1,
     settings: { version: "kiosk-text-2", code, format, ...info, ...settings },

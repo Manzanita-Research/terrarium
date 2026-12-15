@@ -32,7 +32,7 @@ mkdir -p runs
 cp -Rn fixtures/runs/. runs/
 npm run models
 ./bin/terrarium.mjs fork run-a869168738c5e62d7439b30c --at 9 --actor qwen --root runs
-./bin/terrarium.mjs dash --root runs
+./bin/terrarium.mjs dash --demo --root runs
 ```
 
 Use `--models DIR` for an existing GGUF installation. Use `--reseed 17` to change the future random path. Use `--journal` to disable checkpoint import. The CLI and viewer save each completed fork under a new ID. Select **Lineage** in the viewer and choose the fork, then **Compare**. For a quick offline experiment choose **Greedy** on day 9 of the SmolLM2 run. For a supplier scenario the dashboard offers a stub or a recorded local Qwen supplier. Pass `--supplier stub` in the CLI to avoid local inference for new messages.

@@ -38,6 +38,7 @@
   "scripts": {
     "check": "tsc --noEmit",
     "test": "node --import tsx --test --test-concurrency=1 tests/*.test.ts",
+    "test:consumer": "node scripts/test-consumer.mjs",
     "purity": "node scripts/check-purity.mjs",
     "verify": "node --import tsx examples/verify.ts",
     "lemonade": "node --import tsx examples/lemonade/run.ts",

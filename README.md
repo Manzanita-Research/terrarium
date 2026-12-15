@@ -2,6 +2,22 @@
 
 Terrarium runs short, inspectable agent experiments in TypeScript. A world is an Alchemy Domain model with a clock, role APIs, seeded choices and graders. The default runner gives each episode a fresh in-memory host. A replay checks the ordered domain events and the score at each tick.
 
+## Bring your own world
+
+Use the same SDK and dashboard from another repository. The [Bookshop project](tests/consumer/bookshop.ts) defines two stores with the same scenario name. Both use a script named `buyer`, just like Kiosk. The script describes its book orders and the stores declare their shelf capacities. The dashboard reads those details from each recording.
+
+With Node 24 or later, try it from the Terrarium checkout after `npm ci --ignore-scripts`.
+
+```sh
+./bin/terrarium.mjs list --project tests/consumer/bookshop.ts
+./bin/terrarium.mjs sweep --project tests/consumer/bookshop.ts --root runs/books --seeds 1,2
+./bin/terrarium.mjs dash --project tests/consumer/bookshop.ts --root runs/books
+```
+
+Open **Buyer** in Sweeps, then **Oakland**. Choose **Open starting setup**, select hour 2 on the timeline and fork with Idle. The original fills 14 of 14 spaces. The branch stops at 8 of 14. [Compare the runs](docs/screenshots/projects-book-pair.jpg).
+
+See [installation and project metadata](packages/cli/README.md) for use outside this repository. Run `npm run test:consumer` to pack, install, run, fork and replay the example in an isolated temporary project. The package remains unpublished.
+
 ## Run Lemonade
 
 Use Node 24 or newer. The lockfile pins Effect 4.2.1 and Domain 2.0.0-beta.88.
@@ -146,7 +162,7 @@ To add a new counterparty, follow [recording a world interaction](packages/runne
 ## Inspect a loss
 
 ```sh
-./bin/terrarium.mjs dash --root fixtures/runs
+./bin/terrarium.mjs dash --demo --root fixtures/runs
 ```
 
 Start at **Kiosk × Qwen2.5 0.5B**, open seed 1 and choose **Largest order**. Step 13 shows the observation, payment, event and end-of-day score together. See the [walkthrough and screenshots](packages/dashboard/README.md) for the stale read, rejection and supplier paths.
@@ -161,19 +177,19 @@ The [MCP guide](packages/mcp/README.md) walks through a live headless Claude Cod
 
 ## Diagnose a simulated outage
 
-[Pager](examples/pager/README.md) uses the same clock, seats, journal and fork API. Follow the first alert and the shop loses 980 customer-minutes. Inspect the dependency logs and the loss falls to 420. Watch service health before an alert and it falls to 280. Run `node --import tsx examples/pager/demo.ts` or open `./bin/terrarium.mjs dash --root fixtures/pager`.
+[Pager](examples/pager/README.md) uses the same clock, seats, journal and fork API. Follow the first alert and the shop loses 980 customer-minutes. Inspect the dependency logs and the loss falls to 420. Watch service health before an alert and it falls to 280. Run `node --import tsx examples/pager/demo.ts` or open `./bin/terrarium.mjs dash --demo --root fixtures/pager`.
 
 ## Evaluate customer support
 
-[Helpdesk](examples/helpdesk/README.md) separates final order state, policy breaches and a recorded conversation Judge. Run `./bin/terrarium.mjs sweep --world helpdesk --epochs 4 --root runs/helpdesk --quiet` or inspect [the 48 saved trials](examples/helpdesk/results.json) with `./bin/terrarium.mjs dash --root fixtures/helpdesk`. The dashboard shows pass^k with coverage. The [recorded caller and Judge](examples/helpdesk/recording.json) replay offline.
+[Helpdesk](examples/helpdesk/README.md) separates final order state, policy breaches and a recorded conversation Judge. Run `./bin/terrarium.mjs sweep --world helpdesk --epochs 4 --root runs/helpdesk --quiet` or inspect [the 48 saved trials](examples/helpdesk/results.json) with `./bin/terrarium.mjs dash --demo --root fixtures/helpdesk`. The dashboard shows pass^k with coverage. The [recorded caller and Judge](examples/helpdesk/recording.json) replay offline.
 
 ## Keep commitments across four weeks
 
-In [Desk](examples/desk/README.md), the assistant promises a file on day 1, resolves a scheduling conflict on day 12 and sends the file on day 19. Run `node --import tsx examples/desk/demo.ts` or inspect `./bin/terrarium.mjs dash --root fixtures/desk`. The day-11 takeover recovers two missed meetings and keeps all five commitments.
+In [Desk](examples/desk/README.md), the assistant promises a file on day 1, resolves a scheduling conflict on day 12 and sends the file on day 19. Run `node --import tsx examples/desk/demo.ts` or inspect `./bin/terrarium.mjs dash --demo --root fixtures/desk`. The day-11 takeover recovers two missed meetings and keeps all five commitments.
 
 ## Trade with other actors
 
-[Bazaar](examples/bazaar/README.md) seats two buyers and a seller. Each submits a private price, then a Domain Decision exchanges one lot for cash. Run `node --import tsx examples/bazaar/demo.ts` for the scripted rosters, optional AI.Process character, fork and offline replay. In `./bin/terrarium.mjs dash --root fixtures/bazaar`, open Market at step 31 to compare Cobalt’s sealed offer with the later settlement.
+[Bazaar](examples/bazaar/README.md) seats two buyers and a seller. Each submits a private price, then a Domain Decision exchanges one lot for cash. Run `node --import tsx examples/bazaar/demo.ts` for the scripted rosters, optional AI.Process character, fork and offline replay. In `./bin/terrarium.mjs dash --demo --root fixtures/bazaar`, open Market at step 31 to compare Cobalt’s sealed offer with the later settlement.
 
 ## Recover a pending delivery
 

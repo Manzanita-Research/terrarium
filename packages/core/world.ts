@@ -1,3 +1,4 @@
+import { worldMetadata, type WorldMetadata } from "./metadata.ts"
 import type * as D from "@alchemy.run/domain"
 import type { Effect, Layer } from "effect"
 import { Schema as S } from "effect"
@@ -54,6 +55,7 @@ export function Judge<T>(oracle: AnyOracle, read: (state:T) => number | undefine
 export type Parts = { model: D.Model.Any, History: ReturnType<typeof compose>["History"] }
 export type TurnMode="solo"|"simultaneous"
 export interface Definition<C, T extends Observation> extends Parts {
+  readonly metadata?: WorldMetadata
   /** Simultaneous worlds expose visible state keyed by role and keep submissions
    * sealed in domain state until the runner has collected every seat. */
   readonly turnMode?:TurnMode
@@ -79,6 +81,7 @@ export interface Definition<C, T extends Observation> extends Parts {
 
 // Erase the private state and config only after their consumers have been checked together.
 export interface World extends Parts {
+  readonly metadata?: WorldMetadata
   readonly turnMode:TurnMode
   readonly name: string
   readonly version: string
@@ -126,6 +129,7 @@ export function World<C, T extends Observation>(spec: Definition<C, T>): World {
     }
   }
   return {
+    ...spec.metadata && { metadata: frozen(worldMetadata(spec.metadata)) },
     name: spec.model.modelName, turnMode:spec.turnMode??"solo", version: spec.version, model: spec.model, History: spec.History,
     checkpointable: spec.checkpointable ?? false, scenarioVersions: spec.scenarioVersions,
     roles: spec.roles, oracles: spec.oracles ?? [], handlers: spec.handlers, observe: spec.observe,

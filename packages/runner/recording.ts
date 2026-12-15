@@ -21,7 +21,7 @@ export function recorded(bundle: Bundle): Actor {
     byTick.get(input.tick)!.push(input)
   }
   return {
-    name: bundle.episode.actor, config: bundle.episode.actorConfig, role: bundle.episode.role, recordedTurns: true,
+    name: bundle.episode.actor, metadata: bundle.episode.actorMetadata, config: bundle.episode.actorConfig, role: bundle.episode.role, recordedTurns: true,
     recording: bundle, recordedEnd: bundle.episode, recordedWorld: bundle.trace,
     play: seat => Effect.gen(function* () {
       for (const input of byTick.get(seat.tick) ?? []) {

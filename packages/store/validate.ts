@@ -1,3 +1,4 @@
+import { publicMetadata, worldMetadata } from "../core/metadata.ts"
 import { isDeepStrictEqual } from "node:util"
 import type { Bundle } from "../runner/types.ts"
 
@@ -22,6 +23,9 @@ export function metadata(e: Bundle["episode"], id: string) {
   schema(e?.schema)
   check(e.status!=="suspended","Finish a durable episode before publishing it")
   const s = e.scenario
+  if (e.worldMetadata !== undefined) worldMetadata(e.worldMetadata)
+  if (e.actorMetadata !== undefined) publicMetadata(e.actorMetadata)
+  if (s?.metadata !== undefined) publicMetadata(s.metadata)
   check(e.id === id && strings(e.world, e.version, e.actor, e.role, e.reason) &&
     ["completed", "limited", "abandoned", "failed"].includes(e.status) &&
     count(e.ticks) && Number.isFinite(e.durationMs) && e.durationMs >= 0 &&

@@ -12,7 +12,7 @@ export function judges(h:H,p:Params,b:Bundle) {
   const grades=e.graders.filter(g=>g.kind==="score")
   return h.section.class("panel judge-panel").children(
     h.div.class("check-title").children(h.h2("Final scores"),h.span.children(icon(h,"lock",13),"Private grader")),
-    h.dl.children(grades.map(({name})=>h.div.children(h.dt(words(name)),h.dd(score(e.world,name,result(name)))))),
+    h.dl.children(grades.map(({name})=>h.div.children(h.dt(words(name)),h.dd(score(e,name,result(name)))))),
     judges.map(({name})=>{
       const profiles=e.scenario.oracles
       const profile=profiles && Object.hasOwn(profiles,name)?profiles[name]:undefined
@@ -24,7 +24,7 @@ export function judges(h:H,p:Params,b:Bundle) {
       const detail=display(e.world)?.judge?.(profile?.settings,row?.output)
       const version=detail?.version ?? "v"+profile?.version
       return h.div.class("judge-result").children(
-        h.div.children(h.strong(words(name)),h.b(verdict==null?"Unscored":score(e.world,name,verdict)),
+        h.div.children(h.strong(words(name)),h.b(verdict==null?"Unscored":score(e,name,verdict)),
           profile && h.span("Judge · "+version+" · "+profile.model)),
         detail?.reason && h.p(detail.reason),
         row && h.button.class("check-jump").on("click",at(p,row)).children(

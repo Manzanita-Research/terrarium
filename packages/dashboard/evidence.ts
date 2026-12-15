@@ -11,10 +11,12 @@ export const fieldLabel=(key:string)=>key.replace(/([a-z0-9])([A-Z])/g,"$1 $2").
   .trim().replace(/^./,s=>s.toUpperCase()) || JSON.stringify(key)
 
 const numeric=new Intl.NumberFormat("en-US",{maximumSignificantDigits:17})
-export function fieldValue(world:string,path:string,value:unknown,depth=0):string {
+type Owner = string | Bundle["episode"]
+const worldName = (owner:Owner) => typeof owner==="string" ? owner : owner.world
+export function fieldValue(world:Owner,path:string,value:unknown,depth=0):string {
   if(typeof value==="number") {
     const name=path.split(".").at(-1)!
-    const formats=display(world)?.formats
+    const formats=(typeof world==="string"?undefined:world.worldMetadata?.formats) ?? display(worldName(world))?.formats
     return formats && Object.hasOwn(formats,name) ? score(world,name,value) : numeric.format(value)
   }
   if(typeof value==="string") return value || '""'
@@ -31,7 +33,7 @@ export function fieldValue(world:string,path:string,value:unknown,depth=0):strin
   return JSON.stringify(value) ?? "—"
 }
 
-function summary(world:string,data:unknown) {
+function summary(world:Owner,data:unknown) {
   const entries=Object.entries(fields(data))
   return entries.length ? entries.map(([k,v])=>fieldLabel(k)+" = "+fieldValue(world,k,v)).join(" · ") :
     fieldValue(world,"",data)
@@ -41,8 +43,8 @@ function eventName(fact:Fact) {
   const tag=fields(fact.event)._tag
   return typeof tag==="string" ? tag : fact.envelope.stream
 }
-export function diff(h:H,before:unknown,after:unknown,world="") {
-  const plugin=display(world)
+export function diff(h:H,before:unknown,after:unknown,world:Owner="") {
+  const plugin=display(worldName(world))
   const value=(path:string,v:unknown)=>plugin?.change?.(path,v) ??
     (v && typeof v==="object" ? JSON.stringify(v) : fieldValue(world,path,v))
   const rows=changes(before,after)
@@ -61,12 +63,12 @@ function facts(h:H,p:Params,values:Fact[],group:string,day:string) {
       active && h.pre.class("json").children(JSON.stringify(f,null,2)))
   })
 }
-function oracle(h:H,p:Params,t:Trace,day:string,world:string) {
+function oracle(h:H,p:Params,t:Trace,day:string,world:Owner) {
   const input=fields(t.input)
   const label=t.pendingAtEnd?"Pending at end":t.expired?"Expired":t.landsAt?"Arrival · "+day+" "+t.landsAt:words(t.outcome)
   return h.div.class("oracle-text").children(
     h.div.class("subhead").children(h.h4("Oracle · "+t.operation),h.span(label)),
-    display(world)?.oracle?.(h,t.output) ?? h.p(summary(world,t.output)),
+    display(worldName(world))?.oracle?.(h,t.output) ?? h.p(summary(world,t.output)),
     typeof input.model==="string" && h.p.class("note").children(input.model+" · "+(t.mode ?? "recorded")+
       " · Attempt "+String(t.attempt ?? 1)+" · "+duration(t.durationMs)),
     more(h,p,"prompt"+t.step,"Prompt and request",t.input),
@@ -85,7 +87,7 @@ function settlement(h:H,p:Params,b:Bundle,info:Inspection) {
   return h.div.class("settlement",improves<0 && grade?.higherIsBetter===false && "loss").children(
     h.div.class("subhead").children(h.h4(dayName(b.episode.world,b.episode.unitMs)+" "+row.tick+" close"),
       delta!==undefined && h.strong.class(improves<0?"bad":improves>0?"good":"").children(
-        (delta>0?"+":"")+score(b.episode.world,name,delta)+" "+words(name).toLowerCase())),
+        (delta>0?"+":"")+score(b.episode,name,delta)+" "+words(name).toLowerCase())),
     display(b.episode.world)?.settlement?.(h,close.visible??b.snapshots.find(s=>s.tick===row.tick)?.visible,today),
     more(h,p,"close","All settlement events",today.filter(f=>!b.trace.some(r=>r.kind==="action" && r.commandId===f.envelope.commandId))))
 }
@@ -98,7 +100,7 @@ export function evidence(h:H,p:Params,b:Bundle,info:Inspection) {
   const accepted=row.outcome==="accepted" || row.outcome==="playback"
   const traceType=row.kind==="action"?"Tool input":row.kind==="read"?"View key":"Request"
   const read=row.kind==="read"
-  const input=(read || row.kind==="action") && (plugin?.command?.(row.operation,row.input) ?? summary(b.episode.world,row.input))
+  const input=(read || row.kind==="action") && (plugin?.command?.(row.operation,row.input) ?? summary(b.episode,row.input))
   return h.div.class("inset evidence").children(
     b.episode.turnMode && h.p.class("seat-context").children(
       row.kind==="system"?"Settlement":words(row.role)+" · "+words(row.actor)),
@@ -106,8 +108,8 @@ export function evidence(h:H,p:Params,b:Bundle,info:Inspection) {
       .children(icon(h,accepted?"check":"alert",14),row.outcome==="accepted"?"Accepted":row.outcome)),
     (read || row.kind==="action") && h.div.class("tool-input").children(h.span(traceType),h.code(input)),
     row.kind==="action" && plugin?.effects?.(h,p,b,info,exact),
-    row.kind==="oracle" && oracle(h,p,row,day,b.episode.world),
-    row.kind==="action" && accepted && before && after && exact && diff(h,before.visible,after.visible,b.episode.world),
+    row.kind==="oracle" && oracle(h,p,row,day,b.episode),
+    row.kind==="action" && accepted && before && after && exact && diff(h,before.visible,after.visible,b.episode),
     row.kind==="action" && accepted && !exact &&
       h.p.class("note").children("Tick-level approximation only. No step-level change available."),
     (read || row.kind==="harness" || row.kind==="summary" || row.kind==="system") &&

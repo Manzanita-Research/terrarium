@@ -1,3 +1,4 @@
+import { experiment } from "../runner/identities.ts"
 import { readFile, readdir } from "node:fs/promises"
 import { join } from "node:path"
 import { Scenario, canonical, type Plan, type ScenarioData } from "../core/index.ts"
@@ -84,7 +85,7 @@ export async function plansFor(entry: ProjectWorld, batch: boolean, opts: Limits
   if (!seeds.length) throw Error("Supply at least one seed")
   // An explicit seed axis replaces the registered seed axis once per distinct plan.
   const templates = specified === undefined && !defaults ? data :
-    [...new Map(data.map(row => [canonical({ ...row, seed: 0 }), row])).values()]
+    [...new Map(data.map(row => [canonical({ ...experiment(row), seed: 0 }), row])).values()]
   const plans = seeds.flatMap(seed => templates.map(row => {
     const scenario = entry.voices ? entry.voices(row, opts.voices) : row
     return Scenario(entry.world, { ...scenario, seed: seed ?? scenario.seed,
@@ -96,12 +97,6 @@ export async function plansFor(entry: ProjectWorld, batch: boolean, opts: Limits
       } })
   }))
   if (!batch && plans.length !== 1) throw Error("Select one scenario variant from terrarium list or use sweep for multiple cells")
-  if (new Set(plans.map(p => canonical(p.data))).size !== plans.length) throw Error("Supply unique scenarios per seed")
-  // The runner shares one set of providers across a matrix.
-  if (typeof entry.oracles === "function") {
-    const signatures = plans.map(({ data }) =>
-      canonical(Object.entries(data.oracles ?? {}).map(([name, o]) => [name, o.model]).sort()))
-    if (new Set(signatures).size > 1) throw Error("Group scenarios by oracle provider before sweeping")
-  }
+  if (new Set(plans.map(p => canonical(experiment(p.data)))).size !== plans.length) throw Error("Supply unique scenarios per seed")
   return plans
 }

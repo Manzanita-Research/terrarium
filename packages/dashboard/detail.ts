@@ -1,3 +1,4 @@
+import { setup, scenarioName } from "./guide.ts"
 import { display } from "./display.ts"
 import type { Bundle, Trace } from "../runner/types.ts"
 import { type Run } from "./data.ts"
@@ -9,7 +10,7 @@ import { timeline } from "./timeline.ts"
 import { evidence } from "./evidence.ts"
 import { forkBar } from "./fork.ts"
 import { knowledge } from "./knowledge.ts"
-import { cost, duration, icon, operation, listUrl, more, number, score, shortActor, shortId, status, words, type H, type Params } from "./ui.ts"
+import { cost, duration, icon, operation, listUrl, more, number, score, actorName, shortId, status, words, type H, type Params } from "./ui.ts"
 
 const kind = (r:Trace) => r.kind==="read" ? "eye" : r.kind==="model" ? "sparkle" :
   r.kind==="oracle" ? "text" : r.operation==="EndTurn" ? "stop" : "tool"
@@ -51,13 +52,13 @@ function header(h:H,p:Params,r:Run,b:Bundle) {
   const day=dayName(e.world,e.unitMs)
   return h.div.class("episode-head").children(
     h.div.class("breadcrumbs").children(h.a.attr("href",listUrl(p)).children("Runs"),icon(h,"right",13),
-      h.span(words(e.scenario.name)),icon(h,"right",13),h.code.attr("title",r.id).children(shortId(r.id))),
+      h.span(scenarioName(r)),icon(h,"right",13),h.code.attr("title",r.id).children(shortId(r.id))),
     h.div.class("page-head").children(
-      h.div.class("episode-title").children(h.div.class("title-row").children(h.h1.attr("title",e.actor).children(shortActor(e.actor)), status(h,r)),
+      h.div.class("episode-title").children(h.div.class("title-row").children(h.h1.attr("title",e.actor).children(actorName(r)), status(h,r)),
         h.p("Seed "+r.seed+" · Epoch "+r.epoch+" · "+e.ticks+" of "+e.scenario.budget.ticks+" "+day.toLowerCase()+"s · "+
           duration(e.durationMs)+(!r.reason || plugin?.reasonInStatus?.(r.reason)?"": " · "+words(r.reason)))),
       h.dl.class("end-stats").children(
-        primary && stat("Final "+words(primary).toLowerCase(),score(e.world,primary,Object.hasOwn(b.scores.final,primary)?b.scores.final[primary]:undefined)),
+        primary && stat("Final "+words(primary).toLowerCase(),score(e,primary,Object.hasOwn(b.scores.final,primary)?b.scores.final[primary]:undefined)),
         plugin?.stats?.(b).map(item=>stat(item.label,item.value,item.negative)),
         stat(rejectedWrites?"Actor rejections":"Rejections",number(r.rejections)),
         rejectedWrites>0 && stat("System rejections",number(rejectedWrites),true))),
@@ -110,7 +111,7 @@ export function detail(h:H,p:Params,r:Run|undefined,b?:Bundle) {
     h.button.class("square").disabled(!target)
       .attrs({"aria-label":forward?"Next step":"Previous step",title:forward?"Next step (→)":"Previous step (←)"})
       .attr("data-move",forward?"next":"previous").on("click",at(p,target)).children(icon(h,forward?"right":"left"))
-  return h.article.class("detail").children(header(h,p,r,b), forkBar(h,p,b,tick),
+  return h.article.class("detail").children(header(h,p,r,b), setup(h,p,r,b), forkBar(h,p,b,tick,r),
     b.episode.harness && h.div.class("panel harness-report").children(
       h.div.class("session-meta").children(icon(h,"tool"),
         h.strong("MCP · "+(b.episode.harness.protocol.negotiated??"Unconfirmed")),

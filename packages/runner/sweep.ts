@@ -3,7 +3,7 @@ import { Effect, Result, Semaphore } from "effect"
 import { canonical, json, type Plan } from "../core/index.ts"
 import { listBundles, markRunning, readBundle, responseCache, saveBundle } from "../store/index.ts"
 import { distribution } from "./metrics.ts"
-import { groupKeys } from "./identities.ts"
+import { descriptions, experiment, groupKeys } from "./identities.ts"
 import { oracleConfig } from "./oracles.ts"
 import { run } from "./run.ts"
 import type { Actor, Bundle, OracleOptions, Scores } from "./types.ts"
@@ -14,7 +14,7 @@ export interface Matrix {
   epochs?: number
   concurrency?: number
   root: string
-  oracles?: OracleOptions
+  oracles?: OracleOptions | ((plan: Plan) => OracleOptions | undefined)
   retryFailed?: boolean
   onCell?: (cell: Cell) => void
 }
@@ -35,12 +35,13 @@ export interface Cell {
 
 export function cellId(plan: Plan, actor: Actor, epoch = 1, oracles?: OracleOptions) {
   const key = canonical({ schema: 1, world: plan.world.name, version: plan.world.version,
-    oracles: oracleConfig(plan.data, oracles), scenario: plan.data, epoch, actor: actor.name, role: actor.role, config: actor.config ?? null })
+    oracles: oracleConfig(plan.data, oracles), scenario: experiment(plan.data), ...actor.metadata?.parameters && {parameters:actor.metadata.parameters}, epoch, actor: actor.name, role: actor.role, config: actor.config ?? null })
   return "run-" + createHash("sha256").update(key).digest("hex").slice(0, 24)
 }
 
 function pending({ world, data }: Plan, actor: Actor, epoch: number, id: string): Bundle["episode"] {
   return {
+    ...descriptions(world, actor),
     ...world.turnMode==="simultaneous" && {turnMode:"simultaneous" as const},
     schema: 1, world: world.name, version: world.version, unitMs: world.unitMs, id, epoch, scenario: data, ticks: 0, turns: [],
     actor: actor.name, actorConfig: json(actor.config ?? { type: "scripted", name: actor.name }),
@@ -51,8 +52,9 @@ function pending({ world, data }: Plan, actor: Actor, epoch: number, id: string)
 
 export function matrix({ actors, scenarios, oracles, epochs = 1, concurrency = 1 }: Matrix) {
   if (![epochs, concurrency].every(n => Number.isSafeInteger(n) && n >= 1)) throw new RangeError("Invalid sweep dimensions")
-  const cells = actors.flatMap(actor => scenarios.flatMap(plan => Array.from({ length: epochs }, (_, i) =>
-    ({ plan, actor, epoch: i + 1, id: cellId(plan, actor, i + 1, oracles) }))))
+  const plans = scenarios.map(plan => ({plan, providers: typeof oracles === "function" ? oracles(plan) : oracles}))
+  const cells = actors.flatMap(actor => plans.flatMap(({plan, providers}) => Array.from({ length: epochs }, (_, i) =>
+    ({ plan, actor, providers, epoch: i + 1, id: cellId(plan, actor, i + 1, providers) }))))
   if (!cells.length || new Set(cells.map(c => c.id)).size !== cells.length) throw new Error("Empty or duplicate sweep cells")
   return cells
 }
@@ -64,10 +66,10 @@ export function sweep(options: Matrix) {
     const stored = yield* Effect.tryPromise(() => listBundles(root))
     const prior = new Map(stored.map(r => [r.id, r]))
     const locks = new Map<object, ReturnType<typeof Semaphore.makeUnsafe>>()
-    const work = ({ plan, actor, epoch, id }: typeof jobs[number]) => Effect.gen(function* () {
+    const work = ({ plan, actor, providers, epoch, id }: typeof jobs[number]) => Effect.gen(function* () {
       const prev = prior.get(id)
       const marker = pending(plan, actor, epoch, id)
-      const profile = oracleConfig(plan.data, options.oracles)
+      const profile = oracleConfig(plan.data, providers)
       if (profile) marker.oracleConfig = profile
       const result = (status: Cell["status"], reason: string, skipped: boolean, ticks = 0, scores: Scores = {}) => {
         const cell: Cell = { id, ...groupKeys(marker), actor: actor.name, epoch, seed: plan.data.seed, scenario: plan.data.name,
@@ -85,7 +87,7 @@ export function sweep(options: Matrix) {
       }
       yield* Effect.tryPromise(() => markRunning(root, marker))
       const cache = responseCache(root, id)
-      const attempted = yield* run(plan, actor, { id, epoch, responseCache: cache, oracles: options.oracles }).pipe(Effect.result)
+      const attempted = yield* run(plan, actor, { id, epoch, responseCache: cache, oracles: providers }).pipe(Effect.result)
       const bundle: Bundle = Result.isSuccess(attempted) ? attempted.success : attempted.failure.bundle ?? {
         episode: { ...marker, status: "failed", reason: "setup-error" },
         snapshots: [], inputs: [], events: [], scores: { curve: [], final: {} }, trace: [],

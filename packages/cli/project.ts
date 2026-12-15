@@ -1,3 +1,4 @@
+import type { Prices } from "../runner/metrics.ts"
 import type { Plan, ScenarioData, World } from "../core/index.ts"
 import type { Actor, OracleOptions } from "../runner/types.ts"
 import type { LocalId, LocalModels } from "../local/runtime.ts"
@@ -26,13 +27,14 @@ export interface ProjectWorld {
 }
 
 export interface Project {
+  readonly prices?: Prices
   readonly worlds: readonly ProjectWorld[]
   lookup(name?: string, version?: string): ProjectWorld
   choices(worldName: string, version: string): Option[]
   supplierOptions(worldName: string, scenario: ScenarioData): Option[]
 }
 
-export function defineProject({ worlds }: { worlds: readonly ProjectWorld[] }): Project {
+export function defineProject({ worlds, prices }: { worlds: readonly ProjectWorld[], prices?: Prices }): Project {
   if (!worlds.length) throw Error("Register at least one world")
   const registry = new Map<string, ProjectWorld>()
   for (const entry of worlds) {
@@ -47,7 +49,7 @@ export function defineProject({ worlds }: { worlds: readonly ProjectWorld[] }): 
     registry.set(key, entry)
   }
   return {
-    worlds,
+    worlds, prices,
     lookup(name = worlds[0].world.name, version) {
       const entry = registry.get(name.toLowerCase())
       if (!entry) throw Error("Unknown world " + name + ". Check --project or use terrarium list.")
@@ -62,7 +64,7 @@ export function defineProject({ worlds }: { worlds: readonly ProjectWorld[] }): 
       return choices(name, entry).map(id => {
         const actor = entry.actors[id]
         const label = entry.labels && Object.hasOwn(entry.labels, id) ? entry.labels[id] :
-          typeof actor === "function" ? id : actor.name
+          typeof actor === "function" ? id : actor.metadata?.label ?? actor.name
         return { id, label }
       })
     },

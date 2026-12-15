@@ -1,31 +1,23 @@
-import { choices } from "../cli/choices.ts"
+import type { Run } from "./data.ts"
 import { fromRun } from "../core/scenario.ts"
 import type { Bundle } from "../runner/types.ts"
 import { dayName } from "./cursor.ts"
 import { duration, icon, number, set, shortId, type Params, type H } from "./ui.ts"
 
-const labels: Record<string,string> = {
-  market:"Market", reversed:"Reversed", absent:"Absent", overbid:"Overbid",
-  planner:"Planner", hurried:"Hurried", forgetful:"Forgetful",
-  careful:"Careful", rushed:"Rushed", polite:"Polite", unconditional:"Unconditional", rude:"Rude",
-  monitor:"Monitor health",responder:"Trace dependencies", shortcut:"Follow the alert",
-  greedy:"Greedy", buyer:"Buyer", idle:"Idle", qwen:"Qwen2.5 0.5B", smol:"SmolLM2 360M", seller:"Seller",
-}
-
 export const pairUrl = (left: string, right?: string) => set(new URLSearchParams(), {page:"compare", left, right})
 export const treeUrl = (id: string) => set(new URLSearchParams(), {page:"lineage", root:id})
 
-export function forkBar(h:H, p:Params, b:Bundle, tick:number) {
+export function forkBar(h:H, p:Params, b:Bundle, tick:number, run:Run) {
   const {episode:e}=b
   const day=dayName(e.world,e.unitMs).toLowerCase()
   const name=day+" "+tick
-  const actors=choices(e.world)
+  const actors=run.choices??[]
   const link=e.parent
   const open=p.has("fork")
   let rest: ReturnType<typeof fromRun>["remaining"]|undefined
   let error=""
   try { rest=fromRun(b,{at:{tick}}).remaining } catch (err) { error=String(err).replace(/^Error: /,"") }
-  const hint = !actors.length ? "This world has no local actors" : error || "Create a new run after "+name
+  const hint = !actors.length ? "No matching local actors. Start dash with --project FILE to enable forks." : error || "Create a new run after "+name
   const seed=e.seeds?.findLast(row=>row.after<=tick)?.seed ?? e.scenario.seed
   const close=set(p,{fork:null})
   return h.div.class("branch-tools").children(
@@ -45,10 +37,10 @@ export function forkBar(h:H, p:Params, b:Bundle, tick:number) {
         h.p("The new run starts on "+day+" "+(tick+1)+". It keeps the settled history and pending work. "+(e.turnMode?"Each new actor receives its own settled history.":"The replacement actor starts with fresh context.")),
         h.div.class("fork-fields").children(
           h.label.children(e.turnMode?"Replacement roster":"Replacement actor",h.select.attr("name","actor")
-            .children(actors.map(a=>h.option.attr("value",a).children(labels[a]??a)))),
+            .children(actors.map(a=>h.option.attr("value",a.id).children(a.label)))),
           h.label.children("Future seed",h.input.attrs({type:"number",step:"1",placeholder:"Keep "+seed,name:"reseed"})),
-          e.scenario.oracles?.SupplierVoice && h.label.children("Supplier",h.select.attr("name","supplier").children(
-            h.option.attr("value","stub").children("Stub"),h.option.attr("value","record").children("Local Qwen · record"))),
+          !!run.providers?.length && h.label.children("World provider",h.select.attr("name","supplier").children(
+            run.providers.map(a=>h.option.attr("value",a.id).children(a.label)))),
           h.div.class("allowance").children(h.span("Remaining budget"),
             h.strong([number(rest.ticks)+" "+day+(rest.ticks===1?"":"s"),
               rest.tokens!=null && number(rest.tokens)+" tokens",rest.wallMs!=null && duration(rest.wallMs)].filter(Boolean).join(" · "))),

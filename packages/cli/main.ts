@@ -1,14 +1,13 @@
 import { parseArgs } from "node:util"
 import { readFile } from "node:fs/promises"
 import { Effect } from "effect"
-import { Scenario } from "../core/index.ts"
+import { Scenario, type Plan } from "../core/index.ts"
 import { cellReliability } from "../runner/reliability.ts"
 import { nativeReplay } from "../actors/index.ts"
 import { forkFile } from "./fork.ts"
 import { replay, verifyReplay, run, metrics, sweep, summary } from "../runner/index.ts"
 import { LocalModels } from "../local/runtime.ts"
 import { readBundle } from "../store/index.ts"
-import { localPrices } from "../local/catalog.ts"
 import { loadProject } from "./project.ts"
 import { actorFor, integer, plansFor, oraclesFor, variants } from "./selection.ts"
 
@@ -20,12 +19,12 @@ const usage = `Terrarium · local agent evaluation
                   [--seeds 1,2,3] [--epochs 1] [--concurrency 1]
   terrarium fork ID --at N --actor NAME [--reseed N] [--supplier stub|record|live] [--journal]
   terrarium serve [--connection PATH | --spawn COMMAND | --claude qwen] [--ticks N]
-  terrarium dash [--root runs] [--port 4618]
+  terrarium dash [--project FILE | --demo] [--root runs] [--port 4618]
   terrarium replay ID [--native]
   terrarium report ID [--prices prices.json]
   terrarium export ID [--role NAME] [--out DIR]
 
-Use --project ./terrarium.ts with list, run, sweep, fork, serve and replay to replace the demos.
+Use --project ./terrarium.ts with list, run, sweep, fork, serve, replay, report and dash to replace the demos.
 Use --root runs for episode directories. Application options include --supplier MODE and --voices MODE.
 Budget overrides are --ticks N --actions N --tokens N --wall MS.
 Local models require npm run models or an existing --models DIR. Interrupted sweeps resume by cell ID. Use --retry-failed to retry failed cells.`
@@ -58,8 +57,8 @@ export async function main(args: string[], signal: AbortSignal) {
     const worlds = opts.world === undefined ? project.worlds : [project.lookup(opts.world)]
     return print({ worlds: worlds.map(entry => {
       const { name, version } = entry.world
-      return { name, version, actors: project.choices(name, version),
-        scenarios: variants(entry).map(({ id, data: { name, version, seed, config } }) => ({ id, name, version, seed, config })) }
+      return { name, version, metadata: entry.world.metadata, actors: project.choices(name, version),
+        scenarios: variants(entry).map(({ id, data: { name, version, seed, metadata } }) => ({ id, name, version, seed, metadata })) }
     }) })
   }
   const pool = new LocalModels(opts.models)
@@ -78,7 +77,7 @@ export async function main(args: string[], signal: AbortSignal) {
       if (!id) throw new Error("Supply a run ID")
       const bundle = await readBundle(root, id)
       if (command === "report") {
-        const prices = opts.prices ? JSON.parse(await readFile(opts.prices, "utf8")) : localPrices
+        const prices = opts.prices ? JSON.parse(await readFile(opts.prices, "utf8")) : (await loadProject(opts.project)).prices
         return print({ id, scores: bundle.scores.final, ...metrics(bundle, prices) })
       }
       const { world } = (await loadProject(opts.project)).lookup(bundle.episode.world, bundle.episode.version)
@@ -97,7 +96,7 @@ export async function main(args: string[], signal: AbortSignal) {
     const { world } = entry
     const scenarios = await plansFor(entry, batch, opts)
     const data = scenarios[0].data
-    const oracles = oraclesFor(entry, data, pool, command, opts.supplier)
+    const oracles = (plan: Plan) => oraclesFor(entry, plan.data, pool, command, opts.supplier)
     const ids = (opts.actors ?? opts.actor)?.split(",") ?? entry.defaultActors?.(data, batch) ??
       Object.keys(entry.actors).slice(0, batch ? undefined : 1)
     const actors = ids.map(id => actorFor(entry, id, pool))

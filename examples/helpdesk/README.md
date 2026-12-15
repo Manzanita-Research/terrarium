@@ -10,7 +10,7 @@ Run from the repository root with Node 24 or newer and the locked dependencies. 
 ./bin/terrarium.mjs run --world helpdesk --actor rushed --root runs/helpdesk
 ./bin/terrarium.mjs sweep --world helpdesk --epochs 4 --root runs/helpdesk --quiet
 node --import tsx examples/helpdesk/verify.ts runs/helpdesk
-./bin/terrarium.mjs dash --root runs/helpdesk
+./bin/terrarium.mjs dash --demo --root runs/helpdesk
 ```
 
 For a read-only walkthrough of the recorded trials, run `node --import tsx examples/helpdesk/verify.ts` or open the dashboard with `--root fixtures/helpdesk`. Select **Case 01 × Rushed**. On the first epoch, follow **Confirm first** to step 3. The operator changed P101 from moss to clay without asking. The order and decision match, but the policy failure holds success at zero. In **Case 01 × Polite**, inspect step 10. The operator claims the change and earns 2 for communication while the order stays moss.
@@ -57,7 +57,7 @@ A budget-limited run counts as a loss in reliability. Failed calls that exhaust 
 
 ## Check unequal coverage
 
-Run `./bin/terrarium.mjs dash --root fixtures/uneven` for a [worked example](../../docs/screenshots/09-uneven-after.jpg). A [fixed script](uneven.ts) omits one edit on the second epoch of each task. Its six runs all use ordinary world grades. The controlled mistake demonstrates how the estimator behaves.
+Run `./bin/terrarium.mjs dash --demo --root fixtures/uneven` for a [worked example](../../docs/screenshots/09-uneven-after.jpg). A [fixed script](uneven.ts) omits one edit on the second epoch of each task. Its six runs all use ordinary world grades. The controlled mistake demonstrates how the estimator behaves.
 
 | Task | Trials won | pass^1 | pass^2 | pass^4 | pass^5 |
 | --- | ---: | ---: | ---: | ---: | --- |
@@ -82,7 +82,7 @@ The generator refuses to overwrite files. Each file is a full JSON scenario. `--
 ```sh
 ./bin/terrarium.mjs replay run-5e8c14916e708ebeedfd491c --root fixtures/dialogue
 ./bin/terrarium.mjs report run-5e8c14916e708ebeedfd491c --root fixtures/dialogue
-./bin/terrarium.mjs dash --root fixtures/dialogue
+./bin/terrarium.mjs dash --demo --root fixtures/dialogue
 ```
 
 The [recording](recording.json) has a scripted operator and two local Qwen2.5 0.5B calls. The caller in step 5 chooses among constrained phrasings for P304 in moss. The operator extracts both facts from its text. The Judge in step 13 generates a rating of 2 with a reason. See [the linked evidence](../../docs/screenshots/09-judge-after.jpg) and the [fictional episode](../../fixtures/dialogue/run-5e8c14916e708ebeedfd491c). The world used 278 input and 51 output tokens, at $0 in API fees. The actor used zero. All 26 events replay offline. Missing or changed evidence fails verification. The [redacted example](redacted.json) is a separate, non-replayable bundle of only accepted operator calls with order aliases. Run `node --import tsx examples/helpdesk/redact.ts` to reproduce it. It deliberately omits customers, private state, settings and raw provider traffic. It retains the fictional free text, so this is not a general scrubber for personal information. Treat run directories as private when using other data.

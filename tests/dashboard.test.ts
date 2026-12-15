@@ -1,4 +1,5 @@
 import "../examples/display.ts"
+import demo from "../examples/catalog.ts"
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { join } from "node:path"
@@ -17,10 +18,10 @@ const deal = "run-2517e4464f48782e9d7e4ff0"
 const params = (query: string) => new URLSearchParams(query)
 
 test("recorded grades, costs, linked selection and warning marks share the same tick and step", async () => {
-  const rows = await inventory(base)
+  const rows = await inventory(base,demo)
   const r = rows.find(x => x.id === loss)!
   const rollup = summarize([r], "netWorth", [r, { ...r, seed: 8, id: "other" }])
-  assert.deepEqual([rollup.mean,rollup.median,rollup.n,rollup.missing,rollup.bankrupt], [8385,8385,1,1,1])
+  assert.deepEqual([rollup.mean,rollup.median,rollup.n,rollup.missing,rollup.outcomes.bankrupt?.length], [8385,8385,1,1,1])
   assert.deepEqual([r.agent?.tokens,r.agent?.usd,r.worldSpend?.calls], [5466,0,0])
   const b = await readBundle(base, loss)
   const raw = JSON.parse(await readFile(join(base,loss,"scores.json"),"utf8"))
@@ -47,7 +48,7 @@ test("recorded grades, costs, linked selection and warning marks share the same 
 })
 
 test("filters and sorting keep missing usage distinct, honor end reasons and preserve older trials", async () => {
-  const rows = await inventory(base)
+  const rows = await inventory(base,demo)
   const r = rows.find(x=>x.id===loss)!
   const sample = [r,{ ...r,id:"limited",status:"limited" as const,scores:{netWorth:1} },
     { ...r,id:"failed",status:"failed" as const,agent:undefined,scores:{} }]
@@ -75,7 +76,7 @@ test("the local HTTP reader isolates incomplete, unsupported and missing files w
   }
   await unlink(join(root,"bad","snapshots","1.json"))
   await writeFile(join(root,"unknown","manifest.json"),'{"schema":42}')
-  const app=await dashboard(root)
+  const app=await dashboard(root,0,undefined,{demo:true})
   t.after(()=>app.close())
   const get=(path:string)=>fetch(app.url+path)
   const rows=await (await get("/api/runs")).json() as Awaited<ReturnType<typeof inventory>>
@@ -103,7 +104,7 @@ test("an explicit dashboard fork writes a new local run and keeps the source unc
   t.after(()=>rm(root,{force:true,recursive:true}))
   const bundle=await readBundle(base,loss)
   await saveBundle(root,bundle)
-  const app=await dashboard(root,0,join(root,"no-weights"))
+  const app=await dashboard(root,0,join(root,"no-weights"),{demo:true})
   t.after(()=>app.close())
   const post=(body:unknown,origin=app.url)=>fetch(app.url+"/api/fork",{
     method:"POST",body:JSON.stringify(body),headers:{"Content-Type":"application/json",origin},

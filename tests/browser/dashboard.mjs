@@ -31,6 +31,8 @@ check(measured.text.includes("$"+measured.mean.toFixed(2)) && measured.text.incl
 if(measured.count===5) check(measured.mean===82.98,"Five measured seeds")
 await p.select('select[aria-label="Score"]', "daysSolvent")
 check((await text()).includes("Mean days solvent"), "Switch score")
+await click('link "Runs"')
+await p.waitForSelector(".run-panel")
 await click('button "Filters"')
 await p.select('select[aria-label="Seed"]', "1")
 await p.select('select[aria-label="End reason"]', "bankrupt")

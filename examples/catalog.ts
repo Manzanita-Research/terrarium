@@ -2,6 +2,7 @@ import { Scenario, type World, type ScenarioData } from "../packages/core/index.
 import type { OracleOptions } from "../packages/runner/types.ts"
 import { idle } from "../packages/testing/index.ts"
 import type { LocalModels } from "../packages/local/runtime.ts"
+import { localPrices } from "../packages/local/catalog.ts"
 import { defineProject } from "../packages/cli/project.ts"
 import { plansFor as selectPlans, oraclesFor as selectOracles, type Limits } from "../packages/cli/selection.ts"
 import { Bazaar, bazaar } from "./bazaar/world.ts"
@@ -21,7 +22,7 @@ import { localActor } from "./kiosk/local.ts"
 
 const seeds = [1, 2, 3, 4, 5]
 const incidents = Object.keys(cases).map(name => pager(name as keyof typeof cases))
-const project = defineProject({ worlds: [
+const project = defineProject({ prices: localPrices, worlds: [
   {
     world: Kiosk, scenarios: [kiosk(), negotiation()],
     actors: { greedy, buyer, idle, qwen: pool => localActor("qwen", pool), smol: pool => localActor("smol", pool) },

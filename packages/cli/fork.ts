@@ -4,7 +4,6 @@ import { compare } from "../dashboard/comparison.ts"
 import type { LocalModels } from "../local/runtime.ts"
 import { fork, metrics } from "../runner/index.ts"
 import { readBundle, saveBundle } from "../store/index.ts"
-import { localPrices } from "../local/catalog.ts"
 import { actorFor, oraclesFor } from "./selection.ts"
 import { loadProject, type Project } from "./project.ts"
 import type { Choice } from "./choices.ts"
@@ -12,7 +11,8 @@ import type { Choice } from "./choices.ts"
 export async function forkFile(root: string, pool: LocalModels, choice: Choice, signal: AbortSignal, project?: Project) {
   const parent = await readBundle(root, choice.id)
   const { episode } = parent
-  const entry = (project ?? await loadProject()).lookup(episode.world, episode.version)
+  const registry = project ?? await loadProject()
+  const entry = registry.lookup(episode.world, episode.version)
   const { world } = entry
   const actor = actorFor(entry, choice.actor, pool)
   const oracles = oraclesFor(entry, episode.scenario, pool, "fork", choice.supplier)
@@ -29,7 +29,7 @@ export async function forkFile(root: string, pool: LocalModels, choice: Choice, 
   }
   const child = attempted.success
   await saveBundle(root, child)
-  const info = metrics(child, localPrices)
+  const info = metrics(child, registry.prices)
   const { firstAction, firstScore, firstState } = compare(parent, child)
   const e = child.episode
   return {

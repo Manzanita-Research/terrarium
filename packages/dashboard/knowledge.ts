@@ -5,8 +5,8 @@ import { forSeat, type Inspection, type ReadAt } from "./inspect.ts"
 import { diff, fieldLabel, fieldValue } from "./evidence.ts"
 import { icon, jsonBlock, more, number, operation, set, words, type H, type Params } from "./ui.ts"
 
-function book(h:H,p:Params,data:unknown,key:string,world:string) {
-  const custom=display(world)?.read?.(h,p,data,key)
+function book(h:H,p:Params,data:unknown,key:string,world:Bundle["episode"]) {
+  const custom=display(world.world)?.read?.(h,p,data,key)
   if(custom) return custom
   const entries=Array.isArray(data) ? Object.entries(data) : Object.entries(fields(data))
   if(!entries.length) return jsonBlock(h,data)
@@ -16,7 +16,7 @@ function book(h:H,p:Params,data:unknown,key:string,world:string) {
     more(h,p,key,"Full view",data))
 }
 
-function readAt(h:H,p:Params,r:ReadAt,day:string,world:string) {
+function readAt(h:H,p:Params,r:ReadAt,day:string,world:Bundle["episode"]) {
   const age = r.ageTicks > 0 ? number(r.ageTicks)+" "+day.toLowerCase()+(r.ageTicks===1?"":"s")+" old" :
     r.ageEvents ? number(r.ageEvents)+" event"+(r.ageEvents===1?"":"s")+" old" : "Current"
   return h.div.class("observed").children(
@@ -57,7 +57,7 @@ export function knowledge(h:H,p:Params,b:Bundle,close?:Snapshot,info?:Inspection
           jsonBlock(h,question)),
         system && h.p.class("note").children("This is a settlement command. Select an actor’s step to see their observations."),
         !oracle && !system && !didRead && h.p.class("note").children("No accepted reads recorded for this actor by this decision."),
-        info?.reads.map(r=>readAt(h,p,r,day,b.episode.world)),
+        info?.reads.map(r=>readAt(h,p,r,day,b.episode)),
         didRead && h.p.class("note").children("Last successful reads for "+(info?.row.role ?? actor)+". "+
           (info.model ? "Only reads available before the model replied are shown." : ""))),
       tab==="role" && system && h.p.class("note").children("No actor controls the settlement command."),
@@ -67,13 +67,13 @@ export function knowledge(h:H,p:Params,b:Bundle,close?:Snapshot,info?:Inspection
           "Available through the role. The actor may have skipped these views."),
         current && h.h4(stateLabel!),
         current && Object.entries(fields(current.visible)).map(([k,v])=>h.div.class("observed").children(
-          h.strong(fieldLabel(k)),book(h,p,v,"role"+k,b.episode.world))),
+          h.strong(fieldLabel(k)),book(h,p,v,"role"+k,b.episode))),
         current && !Object.keys(fields(current.visible)).length && jsonBlock(h,current.visible),
         !current && h.p.class("note").children("No prior state available."),
         info && last && info.before && h.div.class("changes").children(h.h4("Since the previous turn"),
           h.p.class("note").children(day+" "+(last.tick+1)+" opening → before step "+info.row.step+
             (info.before.eventCount===info.row.eventStart ? "" : " · Tick-level approximation")),
-          diff(h,last.visible,info.before.visible,b.episode.world))),
+          diff(h,last.visible,info.before.visible,b.episode))),
       tab==="grader" && h.div.class("knowledge").children(
         h.p.class("private").children(icon(h,"lock",14),"Private · Hidden from the actor"),
         current ? h.div.children(h.h4(stateLabel!),jsonBlock(h,current.grader)) :
