@@ -115,7 +115,10 @@ export function claudeCode(opts: ClaudeOptions) {
                 ANTHROPIC_API_KEY: "local-only",
                 CLAUDE_CONFIG_DIR: dir,
               }
-            : {}),
+            : {
+                ...(process.env.USER ? { USER: process.env.USER } : {}),
+                ...(process.env.LOGNAME ? { LOGNAME: process.env.LOGNAME } : {}),
+              }),
           CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
           DISABLE_AUTOUPDATER: "1",
           DISABLE_ERROR_REPORTING: "1",

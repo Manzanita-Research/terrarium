@@ -37,7 +37,7 @@ export function codexExec(opts: CodexOptions = {}) {
         '- For reads (*_get), pass ONLY {"key":"one"}. Omit atLeast and where.',
         '- For commands (*_send), pass {"commandId":"unique-id","input":{...}} using a fresh commandId every call.',
         "- End each " + unit + " by calling " + endTool + ' with {"commandId":"end-1","input":{}} (incrementing each ' + unit + ").",
-        "- Keep calling tools until the final turn settles, then finish with a brief 1-sentence summary.",
+        "- Stop calling tools immediately once the final week's EndTurn returns, and write a brief 1-sentence closing summary.",
         opts.opening ?? 'Begin by reading the available views with key "one".',
       ].join("\n")
       const args = [
@@ -60,7 +60,11 @@ export function codexExec(opts: CodexOptions = {}) {
         home: homedir(),
         allowed: [...c.tools],
         args,
-        env: { CODEX_HOME: codexHome },
+        env: {
+          CODEX_HOME: codexHome,
+          ...(process.env.USER ? { USER: process.env.USER } : {}),
+          ...(process.env.LOGNAME ? { LOGNAME: process.env.LOGNAME } : {}),
+        },
       }
     }),
   })
