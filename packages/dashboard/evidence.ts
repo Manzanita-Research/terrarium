@@ -114,6 +114,6 @@ export function evidence(h:H,p:Params,b:Bundle,info:Inspection) {
     settlement(h,p,b,info),
     model && text && h.div.class("returned").children(h.h4("Model output · Step "+model.step),h.pre(text)),
     model && more(h,p,"provider","Model exchange",model.provider ?? {input:model.input,output:model.output}),
-    more(h,p,"command","Recorded "+row.kind,{ input:row.input, output:row.output, durationMs:row.durationMs,
+    more(h,p,"command","Recorded "+row.kind,{ input:row.input, output:row.output, durationMs:row.timing==="unknown"?null:row.durationMs, timing:row.timing,
       operation:row.operation,commandId:row.commandId, callId:row.callId, outcome:row.outcome, usage:row.usage }))
 }

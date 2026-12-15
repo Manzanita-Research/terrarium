@@ -40,6 +40,7 @@
     "./testing": "./packages/testing/index.ts",
     "./actors": "./packages/actors/index.ts",
     "./store": "./packages/store/index.ts",
+    "./mcp": "./packages/mcp/index.ts",
     "./judgment": "./packages/judgment/index.ts"
   },
   "bin": {

@@ -7,7 +7,7 @@ import { timeline } from "./timeline.ts"
 import { evidence } from "./evidence.ts"
 import { forkBar } from "./fork.ts"
 import { knowledge } from "./knowledge.ts"
-import { cost, duration, icon, operation, listUrl, money, number, score, shortActor, shortId, status, words, type H, type Params } from "./ui.ts"
+import { cost, duration, icon, operation, listUrl, money, more, number, score, shortActor, shortId, status, words, type H, type Params } from "./ui.ts"
 
 const kind = (r:Trace) => r.kind==="read" ? "eye" : r.kind==="model" ? "sparkle" :
   r.kind==="oracle" ? "text" : r.operation==="EndTurn" ? "stop" : "tool"
@@ -84,6 +84,15 @@ export function detail(h:H,p:Params,r:Run|undefined,b?:Bundle) {
       .attrs({"aria-label":forward?"Next step":"Previous step",title:forward?"Next step (→)":"Previous step (←)"})
       .attr("data-move",forward?"next":"previous").on("click",at(p,target)).children(icon(h,forward?"right":"left"))
   return h.article.class("detail").children(header(h,p,r,b), forkBar(h,p,b,tick),
+    b.episode.harness && h.div.class("panel harness-report").children(
+      h.div.class("session-meta").children(icon(h,"tool"),
+        h.strong("MCP · "+(b.episode.harness.protocol.negotiated??"Unconfirmed")),
+        h.span(words(b.episode.harness.mode)+(b.episode.harness.version ? " · v"+b.episode.harness.version : "")),
+        h.span(number(b.episode.harness.forwarded)+" calls forwarded"),
+        h.span(number(b.episode.harness.denials?.length)+" permission denials"),
+        h.span("Actor API rate · "+cost(r.agent?.usd)),
+        h.span("Client estimate · "+cost(r.reportedUsd))),
+      more(h,p,"harness","Client, tools and usage",b.episode.harness)),
     missing && h.div.class("warning").children("Step unavailable. Showing the closest recorded turn."),
     timeline(h,p,b,tick),
     h.div.class("inspection").children(trace(h,p,b,tick,row),

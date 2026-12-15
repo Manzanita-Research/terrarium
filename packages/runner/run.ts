@@ -299,6 +299,7 @@ function execute({ world, data }: Plan, actor: Actor, options: RunOptions, resto
       const live = actor.create?.() ?? actor
       const session = live.connect && !reason && tick < (replayLimit ?? data.budget.ticks) ? yield* live.connect({
         api, role, brief: data.brief, budget: data.budget,
+        progress: () => ({ tick, step: bundle.trace.length, elapsed: performance.now() - start, eventCount: bundle.events.length }),
         report(info, annotate) {
           bundle.episode.harness = info
           annotate?.(bundle.trace)

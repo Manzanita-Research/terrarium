@@ -60,3 +60,13 @@ bb browser-automation run "$SESSION" --script-file "$PWD/tests/browser/dashboard
 ```
 
 Screenshots contain fictional public examples. A different runs directory may contain private inputs, grading criteria and provider text. Treat access to the viewer like access to the corresponding files.
+
+## Harness comparison
+
+Serve `fixtures/harness` and follow the [three-day comparison](../mcp/README.md). The [browser test](../../tests/browser/harness.mjs) checks names, usage, timing, budget, rejected commands, protocol and phone widths.
+
+| View | Before | After |
+| --- | --- | --- |
+| Runs | [Start](../../docs/screenshots/07-runs-start.jpg) | [Harness names](../../docs/screenshots/07-runs-after.jpg) |
+| Decision | [Start](../../docs/screenshots/07-detail-start.jpg) | [Protocol and permissions](../../docs/screenshots/07-detail-after.jpg) |
+| Comparison | [Start](../../docs/screenshots/07-compare-start.jpg) | [Costs and latency](../../docs/screenshots/07-compare-after.jpg) |

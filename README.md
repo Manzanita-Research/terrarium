@@ -95,7 +95,7 @@ const observe = Effect.gen(function* () {
   return { visible, grader: { cash: visible.cash } }
 })
 export const definition = {
-  ...parts, version: "1", config: Config, unitMs: 86_400_000,
+  ...parts, version: "1", scenarioVersions: ["1"], config: Config, unitMs: 86_400_000,
   roles: { seller: Seller }, handlers: Menu.toLayer(Effect.succeed(() => Effect.void)),
   phases: [demand], observe,
   graders: [Score<Effect.Success<typeof observe>>("cash", s => s.grader.cash)],
@@ -154,6 +154,10 @@ Start at **Kiosk × Qwen2.5 0.5B**, open seed 1 and choose **Largest order**. St
 ## Take over a run
 
 Open **Lineage** in the dashboard and compare SmolLM2 and Qwen. On day 10 Qwen refilled the machine. It stayed solvent nine days longer and finished with less net worth. The [fork guide](packages/runner/FORKS.md) includes recorded run IDs, how to try another actor and what survives a checkpoint.
+
+## Compare external and native clients
+
+The [MCP guide](packages/mcp/README.md) walks through a live headless Claude Code run with the same local Qwen weights as the native actor. Read the paired evidence without installing a client or model with `node --import tsx examples/kiosk/verify-harness.ts`.
 
 ## Write a world
 

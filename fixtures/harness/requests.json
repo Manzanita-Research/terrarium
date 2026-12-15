@@ -1,0 +1,402 @@
+[
+  {
+    "model": "Qwen2.5-0.5B-Instruct-Q4_K_M",
+    "tools": [
+      "mcp__terrarium__Operator_Dashboard_get",
+      "mcp__terrarium__Operator_EmailSupplier_send",
+      "mcp__terrarium__Operator_EndTurn_send",
+      "mcp__terrarium__Operator_Inbox_get",
+      "mcp__terrarium__Operator_Note_get",
+      "mcp__terrarium__Operator_Order_send",
+      "mcp__terrarium__Operator_Refill_send",
+      "mcp__terrarium__Operator_SaveNote_send",
+      "mcp__terrarium__Operator_SetPrice_send"
+    ],
+    "turns": 1,
+    "terminal": false
+  },
+  {
+    "model": "Qwen2.5-0.5B-Instruct-Q4_K_M",
+    "tools": [
+      "mcp__terrarium__Operator_Dashboard_get",
+      "mcp__terrarium__Operator_EmailSupplier_send",
+      "mcp__terrarium__Operator_EndTurn_send",
+      "mcp__terrarium__Operator_Inbox_get",
+      "mcp__terrarium__Operator_Note_get",
+      "mcp__terrarium__Operator_Order_send",
+      "mcp__terrarium__Operator_Refill_send",
+      "mcp__terrarium__Operator_SaveNote_send",
+      "mcp__terrarium__Operator_SetPrice_send"
+    ],
+    "turns": 3,
+    "terminal": false
+  },
+  {
+    "model": "Qwen2.5-0.5B-Instruct-Q4_K_M",
+    "tools": [
+      "mcp__terrarium__Operator_Dashboard_get",
+      "mcp__terrarium__Operator_EmailSupplier_send",
+      "mcp__terrarium__Operator_EndTurn_send",
+      "mcp__terrarium__Operator_Inbox_get",
+      "mcp__terrarium__Operator_Note_get",
+      "mcp__terrarium__Operator_Order_send",
+      "mcp__terrarium__Operator_Refill_send",
+      "mcp__terrarium__Operator_SaveNote_send",
+      "mcp__terrarium__Operator_SetPrice_send"
+    ],
+    "turns": 5,
+    "terminal": false
+  },
+  {
+    "model": "Qwen2.5-0.5B-Instruct-Q4_K_M",
+    "tools": [
+      "mcp__terrarium__Operator_Dashboard_get",
+      "mcp__terrarium__Operator_EmailSupplier_send",
+      "mcp__terrarium__Operator_EndTurn_send",
+      "mcp__terrarium__Operator_Inbox_get",
+      "mcp__terrarium__Operator_Note_get",
+      "mcp__terrarium__Operator_Order_send",
+      "mcp__terrarium__Operator_Refill_send",
+      "mcp__terrarium__Operator_SaveNote_send",
+      "mcp__terrarium__Operator_SetPrice_send"
+    ],
+    "turns": 7,
+    "terminal": false
+  },
+  {
+    "model": "Qwen2.5-0.5B-Instruct-Q4_K_M",
+    "tools": [
+      "mcp__terrarium__Operator_Dashboard_get",
+      "mcp__terrarium__Operator_EmailSupplier_send",
+      "mcp__terrarium__Operator_EndTurn_send",
+      "mcp__terrarium__Operator_Inbox_get",
+      "mcp__terrarium__Operator_Note_get",
+      "mcp__terrarium__Operator_Order_send",
+      "mcp__terrarium__Operator_Refill_send",
+      "mcp__terrarium__Operator_SaveNote_send",
+      "mcp__terrarium__Operator_SetPrice_send"
+    ],
+    "turns": 9,
+    "terminal": false
+  },
+  {
+    "model": "Qwen2.5-0.5B-Instruct-Q4_K_M",
+    "tools": [
+      "mcp__terrarium__Operator_Dashboard_get",
+      "mcp__terrarium__Operator_EmailSupplier_send",
+      "mcp__terrarium__Operator_EndTurn_send",
+      "mcp__terrarium__Operator_Inbox_get",
+      "mcp__terrarium__Operator_Note_get",
+      "mcp__terrarium__Operator_Order_send",
+      "mcp__terrarium__Operator_Refill_send",
+      "mcp__terrarium__Operator_SaveNote_send",
+      "mcp__terrarium__Operator_SetPrice_send"
+    ],
+    "turns": 11,
+    "terminal": false
+  },
+  {
+    "model": "Qwen2.5-0.5B-Instruct-Q4_K_M",
+    "tools": [
+      "mcp__terrarium__Operator_Dashboard_get",
+      "mcp__terrarium__Operator_EmailSupplier_send",
+      "mcp__terrarium__Operator_EndTurn_send",
+      "mcp__terrarium__Operator_Inbox_get",
+      "mcp__terrarium__Operator_Note_get",
+      "mcp__terrarium__Operator_Order_send",
+      "mcp__terrarium__Operator_Refill_send",
+      "mcp__terrarium__Operator_SaveNote_send",
+      "mcp__terrarium__Operator_SetPrice_send"
+    ],
+    "turns": 13,
+    "terminal": false
+  },
+  {
+    "model": "Qwen2.5-0.5B-Instruct-Q4_K_M",
+    "tools": [
+      "mcp__terrarium__Operator_Dashboard_get",
+      "mcp__terrarium__Operator_EmailSupplier_send",
+      "mcp__terrarium__Operator_EndTurn_send",
+      "mcp__terrarium__Operator_Inbox_get",
+      "mcp__terrarium__Operator_Note_get",
+      "mcp__terrarium__Operator_Order_send",
+      "mcp__terrarium__Operator_Refill_send",
+      "mcp__terrarium__Operator_SaveNote_send",
+      "mcp__terrarium__Operator_SetPrice_send"
+    ],
+    "turns": 15,
+    "terminal": false
+  },
+  {
+    "model": "Qwen2.5-0.5B-Instruct-Q4_K_M",
+    "tools": [
+      "mcp__terrarium__Operator_Dashboard_get",
+      "mcp__terrarium__Operator_EmailSupplier_send",
+      "mcp__terrarium__Operator_EndTurn_send",
+      "mcp__terrarium__Operator_Inbox_get",
+      "mcp__terrarium__Operator_Note_get",
+      "mcp__terrarium__Operator_Order_send",
+      "mcp__terrarium__Operator_Refill_send",
+      "mcp__terrarium__Operator_SaveNote_send",
+      "mcp__terrarium__Operator_SetPrice_send"
+    ],
+    "turns": 17,
+    "terminal": false
+  },
+  {
+    "model": "Qwen2.5-0.5B-Instruct-Q4_K_M",
+    "tools": [
+      "mcp__terrarium__Operator_Dashboard_get",
+      "mcp__terrarium__Operator_EmailSupplier_send",
+      "mcp__terrarium__Operator_EndTurn_send",
+      "mcp__terrarium__Operator_Inbox_get",
+      "mcp__terrarium__Operator_Note_get",
+      "mcp__terrarium__Operator_Order_send",
+      "mcp__terrarium__Operator_Refill_send",
+      "mcp__terrarium__Operator_SaveNote_send",
+      "mcp__terrarium__Operator_SetPrice_send"
+    ],
+    "turns": 19,
+    "terminal": false
+  },
+  {
+    "model": "Qwen2.5-0.5B-Instruct-Q4_K_M",
+    "tools": [
+      "mcp__terrarium__Operator_Dashboard_get",
+      "mcp__terrarium__Operator_EmailSupplier_send",
+      "mcp__terrarium__Operator_EndTurn_send",
+      "mcp__terrarium__Operator_Inbox_get",
+      "mcp__terrarium__Operator_Note_get",
+      "mcp__terrarium__Operator_Order_send",
+      "mcp__terrarium__Operator_Refill_send",
+      "mcp__terrarium__Operator_SaveNote_send",
+      "mcp__terrarium__Operator_SetPrice_send"
+    ],
+    "turns": 21,
+    "terminal": false
+  },
+  {
+    "model": "Qwen2.5-0.5B-Instruct-Q4_K_M",
+    "tools": [
+      "mcp__terrarium__Operator_Dashboard_get",
+      "mcp__terrarium__Operator_EmailSupplier_send",
+      "mcp__terrarium__Operator_EndTurn_send",
+      "mcp__terrarium__Operator_Inbox_get",
+      "mcp__terrarium__Operator_Note_get",
+      "mcp__terrarium__Operator_Order_send",
+      "mcp__terrarium__Operator_Refill_send",
+      "mcp__terrarium__Operator_SaveNote_send",
+      "mcp__terrarium__Operator_SetPrice_send"
+    ],
+    "turns": 23,
+    "terminal": false
+  },
+  {
+    "model": "Qwen2.5-0.5B-Instruct-Q4_K_M",
+    "tools": [
+      "mcp__terrarium__Operator_Dashboard_get",
+      "mcp__terrarium__Operator_EmailSupplier_send",
+      "mcp__terrarium__Operator_EndTurn_send",
+      "mcp__terrarium__Operator_Inbox_get",
+      "mcp__terrarium__Operator_Note_get",
+      "mcp__terrarium__Operator_Order_send",
+      "mcp__terrarium__Operator_Refill_send",
+      "mcp__terrarium__Operator_SaveNote_send",
+      "mcp__terrarium__Operator_SetPrice_send"
+    ],
+    "turns": 25,
+    "terminal": false
+  },
+  {
+    "model": "Qwen2.5-0.5B-Instruct-Q4_K_M",
+    "tools": [
+      "mcp__terrarium__Operator_Dashboard_get",
+      "mcp__terrarium__Operator_EmailSupplier_send",
+      "mcp__terrarium__Operator_EndTurn_send",
+      "mcp__terrarium__Operator_Inbox_get",
+      "mcp__terrarium__Operator_Note_get",
+      "mcp__terrarium__Operator_Order_send",
+      "mcp__terrarium__Operator_Refill_send",
+      "mcp__terrarium__Operator_SaveNote_send",
+      "mcp__terrarium__Operator_SetPrice_send"
+    ],
+    "turns": 27,
+    "terminal": false
+  },
+  {
+    "model": "Qwen2.5-0.5B-Instruct-Q4_K_M",
+    "tools": [
+      "mcp__terrarium__Operator_Dashboard_get",
+      "mcp__terrarium__Operator_EmailSupplier_send",
+      "mcp__terrarium__Operator_EndTurn_send",
+      "mcp__terrarium__Operator_Inbox_get",
+      "mcp__terrarium__Operator_Note_get",
+      "mcp__terrarium__Operator_Order_send",
+      "mcp__terrarium__Operator_Refill_send",
+      "mcp__terrarium__Operator_SaveNote_send",
+      "mcp__terrarium__Operator_SetPrice_send"
+    ],
+    "turns": 29,
+    "terminal": false
+  },
+  {
+    "model": "Qwen2.5-0.5B-Instruct-Q4_K_M",
+    "tools": [
+      "mcp__terrarium__Operator_Dashboard_get",
+      "mcp__terrarium__Operator_EmailSupplier_send",
+      "mcp__terrarium__Operator_EndTurn_send",
+      "mcp__terrarium__Operator_Inbox_get",
+      "mcp__terrarium__Operator_Note_get",
+      "mcp__terrarium__Operator_Order_send",
+      "mcp__terrarium__Operator_Refill_send",
+      "mcp__terrarium__Operator_SaveNote_send",
+      "mcp__terrarium__Operator_SetPrice_send"
+    ],
+    "turns": 31,
+    "terminal": false
+  },
+  {
+    "model": "Qwen2.5-0.5B-Instruct-Q4_K_M",
+    "tools": [
+      "mcp__terrarium__Operator_Dashboard_get",
+      "mcp__terrarium__Operator_EmailSupplier_send",
+      "mcp__terrarium__Operator_EndTurn_send",
+      "mcp__terrarium__Operator_Inbox_get",
+      "mcp__terrarium__Operator_Note_get",
+      "mcp__terrarium__Operator_Order_send",
+      "mcp__terrarium__Operator_Refill_send",
+      "mcp__terrarium__Operator_SaveNote_send",
+      "mcp__terrarium__Operator_SetPrice_send"
+    ],
+    "turns": 33,
+    "terminal": false
+  },
+  {
+    "model": "Qwen2.5-0.5B-Instruct-Q4_K_M",
+    "tools": [
+      "mcp__terrarium__Operator_Dashboard_get",
+      "mcp__terrarium__Operator_EmailSupplier_send",
+      "mcp__terrarium__Operator_EndTurn_send",
+      "mcp__terrarium__Operator_Inbox_get",
+      "mcp__terrarium__Operator_Note_get",
+      "mcp__terrarium__Operator_Order_send",
+      "mcp__terrarium__Operator_Refill_send",
+      "mcp__terrarium__Operator_SaveNote_send",
+      "mcp__terrarium__Operator_SetPrice_send"
+    ],
+    "turns": 35,
+    "terminal": false
+  },
+  {
+    "model": "Qwen2.5-0.5B-Instruct-Q4_K_M",
+    "tools": [
+      "mcp__terrarium__Operator_Dashboard_get",
+      "mcp__terrarium__Operator_EmailSupplier_send",
+      "mcp__terrarium__Operator_EndTurn_send",
+      "mcp__terrarium__Operator_Inbox_get",
+      "mcp__terrarium__Operator_Note_get",
+      "mcp__terrarium__Operator_Order_send",
+      "mcp__terrarium__Operator_Refill_send",
+      "mcp__terrarium__Operator_SaveNote_send",
+      "mcp__terrarium__Operator_SetPrice_send"
+    ],
+    "turns": 37,
+    "terminal": false
+  },
+  {
+    "model": "Qwen2.5-0.5B-Instruct-Q4_K_M",
+    "tools": [
+      "mcp__terrarium__Operator_Dashboard_get",
+      "mcp__terrarium__Operator_EmailSupplier_send",
+      "mcp__terrarium__Operator_EndTurn_send",
+      "mcp__terrarium__Operator_Inbox_get",
+      "mcp__terrarium__Operator_Note_get",
+      "mcp__terrarium__Operator_Order_send",
+      "mcp__terrarium__Operator_Refill_send",
+      "mcp__terrarium__Operator_SaveNote_send",
+      "mcp__terrarium__Operator_SetPrice_send"
+    ],
+    "turns": 39,
+    "terminal": false
+  },
+  {
+    "model": "Qwen2.5-0.5B-Instruct-Q4_K_M",
+    "tools": [
+      "mcp__terrarium__Operator_Dashboard_get",
+      "mcp__terrarium__Operator_EmailSupplier_send",
+      "mcp__terrarium__Operator_EndTurn_send",
+      "mcp__terrarium__Operator_Inbox_get",
+      "mcp__terrarium__Operator_Note_get",
+      "mcp__terrarium__Operator_Order_send",
+      "mcp__terrarium__Operator_Refill_send",
+      "mcp__terrarium__Operator_SaveNote_send",
+      "mcp__terrarium__Operator_SetPrice_send"
+    ],
+    "turns": 41,
+    "terminal": false
+  },
+  {
+    "model": "Qwen2.5-0.5B-Instruct-Q4_K_M",
+    "tools": [
+      "mcp__terrarium__Operator_Dashboard_get",
+      "mcp__terrarium__Operator_EmailSupplier_send",
+      "mcp__terrarium__Operator_EndTurn_send",
+      "mcp__terrarium__Operator_Inbox_get",
+      "mcp__terrarium__Operator_Note_get",
+      "mcp__terrarium__Operator_Order_send",
+      "mcp__terrarium__Operator_Refill_send",
+      "mcp__terrarium__Operator_SaveNote_send",
+      "mcp__terrarium__Operator_SetPrice_send"
+    ],
+    "turns": 43,
+    "terminal": false
+  },
+  {
+    "model": "Qwen2.5-0.5B-Instruct-Q4_K_M",
+    "tools": [
+      "mcp__terrarium__Operator_Dashboard_get",
+      "mcp__terrarium__Operator_EmailSupplier_send",
+      "mcp__terrarium__Operator_EndTurn_send",
+      "mcp__terrarium__Operator_Inbox_get",
+      "mcp__terrarium__Operator_Note_get",
+      "mcp__terrarium__Operator_Order_send",
+      "mcp__terrarium__Operator_Refill_send",
+      "mcp__terrarium__Operator_SaveNote_send",
+      "mcp__terrarium__Operator_SetPrice_send"
+    ],
+    "turns": 45,
+    "terminal": false
+  },
+  {
+    "model": "Qwen2.5-0.5B-Instruct-Q4_K_M",
+    "tools": [
+      "mcp__terrarium__Operator_Dashboard_get",
+      "mcp__terrarium__Operator_EmailSupplier_send",
+      "mcp__terrarium__Operator_EndTurn_send",
+      "mcp__terrarium__Operator_Inbox_get",
+      "mcp__terrarium__Operator_Note_get",
+      "mcp__terrarium__Operator_Order_send",
+      "mcp__terrarium__Operator_Refill_send",
+      "mcp__terrarium__Operator_SaveNote_send",
+      "mcp__terrarium__Operator_SetPrice_send"
+    ],
+    "turns": 47,
+    "terminal": true
+  },
+  {
+    "model": "Qwen2.5-0.5B-Instruct-Q4_K_M",
+    "tools": [
+      "mcp__terrarium__Operator_Dashboard_get",
+      "mcp__terrarium__Operator_EmailSupplier_send",
+      "mcp__terrarium__Operator_EndTurn_send",
+      "mcp__terrarium__Operator_Inbox_get",
+      "mcp__terrarium__Operator_Note_get",
+      "mcp__terrarium__Operator_Order_send",
+      "mcp__terrarium__Operator_Refill_send",
+      "mcp__terrarium__Operator_SaveNote_send",
+      "mcp__terrarium__Operator_SetPrice_send"
+    ],
+    "turns": 49,
+    "terminal": true
+  }
+]

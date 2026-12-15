@@ -1,0 +1,86 @@
+{
+  "model": "Qwen2.5-0.5B-Instruct-Q4_K_M",
+  "sha256": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db",
+  "build": "2.1.347",
+  "protocol": {
+    "offered": [
+      "2025-11-25"
+    ],
+    "requested": "2025-11-25",
+    "negotiated": "2025-11-25"
+  },
+  "tools": [
+    "Operator_Dashboard_get",
+    "Operator_EmailSupplier_send",
+    "Operator_EndTurn_send",
+    "Operator_Inbox_get",
+    "Operator_Note_get",
+    "Operator_Order_send",
+    "Operator_Refill_send",
+    "Operator_SaveNote_send",
+    "Operator_SetPrice_send"
+  ],
+  "requests": 25,
+  "finalRequests": 2,
+  "forwarded": 12,
+  "unlinked": 0,
+  "firstChange": 1,
+  "rows": [
+    {
+      "id": "run-53fe0c5e9890b55d0c9dd337",
+      "harness": "Native",
+      "status": "completed",
+      "reason": "tick-limit",
+      "ticks": 3,
+      "scores": {
+        "netWorth": 9580,
+        "daysSolvent": 3
+      },
+      "actions": 12,
+      "attempts": 15,
+      "commands": 12,
+      "rejections": 6,
+      "durationMs": 4304,
+      "medianToolMs": 0.5019999999999527,
+      "medianWaitMs": 0.6649579999998423,
+      "calls": 3,
+      "input": 2277,
+      "cached": 1228,
+      "output": 61,
+      "apiUsd": 0,
+      "clientUsd": null,
+      "worldCalls": 0,
+      "events": 25,
+      "journal": "matched",
+      "provider": "matched"
+    },
+    {
+      "id": "mcp-261d21b5-928e-49b3-8f9b-91bb80e276df",
+      "harness": "Claude Code · Qwen2.5-0.5B-Instruct-Q4_K_M",
+      "status": "completed",
+      "reason": "tick-limit",
+      "ticks": 3,
+      "scores": {
+        "netWorth": 9420,
+        "daysSolvent": 3
+      },
+      "actions": 12,
+      "attempts": 12,
+      "commands": 0,
+      "rejections": 0,
+      "durationMs": 107652,
+      "medianToolMs": 0.1234790000016801,
+      "medianWaitMs": 7224.8128959999995,
+      "calls": 25,
+      "input": 143753,
+      "cached": 133625,
+      "output": 1628,
+      "apiUsd": 0,
+      "clientUsd": 0.09979700000000002,
+      "worldCalls": 0,
+      "events": 18,
+      "journal": "matched",
+      "provider": "external"
+    }
+  ]
+}

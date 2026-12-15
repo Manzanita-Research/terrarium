@@ -51,6 +51,7 @@ export interface Trace {
   outcome: string
   startMs: number
   durationMs: number
+  timing?: "reported" | "unknown"
   eventStart: number
   eventCount: number
   /** Position in the ordered, fully applied event journal when read. */
@@ -170,6 +171,9 @@ export interface HarnessReport {
   mode: "spawn" | "attach"
   protocol: { offered: string[], negotiated?: string, requested?: string }
   tools: string[]
+  observedTools?: string[]
+  requests?: number
+  finalRequests?: number
   allowed?: string[]
   disabledBuiltins?: boolean
   model?: string
@@ -196,6 +200,7 @@ export interface SessionHost {
   budget: ScenarioData["budget"]
   brief: string
   /** Adapter-only publication. Never send the control journal to the client. */
+  progress: () => { tick: number, step: number, elapsed: number, eventCount: number }
   report: (report: HarnessReport, annotate?: (trace: Trace[]) => void) => void
 }
 

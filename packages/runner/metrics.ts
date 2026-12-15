@@ -26,6 +26,10 @@ function dollars(u: Usage, prices?: Prices): number | null {
 
 export function usage(rows: readonly Trace[], bucket: Usage["bucket"], prices?: Prices) {
   const calls = rows.filter(r => r.usage?.bucket === bucket && !r.inherited && r.outcome !== "playback").map(r => r.usage!)
+  return totals(calls,prices)
+}
+
+function totals(calls: Usage[], prices?: Prices) {
   const byModel = new Map<string, Usage[]>()
   for (const c of calls) {
     const group = byModel.get(c.model) ?? []
@@ -51,15 +55,48 @@ export function usage(rows: readonly Trace[], bucket: Usage["bucket"], prices?: 
 
 export const isAttempt = (r: Trace) => r.kind === "action" || r.kind === "read"
 export const isRejection = (r: Trace) => isAttempt(r) && !["accepted", "duplicate", "pending", "interrupted"].includes(r.outcome)
+function actorSpend(bundle: Bundle, prices?: Prices) {
+  const h=bundle.episode.harness
+  const rows=usage(bundle.trace,"actor",prices)
+  if (!h) return { ...rows, callsKnown:true }
+  // Claude's result is cumulative. Per-message snapshots can be partial, so
+  // never sum both sources or overwrite the reported dollar figure on repricing.
+  const data=h.usage?.length ? totals(h.usage,prices) : rows
+  const known=!!(h.usage?.length || rows.calls)
+  const calls=h.calls??rows.calls
+  if(h.usage?.length) for(const [model,total] of Object.entries(data.byModel)) {
+    const count=bundle.trace.filter(t=>!t.inherited && t.kind==="model" && (t.usage?.model??t.operation)===model).length
+    total.calls=count || (h.usage.length===1?calls:0)
+  }
+  const reportedUsd=h.totalUsd??data.reportedUsd
+  return {
+    ...data,calls,callsKnown:h.calls!==undefined || rows.calls>0,
+    input:known?data.input:null,output:known?data.output:null,
+    cached:known?data.cached:null,reasoning:known?data.reasoning:null,
+    reportedUsd:known||h.totalUsd!=null?reportedUsd:null,
+    usd:known ? data.costSources.includes("estimated") ? data.usd : reportedUsd??data.usd : h.totalUsd??null,
+    costSources:known ? data.costSources : h.totalUsd!=null ? ["reported" as const]:["unknown" as const],
+    tokenSources:known ? data.tokenSources : ["unknown" as const],
+  }
+}
+
 export function metrics(bundle: Bundle, prices?: Prices) {
   const attempts = bundle.trace.filter(isAttempt)
+  const times = new Map(bundle.episode.turns.map(t=>[t.tick,t.startMs]))
+  const gaps = attempts.filter(t=>!t.inherited).map(t=>{
+    const ms = Math.max(0,t.startMs-(times.get(t.tick)??t.startMs))
+    times.set(t.tick,t.startMs+t.durationMs)
+    return ms
+  })
   return {
     durationMs: bundle.episode.durationMs, turns: bundle.episode.turns.length, attempts: attempts.length,
+    actionsUsed: bundle.episode.turns.reduce((total,t)=>total+t.actions,0),
     commands: attempts.filter(t => t.kind === "action").length,
     rejections: attempts.filter(isRejection).length,
     duplicates: attempts.filter(t => t.outcome === "duplicate").length,
     callMs: distribution(attempts.map(t => t.durationMs)),
-    thinkMs: distribution(bundle.trace.filter(t => t.kind === "model").map(t => t.durationMs)),
-    actor: usage(bundle.trace, "actor", prices), world: usage(bundle.trace, "world", prices),
+    thinkMs: distribution(bundle.trace.filter(t => t.kind === "model" && !t.inherited && t.timing!=="unknown").map(t => t.durationMs)),
+    betweenCallsMs: distribution(gaps),
+    actor: actorSpend(bundle, prices), world: usage(bundle.trace, "world", prices),
   }
 }

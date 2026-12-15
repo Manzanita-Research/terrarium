@@ -1,0 +1,5 @@
+export { claudeCode, type ClaudeOptions } from "./claude.ts"
+export { attach, type Attach } from "./session.ts"
+export { spawn, type Spawn } from "./child.ts"
+export { protocol, seatHeader, turnHeader, type Connection } from "./http.ts"
+export { transcript, linkCalls, type Transcript } from "./transcript.ts"

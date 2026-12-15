@@ -18,7 +18,7 @@ export function score(world: string | undefined, name: string, value?: number | 
 }
 export const words = (name = "") => name.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[-_]/g," ")
   .replace(/Cents$/, "").trim().toLowerCase().replace(/^./, s => s.toUpperCase())
-export const shortId = (id: string) => id.replace(/^(?:run|fork)-/, "").slice(0, 8)
+export const shortId = (id: string) => id.replace(/^(?:run|fork|mcp)-/, "").slice(0, 8)
 export const shortActor = (name = "") => name.replace(/-Instruct-Q4_K_M$/, "").replace(/-(\d+(?:\.\d+)?[BM])$/, " $1")
   .replace(/^\w/, s => s.toUpperCase())
 export function set(params: Params, patch: Fields) {

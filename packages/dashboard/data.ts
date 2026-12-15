@@ -2,7 +2,7 @@ import type { Bundle, Scores } from "../runner/types.ts"
 import { distribution } from "../runner/metrics.ts"
 import type { Entry } from "../store/index.ts"
 
-export type Spend = { calls: number, tokens: number | null, usd: number | null, estimated: boolean }
+export type Spend = { calls: number | null, tokens: number | null, usd: number | null, estimated: boolean }
 export interface Run {
   id: string
   status: Bundle["episode"]["status"] | Exclude<Entry["status"], "ready">
@@ -26,6 +26,11 @@ export interface Run {
   budget?: number
   durationMs?: number
   rejections?: number
+  actions?: number
+  attempts?: number
+  medianLatency?: number | null
+  medianGap?: number | null
+  reportedUsd?: number | null
   grades?: Bundle["episode"]["graders"]
   scores?: Scores
   agent?: Spend

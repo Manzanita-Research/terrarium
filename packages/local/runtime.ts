@@ -38,6 +38,7 @@ async function freePort() {
 export class LocalModels {
   private child?: ChildProcess
   private active?: LocalId
+  private direct = false
   private port?: number
   private queue = Promise.resolve()
   private verified = new Set<string>()
@@ -61,8 +62,8 @@ export class LocalModels {
     await this.stop()
   }
 
-  private async ensure(id: LocalId, signal: AbortSignal) {
-    if (this.child && this.active === id && this.child.exitCode === null && !this.child.signalCode) return
+  private async ensure(id: LocalId, signal: AbortSignal, direct = false) {
+    if (this.child && this.active === id && this.direct === direct && this.child.exitCode === null && !this.child.signalCode) return
     await this.stop()
     const model = join(this.dir, id + ".gguf")
     if (!this.verified.has(model)) {
@@ -76,7 +77,8 @@ export class LocalModels {
     const proc = this.child = spawn(exe, [
       "--host", "127.0.0.1", "--port", String(this.port), "--alias", weights[id].model, "-m", model,
       "--device", "none", "--no-kv-offload", "--no-op-offload", "--fit", "off", "-ngl", "0", "-t", "2",
-      "-tb", "2", "-c", "4096", "--parallel", "1", "--no-webui", "--no-warmup",
+      "-tb", "2", "-c", direct ? "16384" : "4096",
+      ...direct ? ["--jinja","--seed","7","--temp","0","-n","240"] : [], "--parallel", "1", "--no-webui", "--no-warmup",
     ], { stdio: "ignore", env: { PATH: process.env.PATH } })
     await once(proc, "spawn")
     for (let n = 0; n < 500; n++) {
@@ -86,12 +88,19 @@ export class LocalModels {
         await r.body?.cancel()
         return r.ok
       }, () => false)
-      if (ok) { this.active = id; return }
+      if (ok) { this.active = id; this.direct = direct; return }
       await delay(60, undefined, { signal })
     }
     throw new Error("llama-server startup timed out")
   }
   private url(path: string) { return "http://127.0.0.1:" + this.port + path }
+
+  /** Reserve a dedicated pool for a local Messages client until close(). */
+  async messages(id: LocalId, signal: AbortSignal) {
+    if (this.closed) throw new Error("Local inference worker closed")
+    await this.ensure(id,signal,true)
+    return this.url("")
+  }
 
   complete(id: LocalId, request: Request, signal: AbortSignal): Promise<Completion> {
     const pending = this.queue.then(async () => {

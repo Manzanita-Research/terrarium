@@ -6,7 +6,7 @@ import type { Run } from "./data.ts"
 import { runSelect } from "./family.ts"
 import { pairUrl, treeUrl } from "./fork.ts"
 import { percent } from "./timeline.ts"
-import { cost, icon, identity, more, number, operation, picker, score, set, shortActor, shortId, status, words,
+import { cost, duration, icon, identity, more, number, operation, picker, score, set, shortActor, shortId, status, words,
   type H, type Params } from "./ui.ts"
 
 const colors=["#17664d","#7961b0"]
@@ -56,7 +56,23 @@ function plot(h:H,p:Params,items:Bundle[],grade:string,tick:number,diff:Comparis
         .on("click",choose(i)).children(i===0?"Start":String(i))))))
 }
 
-function lane(h:H,p:Params,b:Bundle,r:Run,side:"left"|"right",tick:number,key:string,first?:Trace) {
+function harness(h:H,b:Bundle,r:Run) {
+  const e=b.episode
+  const external=e.harness
+  const rate=(ms?:number|null)=>ms==null?"—":ms<1000?number(ms)+" ms":duration(ms)
+  const metric=(name:string,value:string)=>h.div.children(h.dt(name),h.dd(value))
+  return h.div.class("pair-metrics").children(
+    h.dl.children(metric("Budget used",number(r.actions)+" / "+number(e.ticks*e.scenario.budget.actionsPerTick)),
+      metric("Attempts",number(r.attempts)),metric("Rejected",number(r.rejections)),metric("Elapsed",duration(r.durationMs)),
+      metric("Actor tokens",r.agent?.tokens==null?"Unknown":number(r.agent.tokens)),
+      metric("Tool median",rate(r.medianLatency)),metric("Wait median",rate(r.medianGap)),
+      metric("Client estimate",r.reportedUsd!=null?cost(r.reportedUsd):"—")),
+    h.p.children(external ? "MCP · "+(external.protocol.negotiated??"unconfirmed")+" · "+external.mode+
+        (external.version?" · v"+external.version:"") : words(r.type)+" · "+e.role,
+      " · "+words(e.reason)))
+}
+
+function lane(h:H,p:Params,b:Bundle,r:Run,side:"left"|"right",tick:number,key:string,showUsage:boolean,first?:Trace) {
   const {episode:e}=b
   const day=dayName(e.world)
   const state=b.snapshots.find(row=>row.tick===tick)
@@ -72,6 +88,7 @@ function lane(h:H,p:Params,b:Bundle,r:Run,side:"left"|"right",tick:number,key:st
       h.div.class("lane-score").children(h.span(day+" "+tick+" · "+words(key)),h.strong(score(e.world,key,state?.scores[key])))),
     h.div.class("finish-line").children(status(h,r),h.span(day+" "+e.ticks+" · Final "+score(e.world,key,b.scores.final[key])),
       h.span(number(r.agent?.calls)+" actor calls · "+cost(r.agent?.usd))),
+    showUsage && harness(h,b,r),
     !active ? h.p.class("branch-ended").children("Run ended on "+day.toLowerCase()+" "+e.ticks+". No later observations.") :
     h.div.class("turn-pair").children(
       inherited && h.div.class("inherit").children(icon(h,"branch",14),"Inherited"+(actor?" from "+shortActor(actor):"")+" · no new spend"),
@@ -131,6 +148,7 @@ export function pair(h:H,p:Params,rows:Run[],a?:Bundle,b?:Bundle) {
         sample && h.a.class("clear").attr("href","?run="+sample.episode.id).children("Open "+shortActor(sample.episode.actor)," ",icon(h,"arrow",14)),
         child && h.a.class("control").attr("href",pairUrl(sample!.episode.id,child.id)).children("Compare with "+name(child))))
   }
+  const showUsage=!!(a.episode.harness || b.episode.harness)
   const diff=compare(a,b,rows)
   const {firstAction,firstState,firstScore,cut,final}=diff
   const tick=Math.max(0,Math.min(final,p.has("tick") && Number.isSafeInteger(Number(p.get("tick"))) ? Number(p.get("tick")) :
@@ -153,7 +171,10 @@ export function pair(h:H,p:Params,rows:Run[],a?:Bundle,b?:Bundle) {
           h.i.class("swatch").style({"--line-color":colors[i]}),shortActor(bundle.episode.actor)))),
         h.div.class("stepper").children(move(tick-1),h.strong(day+" "+tick+" / "+final),move(tick+1))),
       plot(h,p,[a,b],grade,tick,diff)),
-    h.div.class("lanes").children(lane(h,p,a,pairRows[0],"left",tick,grade,firstAction?.left),
-      lane(h,p,b,pairRows[1],"right",tick,grade,firstAction?.right)),
+    h.div.class("lanes").children(lane(h,p,a,pairRows[0],"left",tick,grade,showUsage,firstAction?.left),
+      lane(h,p,b,pairRows[1],"right",tick,grade,showUsage,firstAction?.right)),
+    showUsage && h.p.class("pair-note").children("Budget used includes reads and rejected requests within the limit. "+
+      "Attempts include requests made after the budget ran out. Wait measures the gap before each call, including the first in a turn. "+
+      "Client estimates are reported separately from API rates."),
     difference(h,a,b,tick,[pairRows[0],pairRows[1]]))
 }

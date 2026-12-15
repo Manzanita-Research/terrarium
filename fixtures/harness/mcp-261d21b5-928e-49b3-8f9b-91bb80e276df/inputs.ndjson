@@ -1,0 +1,17 @@
+{"tick":0,"source":"control","commandId":"system/start","command":"StartEpisode","input":{"scenario":"kiosk","seed":1,"ticks":3,"actionsPerTick":4}}
+{"tick":1,"source":"phase","commandId":"phase/1/Demand/one/Sell","command":"Sell","input":{"footfall":16}}
+{"tick":1,"source":"phase","commandId":"phase/1/Fees/one/ChargeFee","command":"ChargeFee","input":{}}
+{"tick":1,"source":"phase","commandId":"phase/1/Report/one/CloseDay","command":"CloseDay","input":{}}
+{"tick":1,"source":"control","commandId":"system/advance/1","command":"Advance","input":{}}
+{"tick":1,"source":"control","commandId":"system/settle/1","command":"Settle","input":{"id":"1"}}
+{"tick":2,"source":"phase","commandId":"phase/2/Demand/one/Sell","command":"Sell","input":{"footfall":16}}
+{"tick":2,"source":"phase","commandId":"phase/2/Fees/one/ChargeFee","command":"ChargeFee","input":{}}
+{"tick":2,"source":"phase","commandId":"phase/2/Report/one/CloseDay","command":"CloseDay","input":{}}
+{"tick":2,"source":"control","commandId":"system/advance/2","command":"Advance","input":{}}
+{"tick":2,"source":"control","commandId":"system/settle/2","command":"Settle","input":{"id":"2"}}
+{"tick":3,"source":"phase","commandId":"phase/3/Demand/one/Sell","command":"Sell","input":{"footfall":16}}
+{"tick":3,"source":"phase","commandId":"phase/3/Fees/one/ChargeFee","command":"ChargeFee","input":{}}
+{"tick":3,"source":"phase","commandId":"phase/3/Report/one/CloseDay","command":"CloseDay","input":{}}
+{"tick":3,"source":"control","commandId":"system/advance/3","command":"Advance","input":{}}
+{"tick":3,"source":"control","commandId":"system/settle/3","command":"Settle","input":{"id":"3"}}
+{"tick":3,"source":"control","commandId":"system/stop","command":"StopEpisode","input":{"reason":"tick-limit"}}

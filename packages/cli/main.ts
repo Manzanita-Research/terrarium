@@ -15,6 +15,7 @@ const usage = `Terrarium · local agent evaluation
   terrarium run --world kiosk --supplier record|live|stub|scripted [--actor buyer]
   terrarium sweep [--actors qwen,smol,greedy] [--seeds 1,2,3,4,5] [--epochs 1] [--concurrency 1]
   terrarium fork ID --at N --actor NAME [--reseed N] [--supplier stub|record|live] [--journal]
+  terrarium serve [--connection PATH | --spawn COMMAND | --claude qwen] [--ticks N]
   terrarium dash [--root runs] [--port 4618]
   terrarium replay ID [--native]
   terrarium report ID [--prices prices.json]
@@ -26,6 +27,7 @@ const str = { type: "string" } as const
 const flag = { type: "boolean" } as const
 const print = (value: unknown) => console.log(JSON.stringify(value, null, 2))
 export async function main(args: string[], signal: AbortSignal) {
+  if (args[0]==="serve") return (await import("./serve.ts")).serve(args.slice(1),signal)
   const { values: opts, positionals: [command, id, ...extra] } = parseArgs({ args, allowPositionals: true, options: {
     help: flag, world: str, actor: str, actors: str, scenario: str, seed: str, seeds: str, epochs: str,
     root: str, models: str, native: flag, ticks: str, actions: str, tokens: str, wall: str, concurrency: str,
