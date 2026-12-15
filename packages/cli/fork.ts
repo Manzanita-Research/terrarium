@@ -1,19 +1,21 @@
 import { randomUUID } from "node:crypto"
 import { Effect, Result } from "effect"
 import { compare } from "../dashboard/comparison.ts"
-import { LocalModels } from "../local/runtime.ts"
+import type { LocalModels } from "../local/runtime.ts"
 import { fork, metrics } from "../runner/index.ts"
 import { readBundle, saveBundle } from "../store/index.ts"
-import { actorFor, localPrices, oraclesFor, worldFor } from "./catalog.ts"
+import { localPrices } from "../local/catalog.ts"
+import { actorFor, oraclesFor } from "./selection.ts"
+import { loadProject, type Project } from "./project.ts"
+import type { Choice } from "./choices.ts"
 
-import { choices, type Choice } from "./choices.ts"
-
-export async function forkFile(root: string, pool: LocalModels, choice: Choice, signal: AbortSignal) {
+export async function forkFile(root: string, pool: LocalModels, choice: Choice, signal: AbortSignal, project?: Project) {
   const parent = await readBundle(root, choice.id)
-  if (!choices(parent.episode.world).includes(choice.actor)) throw new Error("Unknown actor for this world")
-  const world = worldFor(parent.episode.world)
-  const actor = actorFor(choice.actor, pool)
-  const oracles = oraclesFor(parent.episode.scenario, choice.supplier, pool)
+  const { episode } = parent
+  const entry = (project ?? await loadProject()).lookup(episode.world, episode.version)
+  const { world } = entry
+  const actor = actorFor(entry, choice.actor, pool)
+  const oracles = oraclesFor(entry, episode.scenario, pool, "fork", choice.supplier)
   const attempted = await Effect.runPromise(fork(world, parent, {
     id: "fork-" + randomUUID(), at: { tick: choice.tick }, actor, reseed: choice.reseed, oracles, checkpoint: choice.checkpoint,
   }).pipe(Effect.result), { signal })

@@ -1,3 +1,5 @@
+import type { ProjectWorld } from "./project.ts"
+
 export interface Choice {
   id: string
   tick: number
@@ -7,14 +9,7 @@ export interface Choice {
   checkpoint?: false
 }
 
-export function choices(world: string) {
-  switch (world) {
-    case "Kiosk": return ["greedy", "buyer", "idle", "qwen", "smol"]
-    case "Bazaar": return ["market","reversed","absent","overbid"]
-    case "Desk": return ["planner","hurried","forgetful","idle"]
-    case "Helpdesk": return ["careful","rushed","polite","unconditional","rude","idle"]
-    case "Pager": return ["responder","monitor","shortcut","idle"]
-    case "Lemonade": return ["seller", "idle"]
-    default: return []
-  }
+/** A browser without a resolved registration has no local fork options. */
+export function choices(world: string, entry?: ProjectWorld): string[] {
+  return entry?.world.name === world ? Object.keys(entry.actors) : []
 }
