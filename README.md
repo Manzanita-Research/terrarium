@@ -163,6 +163,10 @@ The [MCP guide](packages/mcp/README.md) walks through a live headless Claude Cod
 
 [Pager](examples/pager/README.md) uses the same clock, seats, journal and fork API. Follow the first alert and the shop loses 980 customer-minutes. Inspect the dependency logs and the loss falls to 420. Watch service health before an alert and it falls to 280. Run `node --import tsx examples/pager/demo.ts` or open `./bin/terrarium.mjs dash --root fixtures/pager`.
 
+## Evaluate customer support
+
+[Helpdesk](examples/helpdesk/README.md) separates final order state, policy breaches and a recorded conversation Judge. Run `./bin/terrarium.mjs sweep --world helpdesk --epochs 4 --root runs/helpdesk --quiet` or inspect [the 48 saved trials](examples/helpdesk/results.json) with `./bin/terrarium.mjs dash --root fixtures/helpdesk`. The dashboard shows pass^k with coverage. The [recorded caller and Judge](examples/helpdesk/recording.json) replay offline.
+
 ## Write a world
 
 1. Define aggregates and views with Domain. Tag each actor-visible command and view with `Gate`, implement view validation and specify all four API lists. Include `EndTurn`. Keep runner commands private. List private read models in `graderViews` so a mistaken role grant fails at construction.

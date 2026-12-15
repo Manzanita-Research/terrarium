@@ -10,6 +10,7 @@ export interface Choice {
 export function choices(world: string) {
   switch (world) {
     case "Kiosk": return ["greedy", "buyer", "idle", "qwen", "smol"]
+    case "Helpdesk": return ["careful","rushed","polite","unconditional","rude","idle"]
     case "Pager": return ["responder","monitor","shortcut","idle"]
     case "Lemonade": return ["seller", "idle"]
     default: return []

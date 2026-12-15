@@ -3,6 +3,7 @@ import { isRejection } from "../runner/metrics.ts"
 import { type Run } from "./data.ts"
 import { at, cash, cursor, dayName, fields, landmarks } from "./cursor.ts"
 import { inspect } from "./inspect.ts"
+import { judges } from "./judges.ts"
 import { checks } from "./checks.ts"
 import { timeline } from "./timeline.ts"
 import { evidence } from "./evidence.ts"
@@ -114,7 +115,7 @@ export function detail(h:H,p:Params,r:Run|undefined,b?:Bundle) {
         h.span("Client estimate · "+cost(r.reportedUsd))),
       more(h,p,"harness","Client, tools and usage",b.episode.harness)),
     missing && h.div.class("warning").children("Step unavailable. Showing the closest recorded turn."),
-    timeline(h,p,b,tick), policy(h,p,b),
+    timeline(h,p,b,tick), judges(h,p,b), policy(h,p,b),
     h.div.class("inspection").children(trace(h,p,b,tick,row),
       h.section.class("panel decision").children(h.div.class("section-head").children(
         h.h2(row ? "Step "+row.step+" of "+b.trace.length : dayName(r.world!,r.unitMs)+" "+tick),

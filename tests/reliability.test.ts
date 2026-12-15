@@ -86,3 +86,30 @@ test("empty inputs have no eligible tasks or invented outcomes", () => {
   })
   assert.deepEqual(reliability([], [], ["a"]).results, [])
 })
+
+import { reliabilityRows } from "../packages/dashboard/reliability.ts"
+import { inventory } from "../packages/dashboard/summary.ts"
+
+test("dashboard estimates split actor configs and seeds, skip children and quarantine duplicate epochs",()=>{
+  const row={id:"a",actor:"name",actorKey:"v1",scenario:"case",scenarioKey:"case-v1",seed:7,epoch:1,
+    grades:[{kind:"score",name:"success",higherIsBetter:true}],status:"completed" as const,scores:{success:1}}
+  const reports=reliabilityRows([
+    row,{...row,id:"fork",parent:row.id},{...row,id:"b",epoch:2},
+    {...row,id:"c",epoch:3},{...row,id:"cc",epoch:3,scores:{success:0}},
+    {...row,id:"d",epoch:4,status:"limited"},{...row,id:"e",epoch:5,status:"failed"},
+    {...row,id:"f",seed:8,scores:{success:0}},{...row,id:"g",actorKey:"v2",scenarioKey:"case-v2"},
+    {...row,id:"h",actorKey:"v3",parent:"other"},
+  ])
+  assert.equal(reports.length,2)
+  const [a,b]=reports
+  assert.deepEqual([a.trials,a.successes,a.limited,a.excluded,a.ambiguous],[4,2,1,3,2])
+  assert.deepEqual(a.results.map(k=>[k.value,k.eligible,k.total]),[[1/3,2,3],[1/3,1,3],[null,0,3],[null,0,3]])
+  assert.deepEqual(b.results.map(k=>[k.value,k.eligible,k.total]),[[1,1,3],[null,0,3],[null,0,3],[null,0,3]])
+})
+
+test("dashboard and CLI reports agree with the actual saved sweep",async()=>{
+  const summary=reliabilityRows(await inventory("fixtures/helpdesk"))
+  assert.deepEqual(summary.map(r=>[r.example.actor,r.trials,r.successes,r.results.map(k=>k.value)]),[
+    ["careful",16,16,[1,1,1,null]],["polite",16,4,[.25,.25,.25,null]],["rushed",16,8,[.5,.5,.5,null]],
+  ])
+})

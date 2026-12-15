@@ -31,15 +31,22 @@ export interface Observation {
 }
 export interface Grader<T> {
   readonly name: string
-  readonly kind: "score" | "check"
+  readonly kind: "score" | "check" | "judge"
+  readonly oracle?: AnyOracle
   readonly higherIsBetter: boolean
-  readonly evaluate: (state: T) => number | boolean
+  readonly evaluate: (state: T) => number | boolean | undefined
 }
 export function Score<T>(name: string, read: (state: T) => number, higherIsBetter = true): Grader<T> {
   return { name, kind: "score", higherIsBetter, evaluate: read }
 }
 export function Check<T>(name: string, read: (state: T) => boolean): Grader<T> {
   return { name, kind: "check", higherIsBetter: true, evaluate: read }
+}
+
+/** A Judge reads only the validated verdict that landed through its Oracle.
+ * An absent verdict is unscored, including on the opening snapshot. */
+export function Judge<T>(oracle: AnyOracle, read: (state:T) => number | undefined):Grader<T> {
+  return { name:oracle.name, kind:"judge", oracle, higherIsBetter:true, evaluate:read }
 }
 
 export type Parts = { model: D.Model.Any, History: ReturnType<typeof compose>["History"] }
@@ -95,6 +102,9 @@ export function World<C, T extends Observation>(spec: Definition<C, T>): World {
   unique("phase", spec.phases.map(p => p.name))
   unique("oracle", (spec.oracles ?? []).map(o => o.name))
   unique("grader", spec.graders.map(g => g.name))
+  for(const grader of spec.graders) if(grader.kind==="judge" && (!grader.oracle || !spec.oracles?.includes(grader.oracle))) {
+    throw new Error("Judge needs its registered Oracle "+grader.name)
+  }
   if (!Number.isSafeInteger(spec.unitMs) || spec.unitMs <= 0) throw new Error("Invalid clock unit")
   if (!Object.keys(spec.roles).length) throw new Error("World needs a role")
   unique("role", Object.keys(spec.roles))

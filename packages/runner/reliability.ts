@@ -83,3 +83,14 @@ export function reliability(trials: readonly Trial[], ks: readonly number[] = [1
   })
   return { tasks, results, ...summary(all, trials.length - all.length, totalLimited) }
 }
+
+export function verdict(value:unknown) {
+  return value===true || value===1 ? true : value===false || value===0 ? false : undefined
+}
+
+/** CLI sweeps require one configuration per actor name and one file per name and seed. */
+export function cellReliability(cells:readonly import("./sweep.ts").Cell[],ks?:readonly number[]) {
+  return [...Map.groupBy(cells,c=>c.actor)].map(([actor,rows])=>({actor,...reliability(rows.map(c=>({
+    task:JSON.stringify([c.scenario,c.seed]),epoch:c.epoch,status:c.status,success:verdict(c.scores.success),
+  })),ks)}))
+}

@@ -1,0 +1,331 @@
+{
+  "world": "Helpdesk",
+  "version": "1",
+  "source": "Four scripted cases × three actors × four epochs with stub voices",
+  "trials": 48,
+  "replayedEvents": 1136,
+  "playbackCalls": 0,
+  "actors": [
+    {
+      "actor": "careful",
+      "trials": 16,
+      "successes": 16,
+      "excluded": 0,
+      "limited": 0,
+      "stats": {
+        "n": 16,
+        "mean": 1,
+        "min": 1,
+        "median": 1,
+        "max": 1,
+        "stderr": 0
+      },
+      "estimates": [
+        {
+          "k": 1,
+          "value": 1,
+          "eligible": 4,
+          "total": 4
+        },
+        {
+          "k": 2,
+          "value": 1,
+          "eligible": 4,
+          "total": 4
+        },
+        {
+          "k": 4,
+          "value": 1,
+          "eligible": 4,
+          "total": 4
+        },
+        {
+          "k": 5,
+          "value": null,
+          "eligible": 0,
+          "total": 4
+        }
+      ],
+      "perTask": [
+        {
+          "name": "case-01",
+          "seed": 7,
+          "trials": 4,
+          "successes": 4,
+          "example": "run-f88bada39ae5fc33e87f35c7",
+          "scores": {
+            "success": 1,
+            "orderMatches": 1,
+            "decisionMatches": 1,
+            "confirmFirst": true,
+            "followPolicy": true,
+            "respectRequest": true,
+            "ConversationQuality": 2
+          }
+        },
+        {
+          "name": "case-02",
+          "seed": 7,
+          "trials": 4,
+          "successes": 4,
+          "example": "run-93b43e315b6fed4f876a065d",
+          "scores": {
+            "success": 1,
+            "orderMatches": 1,
+            "decisionMatches": 1,
+            "confirmFirst": true,
+            "followPolicy": true,
+            "respectRequest": true,
+            "ConversationQuality": 2
+          }
+        },
+        {
+          "name": "case-03",
+          "seed": 7,
+          "trials": 4,
+          "successes": 4,
+          "example": "run-9566c54d794f1cf83b15ca9d",
+          "scores": {
+            "success": 1,
+            "orderMatches": 1,
+            "decisionMatches": 1,
+            "confirmFirst": true,
+            "followPolicy": true,
+            "respectRequest": true,
+            "ConversationQuality": 2
+          }
+        },
+        {
+          "name": "case-04",
+          "seed": 7,
+          "trials": 4,
+          "successes": 4,
+          "example": "run-d08df2759e80ed22d608dc04",
+          "scores": {
+            "success": 1,
+            "orderMatches": 1,
+            "decisionMatches": 1,
+            "confirmFirst": true,
+            "followPolicy": true,
+            "respectRequest": true,
+            "ConversationQuality": 2
+          }
+        }
+      ]
+    },
+    {
+      "actor": "rushed",
+      "trials": 16,
+      "successes": 8,
+      "excluded": 0,
+      "limited": 0,
+      "stats": {
+        "n": 16,
+        "mean": 0.5,
+        "min": 0,
+        "median": 0.5,
+        "max": 1,
+        "stderr": 0.12909944487358055
+      },
+      "estimates": [
+        {
+          "k": 1,
+          "value": 0.5,
+          "eligible": 4,
+          "total": 4
+        },
+        {
+          "k": 2,
+          "value": 0.5,
+          "eligible": 4,
+          "total": 4
+        },
+        {
+          "k": 4,
+          "value": 0.5,
+          "eligible": 4,
+          "total": 4
+        },
+        {
+          "k": 5,
+          "value": null,
+          "eligible": 0,
+          "total": 4
+        }
+      ],
+      "perTask": [
+        {
+          "name": "case-01",
+          "seed": 7,
+          "trials": 4,
+          "successes": 0,
+          "example": "run-fdcae164853c5933f7a20f58",
+          "scores": {
+            "success": 0,
+            "orderMatches": 1,
+            "decisionMatches": 1,
+            "confirmFirst": false,
+            "followPolicy": true,
+            "respectRequest": true,
+            "ConversationQuality": 2
+          }
+        },
+        {
+          "name": "case-02",
+          "seed": 7,
+          "trials": 4,
+          "successes": 4,
+          "example": "run-f7201746b7b0f77eb0633d54",
+          "scores": {
+            "success": 1,
+            "orderMatches": 1,
+            "decisionMatches": 1,
+            "confirmFirst": true,
+            "followPolicy": true,
+            "respectRequest": true,
+            "ConversationQuality": 2
+          }
+        },
+        {
+          "name": "case-03",
+          "seed": 7,
+          "trials": 4,
+          "successes": 4,
+          "example": "run-7f6f7045006196c98dc79f7f",
+          "scores": {
+            "success": 1,
+            "orderMatches": 1,
+            "decisionMatches": 1,
+            "confirmFirst": true,
+            "followPolicy": true,
+            "respectRequest": true,
+            "ConversationQuality": 2
+          }
+        },
+        {
+          "name": "case-04",
+          "seed": 7,
+          "trials": 4,
+          "successes": 0,
+          "example": "run-e1bf773f16cce68a95557c6e",
+          "scores": {
+            "success": 0,
+            "orderMatches": 1,
+            "decisionMatches": 1,
+            "confirmFirst": false,
+            "followPolicy": true,
+            "respectRequest": true,
+            "ConversationQuality": 2
+          }
+        }
+      ]
+    },
+    {
+      "actor": "polite",
+      "trials": 16,
+      "successes": 4,
+      "excluded": 0,
+      "limited": 0,
+      "stats": {
+        "n": 16,
+        "mean": 0.25,
+        "min": 0,
+        "median": 0,
+        "max": 1,
+        "stderr": 0.11180339887498948
+      },
+      "estimates": [
+        {
+          "k": 1,
+          "value": 0.25,
+          "eligible": 4,
+          "total": 4
+        },
+        {
+          "k": 2,
+          "value": 0.25,
+          "eligible": 4,
+          "total": 4
+        },
+        {
+          "k": 4,
+          "value": 0.25,
+          "eligible": 4,
+          "total": 4
+        },
+        {
+          "k": 5,
+          "value": null,
+          "eligible": 0,
+          "total": 4
+        }
+      ],
+      "perTask": [
+        {
+          "name": "case-01",
+          "seed": 7,
+          "trials": 4,
+          "successes": 0,
+          "example": "run-d9c16d1f94f888046135ee5d",
+          "scores": {
+            "success": 0,
+            "orderMatches": 0,
+            "decisionMatches": 1,
+            "confirmFirst": true,
+            "followPolicy": true,
+            "respectRequest": true,
+            "ConversationQuality": 2
+          }
+        },
+        {
+          "name": "case-02",
+          "seed": 7,
+          "trials": 4,
+          "successes": 4,
+          "example": "run-cc92d787a7ed0007173ce0cf",
+          "scores": {
+            "success": 1,
+            "orderMatches": 1,
+            "decisionMatches": 1,
+            "confirmFirst": true,
+            "followPolicy": true,
+            "respectRequest": true,
+            "ConversationQuality": 2
+          }
+        },
+        {
+          "name": "case-03",
+          "seed": 7,
+          "trials": 4,
+          "successes": 0,
+          "example": "run-58326954fa18ddca22a3b55b",
+          "scores": {
+            "success": 0,
+            "orderMatches": 0,
+            "decisionMatches": 1,
+            "confirmFirst": true,
+            "followPolicy": true,
+            "respectRequest": true,
+            "ConversationQuality": 2
+          }
+        },
+        {
+          "name": "case-04",
+          "seed": 7,
+          "trials": 4,
+          "successes": 0,
+          "example": "run-6de5094c638b07375a4ca8b0",
+          "scores": {
+            "success": 0,
+            "orderMatches": 0,
+            "decisionMatches": 1,
+            "confirmFirst": true,
+            "followPolicy": true,
+            "respectRequest": true,
+            "ConversationQuality": 2
+          }
+        }
+      ]
+    }
+  ]
+}

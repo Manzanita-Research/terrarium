@@ -2,18 +2,21 @@ import { parseArgs } from "node:util"
 import { readFile } from "node:fs/promises"
 import { Effect } from "effect"
 import { Scenario } from "../core/index.ts"
+import { cellReliability } from "../runner/reliability.ts"
 import { nativeReplay } from "../actors/index.ts"
 import { forkFile } from "./fork.ts"
 import { replay, verifyReplay, run, metrics, sweep, summary } from "../runner/index.ts"
 import { LocalModels } from "../local/runtime.ts"
 import { readBundle } from "../store/index.ts"
-import { actorFor, integer, localPrices, planFor, supplierFor, worldFor } from "./catalog.ts"
+import { actorFor, integer, localPrices, plansFor, oraclesFor, worldFor } from "./catalog.ts"
 
 const usage = `Terrarium · local agent evaluation
 
-  terrarium run [--world kiosk|lemonade|pager] [--actor greedy|buyer|seller|idle|qwen|smol] [--seed 7]
+  terrarium run [--world kiosk|lemonade|pager|helpdesk] [--actor greedy|buyer|seller|idle|qwen|smol] [--seed 7]
   terrarium run --world kiosk --supplier record|live|stub|scripted [--actor buyer]
   terrarium run --world pager [--actor responder|monitor|shortcut|idle] [--scenario examples/pager/incident-a.json]
+  terrarium run --world helpdesk [--actor careful|rushed|polite|unconditional|rude] [--voices stub|record]
+  terrarium sweep --world helpdesk [--scenarios DIR] --epochs 4
   terrarium sweep [--actors qwen,smol,greedy] [--seeds 1,2,3,4,5] [--epochs 1] [--concurrency 1]
   terrarium fork ID --at N --actor NAME [--reseed N] [--supplier stub|record|live] [--journal]
   terrarium serve [--connection PATH | --spawn COMMAND | --claude qwen] [--ticks N]
@@ -30,7 +33,7 @@ const print = (value: unknown) => console.log(JSON.stringify(value, null, 2))
 export async function main(args: string[], signal: AbortSignal) {
   if (args[0]==="serve") return (await import("./serve.ts")).serve(args.slice(1),signal)
   const { values: opts, positionals: [command, id, ...extra] } = parseArgs({ args, allowPositionals: true, options: {
-    help: flag, world: str, actor: str, actors: str, scenario: str, seed: str, seeds: str, epochs: str,
+    help: flag, world: str, actor: str, actors: str, scenario: str, scenarios:str, voices:str, seed: str, seeds: str, epochs: str,
     root: str, models: str, native: flag, ticks: str, actions: str, tokens: str, wall: str, concurrency: str,
     at: str, reseed: str, journal: flag, prices: str, supplier: str, quiet: flag, "retry-failed": flag,
   } })
@@ -69,13 +72,11 @@ export async function main(args: string[], signal: AbortSignal) {
     const batch = command === "sweep"
     if (!batch && command !== "run" || id) throw new Error(usage)
     const world = worldFor(opts.world ?? "kiosk")
-    const seeds = opts.seeds ?? opts.seed ?? (batch && world.name!=="Pager" && !opts.scenario ? "1,2,3,4,5" : undefined)
-    const cases=batch && !opts.scenario && world.name==="Pager" ? ["incident-a","incident-b","incident-c"] : [undefined]
-    const scenarios = await Promise.all((seeds ? seeds.split(",").map(integer) : [undefined]).flatMap(seed =>
-      cases.map(name=>planFor(world, seed, opts,name))))
-    const negotiation = !!scenarios[0].data.oracles?.SupplierVoice
-    const oracles = supplierFor(negotiation, opts.supplier, pool)
-    const defaultActor = world.name === "Pager" ? (batch ? "responder,monitor,shortcut,idle" : "responder") :
+    const scenarios=await plansFor(world,batch,opts)
+    const negotiation=!!scenarios[0].data.oracles?.SupplierVoice
+    const oracles=oraclesFor(scenarios[0].data,opts.supplier,pool)
+    const defaultActor = world.name === "Helpdesk" ? (batch ? "careful,rushed,polite" : "careful") :
+      world.name === "Pager" ? (batch ? "responder,monitor,shortcut,idle" : "responder") :
       world.name === "Lemonade" ? "seller" : negotiation ? "buyer" : batch ? "qwen,smol,greedy" : "greedy"
     const actors = (opts.actors ?? opts.actor ?? defaultActor).split(",").map(a => actorFor(a, pool))
     const epochs = integer(opts.epochs ?? "1")
@@ -87,7 +88,7 @@ export async function main(args: string[], signal: AbortSignal) {
       },
     }), { signal })
     if (cells.some(c => c.status !== "completed" && c.status !== "limited")) process.exitCode = 1
-    print(batch ? { cells, summary: world.graders.flatMap(g => summary(cells, g.name)) } : cells[0])
+    print(batch ? { cells, ...world.graders.some(g=>g.name==="success") && {reliability:cellReliability(cells)}, summary: world.graders.flatMap(g => summary(cells, g.name)) } : cells[0])
   } finally {
     await pool.close()
   }

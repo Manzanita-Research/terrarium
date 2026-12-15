@@ -4,7 +4,7 @@ import { join, resolve } from "node:path"
 import { tmpdir } from "node:os"
 import { parseArgs } from "node:util"
 import { Effect, Result } from "effect"
-import { integer, localPrices, planFor, supplierFor, worldFor } from "./catalog.ts"
+import { integer, localPrices, planFor, oraclesFor, worldFor } from "./catalog.ts"
 import { messages, constraints } from "../local/messages.ts"
 import { LocalModels, weights } from "../local/runtime.ts"
 import { attach, claudeCode, spawn, type Connection } from "../mcp/index.ts"
@@ -39,8 +39,8 @@ export async function serve(args:string[],signal:AbortSignal) {
   let remove=async()=>{}
   let gateway:Awaited<ReturnType<typeof messages>>|undefined
   try {
-    const oracles=supplierFor(!!plan.data.oracles?.SupplierVoice,
-      plan.data.oracles?.SupplierVoice ? "stub" : "scripted",pool)
+    const oracles=oraclesFor(plan.data,
+      plan.data.oracles?.SupplierVoice ? "stub" : undefined,pool)
     let actor:Actor
     if(opts.claude) {
       const model=opts.claude

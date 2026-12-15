@@ -32,6 +32,8 @@ function oracle(h:H,p:Params,t:Trace,day:string) {
   const label=t.pendingAtEnd?"Pending at end":t.expired?"Expired":t.landsAt?"Arrival · "+day+" "+t.landsAt:words(t.outcome)
   return h.div.class("oracle-text").children(
     h.div.class("subhead").children(h.h4("Oracle · "+t.operation),h.span(label)),
+    typeof reply.text==="string" && h.blockquote(reply.text),
+    typeof reply.reason==="string" && h.blockquote(reply.reason),
     typeof reply.message==="string" && h.blockquote(reply.message),
     typeof quote.units==="number" && typeof quote.unitPriceCents==="number" &&
       h.p.class("quote").children("Structured offer · ", h.strong(number(quote.units)+" units × "+money(quote.unitPriceCents/100)),

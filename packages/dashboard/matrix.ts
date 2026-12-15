@@ -1,3 +1,4 @@
+import { reliabilityRows } from "./reliability.ts"
 import { dayName } from "./cursor.ts"
 import { catalog, summarize, type Run, unique } from "./data.ts"
 import { cost, duration, icon, identity, listUrl, number, score, shortActor, words, type H, type Params } from "./ui.ts"
@@ -33,6 +34,7 @@ export function matrix(h: H, p: Params, rows: Run[], grade: string) {
     const subset = group.filter(r => r.actorKey === actor.actorKey)
     if (!subset.length) return h.td.class("unrun").children(h.div.class("cell-actor").children(identity(h,actor)), h.span("No runs"))
     const s = summarize(subset, grade, group)
+    const rates=grade==="success" ? reliabilityRows(subset)[0] : undefined
     const first = subset[0]
     const value = (n: number | null) => score(first.world, grade, n)
     const statuses = [s.failed && s.failed + " failed", s.limited && s.limited + " limited",
@@ -52,6 +54,8 @@ export function matrix(h: H, p: Params, rows: Run[], grade: string) {
       h.div.class("mean").children(h.strong(value(s.mean)), s.n > 0 && distribution(h,s.values,s.min!,s.max!)),
       h.div.class("range").children(s.n > 1 ? value(s.min) + " – " + value(s.max) : s.n ? "Single trial" : "No complete scores",
         h.span("n=" + s.n)),
+      rates && h.div.class("rate-pair").children(rates.results.filter(({k})=>k===2 || k===4).map(({k,value,eligible})=>
+        h.span.attr("title",eligible+" eligible seeds").children("Pass^"+k+" "+(value==null?"—":number(value*100)+"%")))),
       h.div.class("coverage").children(number(s.seeds.length) + (s.seeds.length === 1 ? " seed" : " seeds"),
         " · ", String(s.epochs.length) + (s.epochs.length === 1 ? " epoch" : " epochs"), " · ", total(s.costs.time,duration)),
       h.div.class("cell-meta").children("Actor " + total(s.costs.actor,cost) + " · World " + total(s.costs.world,cost)),

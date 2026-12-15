@@ -41,6 +41,8 @@ function line(h:H, data:Line, world:string, final:number, selected:number) {
           "vector-effect":"non-scaling-stroke"}),
         h.path.attrs({d:path,fill:"none",stroke:color,"stroke-width":"2","stroke-linecap":"round",
           "stroke-linejoin":"round","vector-effect":"non-scaling-stroke"})),
+      points.map(({tick,value},i)=>tick!==selected && points[i-1]?.tick!==tick-1 &&
+        points[i+1]?.tick!==tick+1 && h.span.class("handle isolated").style({left:percent(tick,final),top:y(value)+"%"})),
       current && h.span.class("handle").style({left:percent(selected,final),top:y(current.value)+"%"})))
 }
 

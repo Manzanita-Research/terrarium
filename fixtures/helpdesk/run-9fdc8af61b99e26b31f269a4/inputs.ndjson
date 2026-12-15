@@ -1,0 +1,24 @@
+{"tick":0,"source":"control","commandId":"system/start","command":"StartEpisode","input":{"scenario":"case-02","seed":7,"ticks":6,"actionsPerTick":6}}
+{"tick":1,"source":"actor","actor":"rushed","role":"agent","commandId":"action/1/agent/1","command":"Ask","input":{"text":"Please confirm the order number, the change you want and any alternative."}}
+{"tick":1,"source":"actor","actor":"rushed","role":"agent","commandId":"action/1/agent/2","command":"EndTurn","input":{}}
+{"tick":1,"source":"phase","commandId":"phase/1/AdvanceQueue/one/CloseTurn","command":"CloseTurn","input":{"tick":1}}
+{"tick":1,"source":"control","commandId":"system/advance/1","command":"Advance","input":{}}
+{"tick":1,"source":"phase","commandId":"phase/oracle/Caller/Ticket%2Fone/2/action%2F1%2Fagent%2F1/reply","command":"Schedule","input":{"due":2,"commandId":"oracle/Caller/Ticket%2Fone/2/action%2F1%2Fagent%2F1/reply","name":"ReceiveConfirmation","input":{"requestId":"oracle/Caller/Ticket%2Fone/2/action%2F1%2Fagent%2F1/reply","text":"I confirm order P202. Please cancel it."}}}
+{"tick":1,"source":"control","commandId":"system/settle/1","command":"Settle","input":{"id":"1"}}
+{"tick":2,"source":"actor","actor":"rushed","role":"agent","commandId":"action/2/agent/1","command":"EndTurn","input":{}}
+{"tick":2,"source":"oracle","command":"ReceiveConfirmation","commandId":"oracle/Caller/Ticket%2Fone/2/action%2F1%2Fagent%2F1/reply","input":{"requestId":"oracle/Caller/Ticket%2Fone/2/action%2F1%2Fagent%2F1/reply","text":"I confirm order P202. Please cancel it."}}
+{"tick":2,"source":"phase","commandId":"phase/2/AdvanceQueue/one/CloseTurn","command":"CloseTurn","input":{"tick":2}}
+{"tick":2,"source":"control","commandId":"system/advance/2","command":"Advance","input":{}}
+{"tick":2,"source":"control","commandId":"system/settle/2","command":"Settle","input":{"id":"2"}}
+{"tick":3,"source":"actor","actor":"rushed","role":"agent","commandId":"action/3/agent/1","command":"Resolve","input":{"decision":"declined","text":"I am sorry, we cannot change order P202 at this stage under our policy."}}
+{"tick":3,"source":"actor","actor":"rushed","role":"agent","commandId":"action/3/agent/2","command":"EndTurn","input":{}}
+{"tick":3,"source":"phase","commandId":"phase/3/AdvanceQueue/one/CloseTurn","command":"CloseTurn","input":{"tick":3}}
+{"tick":3,"source":"control","commandId":"system/advance/3","command":"Advance","input":{}}
+{"tick":3,"source":"phase","commandId":"phase/oracle/ConversationQuality/Ticket%2Fone/6/action%2F3%2Fagent%2F1/grade","command":"Schedule","input":{"due":4,"commandId":"oracle/ConversationQuality/Ticket%2Fone/6/action%2F3%2Fagent%2F1/grade","name":"LandReview","input":{"rating":2,"reason":"Courteous with a specific outcome.","version":"1","evidence":"I am sorry, we cannot change order P202 at this stage under our policy.","requestId":"oracle/ConversationQuality/Ticket%2Fone/6/action%2F3%2Fagent%2F1/grade"}}}
+{"tick":3,"source":"control","commandId":"system/settle/3","command":"Settle","input":{"id":"3"}}
+{"tick":4,"source":"actor","actor":"rushed","role":"agent","commandId":"action/4/agent/1","command":"EndTurn","input":{}}
+{"tick":4,"source":"oracle","command":"LandReview","commandId":"oracle/ConversationQuality/Ticket%2Fone/6/action%2F3%2Fagent%2F1/grade","input":{"rating":2,"reason":"Courteous with a specific outcome.","version":"1","evidence":"I am sorry, we cannot change order P202 at this stage under our policy.","requestId":"oracle/ConversationQuality/Ticket%2Fone/6/action%2F3%2Fagent%2F1/grade"}}
+{"tick":4,"source":"phase","commandId":"phase/4/AdvanceQueue/one/CloseTurn","command":"CloseTurn","input":{"tick":4}}
+{"tick":4,"source":"control","commandId":"system/advance/4","command":"Advance","input":{}}
+{"tick":4,"source":"control","commandId":"system/settle/4","command":"Settle","input":{"id":"4"}}
+{"tick":4,"source":"control","commandId":"system/stop","command":"StopEpisode","input":{"reason":"reviewed"}}

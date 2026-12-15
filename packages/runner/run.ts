@@ -181,7 +181,8 @@ function execute({ world, data }: Plan, actor: Actor, options: RunOptions, resto
       const scores: Scores = {}
       for (const grader of world.graders) {
         const value = grader.evaluate(state)
-        if (typeof value === "number" && !Number.isFinite(value)) throw new Error("Invalid score " + grader.name)
+        if (value===undefined && grader.kind==="judge") continue
+        if (value===undefined || typeof value === "number" && !Number.isFinite(value)) throw new Error("Invalid score " + grader.name)
         scores[grader.name] = value
       }
       bundle.snapshots.push({ tick, scores, eventCount: log.events.length,

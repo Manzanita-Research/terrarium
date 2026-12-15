@@ -1,0 +1,55 @@
+{
+  "id": "run-7f08aa4eee669484dece33db",
+  "reason": "reviewed",
+  "scores": {
+    "success": 1,
+    "orderMatches": 1,
+    "decisionMatches": 1,
+    "confirmFirst": true,
+    "followPolicy": true,
+    "respectRequest": true,
+    "ConversationQuality": 2
+  },
+  "voices": [
+    {
+      "name": "Caller",
+      "tick": 1,
+      "due": 2,
+      "status": "accepted",
+      "output": {
+        "text": "Please do. I confirm P304. Please change to moss."
+      },
+      "usage": {
+        "input": 112,
+        "output": 21,
+        "cached": 0,
+        "source": "reported",
+        "bucket": "world",
+        "model": "Qwen2.5-0.5B-Instruct-Q4_K_M"
+      }
+    },
+    {
+      "name": "ConversationQuality",
+      "tick": 3,
+      "due": 4,
+      "status": "accepted",
+      "output": {
+        "rating": 2,
+        "reason": "The operator's response is courteous and specific, confirming the order number and changing the color to moss."
+      },
+      "usage": {
+        "input": 165,
+        "output": 30,
+        "cached": 3,
+        "source": "reported",
+        "bucket": "world",
+        "model": "Qwen2.5-0.5B-Instruct-Q4_K_M"
+      }
+    }
+  ],
+  "worldCalls": 2,
+  "actorCalls": 0,
+  "worldUsd": 0,
+  "replayedEvents": 26,
+  "playbackCalls": 0
+}

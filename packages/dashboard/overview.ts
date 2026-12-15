@@ -1,6 +1,7 @@
 import { catalog, selectRuns, type Run } from "./data.ts"
 import { cost, duration, icon, identity, listUrl, number, picker, score, set, shortActor, shortId, status, words,
   type H, type Params } from "./ui.ts"
+import { rates } from "./reliability.ts"
 import { matrix } from "./matrix.ts"
 
 const clear = { actorKey:null, scenarioKey:null, seed:null, status:null, reason:null, q:null, minTokens:null, minScore:null,
@@ -115,6 +116,7 @@ export function overview(h:H, p:Params, all:Run[]) {
           groups.grades.map(g=>[g.name,words(g.name)] as const),grade)])),
     !top && broken > 0 && h.a.class("warning").attr("href",listUrl(p,{world:null,...clear})).children(icon(h,"alert"),
       number(broken)+" unreadable records · View all runs",icon(h,"right",13)),
+    !top && rates(h,page,rows),
     !top && matrix(h,page,rows,grade),
     table(h,page,rows,grade))
 }

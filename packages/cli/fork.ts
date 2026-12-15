@@ -4,7 +4,7 @@ import { compare } from "../dashboard/comparison.ts"
 import { LocalModels } from "../local/runtime.ts"
 import { fork, metrics } from "../runner/index.ts"
 import { readBundle, saveBundle } from "../store/index.ts"
-import { actorFor, localPrices, supplierFor, worldFor } from "./catalog.ts"
+import { actorFor, localPrices, oraclesFor, worldFor } from "./catalog.ts"
 
 import { choices, type Choice } from "./choices.ts"
 
@@ -13,7 +13,7 @@ export async function forkFile(root: string, pool: LocalModels, choice: Choice, 
   if (!choices(parent.episode.world).includes(choice.actor)) throw new Error("Unknown actor for this world")
   const world = worldFor(parent.episode.world)
   const actor = actorFor(choice.actor, pool)
-  const oracles = supplierFor(!!parent.episode.scenario.oracles?.SupplierVoice, choice.supplier, pool)
+  const oracles = oraclesFor(parent.episode.scenario, choice.supplier, pool)
   const attempted = await Effect.runPromise(fork(world, parent, {
     id: "fork-" + randomUUID(), at: { tick: choice.tick }, actor, reseed: choice.reseed, oracles, checkpoint: choice.checkpoint,
   }).pipe(Effect.result), { signal })
