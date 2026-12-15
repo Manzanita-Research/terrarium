@@ -19,16 +19,16 @@ export const inventory = (root: string) => scanBundles<Run>(root, ({ id, status,
   }
   const { seed, ...scenario } = e.scenario
   const actor = e.actorConfig as { type?: string } | null
-  const parent = "parent" in e ? e.parent as { id: string, tick: number } | undefined : undefined
+  const parent = e.parent
   const info = b && metrics(b, localPrices)
-  const missing = (kind: "model" | "oracle") => b?.trace.filter(t => t.kind === kind && t.mode !== "replay" &&
+  const missing = (kind: "model" | "oracle") => b?.trace.filter(t => t.kind === kind && !t.inherited && t.mode !== "replay" &&
     t.mode !== "stub" && t.outcome !== "playback" && !t.usage).length ?? 0
   return {
     id, status: status === "ready" ? e.status : status,
     world: e.world, version: e.version, actor: e.actor, role: e.role, type: actor?.type,
-    scenario: scenario.name, scenarioVersion: scenario.version, parent: parent?.id, cut: parent?.tick,
+    scenario: scenario.name, scenarioVersion: scenario.version, parent: parent?.id, cut: parent?.tick, seedPolicy: parent?.policy,
     scenarioKey: hash([e.world, e.version, scenario, e.oracleConfig]), actorKey: hash([e.actor, e.role, e.actorConfig]),
-    seed, epoch: e.epoch, grades: e.graders, budget: scenario.budget.ticks,
+    seed: parent?.seed ?? seed, epoch: e.epoch, grades: e.graders, budget: scenario.budget.ticks,
     ...(b && info && { reason: e.reason, ticks: e.ticks, durationMs: e.durationMs, scores: b.scores.final,
       rejections: info.rejections, agent: spend(info.actor,missing("model")), worldSpend: spend(info.world,missing("oracle")) }),
   }

@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises"
 import { Effect } from "effect"
 import { Scenario } from "../core/index.ts"
 import { nativeReplay } from "../actors/index.ts"
+import { forkFile } from "./fork.ts"
 import { replay, verifyReplay, run, metrics, sweep, summary } from "../runner/index.ts"
 import { LocalModels } from "../local/runtime.ts"
 import { readBundle } from "../store/index.ts"
@@ -13,6 +14,7 @@ const usage = `Terrarium · local agent evaluation
   terrarium run [--world kiosk|lemonade] [--actor greedy|buyer|seller|idle|qwen|smol] [--seed 7]
   terrarium run --world kiosk --supplier record|live|stub|scripted [--actor buyer]
   terrarium sweep [--actors qwen,smol,greedy] [--seeds 1,2,3,4,5] [--epochs 1] [--concurrency 1]
+  terrarium fork ID --at N --actor NAME [--reseed N] [--supplier stub|record|live] [--journal]
   terrarium dash [--root runs] [--port 4618]
   terrarium replay ID [--native]
   terrarium report ID [--prices prices.json]
@@ -27,13 +29,23 @@ export async function main(args: string[], signal: AbortSignal) {
   const { values: opts, positionals: [command, id, ...extra] } = parseArgs({ args, allowPositionals: true, options: {
     help: flag, world: str, actor: str, actors: str, scenario: str, seed: str, seeds: str, epochs: str,
     root: str, models: str, native: flag, ticks: str, actions: str, tokens: str, wall: str, concurrency: str,
-    prices: str, supplier: str, quiet: flag, "retry-failed": flag,
+    at: str, reseed: str, journal: flag, prices: str, supplier: str, quiet: flag, "retry-failed": flag,
   } })
   if (opts.help || !command) return console.log(usage)
   if (extra.length) throw new Error(usage)
   const root = opts.root ?? "runs"
   const pool = new LocalModels(opts.models)
   try {
+    if (command === "fork") {
+      if (!id || !opts.actor || opts.at === undefined) throw new Error("Fork requires a parent ID, --actor and --at")
+      if (Object.keys(opts).some(key => !["actor","at","reseed","supplier","journal","root","models"].includes(key))) {
+        throw new Error("Fork preserves the parent scenario. Use --reseed to change future draws.")
+      }
+      return print(await forkFile(root, pool, {
+        id, tick: integer(opts.at), actor: opts.actor, supplier: opts.supplier, checkpoint: opts.journal ? false : undefined,
+        reseed: opts.reseed === undefined ? undefined : integer(opts.reseed),
+      }, signal))
+    }
     if (command === "replay" || command === "report") {
       if (!id) throw new Error("Supply a run ID")
       const bundle = await readBundle(root, id)

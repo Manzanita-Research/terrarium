@@ -1,0 +1,16 @@
+export interface Choice {
+  id: string
+  tick: number
+  actor: string
+  reseed?: number
+  supplier?: string
+  checkpoint?: false
+}
+
+export function choices(world: string) {
+  switch (world) {
+    case "Kiosk": return ["greedy", "buyer", "idle", "qwen", "smol"]
+    case "Lemonade": return ["seller", "idle"]
+    default: return []
+  }
+}

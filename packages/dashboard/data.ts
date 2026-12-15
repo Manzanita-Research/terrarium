@@ -18,6 +18,7 @@ export interface Run {
   type?: string
   parent?: string
   cut?: number
+  seedPolicy?: "keep" | "reseed"
   seed?: number
   epoch?: number
   reason?: string

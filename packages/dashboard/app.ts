@@ -5,15 +5,21 @@ import type { Bundle } from "../runner/types.ts"
 import type { Run } from "./data.ts"
 import { icon, listUrl, type H, type Params } from "./ui.ts"
 import { detail } from "./detail.ts"
+import { family } from "./family.ts"
+import { pair } from "./pair.ts"
+import { bindFork, pairUrl, treeUrl } from "./fork.ts"
 import { overview } from "./overview.ts"
 
 function nav(h: H, p: Params, count: number) {
-  const all = p.get("page") === "runs" || p.has("run")
+  const run = p.get("run")
+  const page = run ? "runs" : p.get("page")
   return h.header.class("top").children(h.div.class("wrap nav").children(
     h.a.class("brand").attr("href","./").children(h.img.attrs({ src:"./leaf.svg", alt:"", width:"35", height:"35" }), "Terrarium"),
     h.nav.attr("aria-label", "Main").children(
-      h.a.class(!all && "active").attr("href", "./").children(icon(h,"grid"),"Sweeps"),
-      h.a.class(all && "active").attr("href", listUrl(p)).children(icon(h,"list"), "Runs")),
+      h.a.class(!page && "active").attr("href", "./").children(icon(h,"grid"),"Sweeps"),
+      h.a.class(page==="runs" && "active").attr("href", listUrl(p)).children(icon(h,"list"), "Runs"),
+      h.a.class(page==="compare" && "active").attr("href",run ? pairUrl(run):"?page=compare").children(icon(h,"compare"),"Compare"),
+      h.a.class(page==="lineage" && "active").attr("href",run ? treeUrl(run):"?page=lineage").children(icon(h,"branch"),"Lineage")),
     h.div.class("source").children(icon(h, "data", 15), "Local", h.span.class("source-count").children(String(count))),
     h.a.class("square refresh").attrs({ href: p.size ? "?" + p : "./", title:"Refresh runs", "aria-label":"Refresh runs" })
       .children(icon(h, "reload"))))
@@ -23,27 +29,32 @@ const remember = Command.make("RememberSelection", { args: { query: Schema.Strin
   Effect.sync(() => history.replaceState(null, "", query)))
 const root = document.getElementById("app")!
 const query = location.search
-const run = new URLSearchParams(query).get("run")
+const params = new URLSearchParams(query)
+const run = params.get("run")
+const comparison = params.get("page")==="compare" && !run
 async function get<T>(path: string): Promise<T> {
   const response = await fetch(path)
   if (!response.ok) throw new Error("Unable to read local records")
   return response.json()
 }
 async function mount() {
-  const [rows, bundle] = await Promise.all([get<Run[]>("./api/runs"), run
-    ? get<Bundle>("./api/runs/" + encodeURIComponent(run)).catch(() => undefined) : undefined])
+  const load = (id:string|null)=>id ? get<Bundle>("./api/runs/"+encodeURIComponent(id)).catch(()=>undefined) : undefined
+  const [rows, bundle, left, right] = await Promise.all([get<Run[]>("./api/runs"),load(run),
+    load(comparison ? params.get("left") : null),load(comparison ? params.get("right") : null)])
   const App = Html.component({ name:"Terrarium", model: Schema.String, message: Schema.String }).make({
     init: () => query,
     update: ($, next) => $.set(next).run(remember.make({ query: next }).pipe(Command.asNoop)),
     view(h, model) {
       const p = new URLSearchParams(model)
       return h.div.class("shell").children(nav(h, p, rows.length), h.main.class("wrap").children(
-        run ? detail(h,p,rows.find(r=>r.id===run),bundle) : overview(h, p, rows)))
+        run ? detail(h,p,rows.find(r=>r.id===run),bundle) : comparison ? pair(h,p,rows,left,right) :
+        p.get("page")==="lineage" ? family(h,p,rows) : overview(h, p, rows)))
     },
   })
-  if (run) {
+  if (run) bindFork(root)
+  if (run || comparison) {
     document.addEventListener("keydown", e => {
-      if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.defaultPrevented ||
+      if (root.querySelector(".detail[inert]") || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.defaultPrevented ||
           (e.target instanceof Element && e.target.closest("input,textarea,select,[contenteditable]"))) return
       if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return
       const direction = e.key === "ArrowLeft" ? "previous" : "next"

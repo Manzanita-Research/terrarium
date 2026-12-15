@@ -3,7 +3,7 @@ import type { Effect, Layer } from "effect"
 import { Schema as S } from "effect"
 import type { AnyOracle } from "./oracle.ts"
 import type { Random } from "./random.ts"
-import { ScenarioData, frozen, json, type SeedEvent } from "./scenario.ts"
+import { ScenarioData, frozen, fromRun, json, type SeedEvent } from "./scenario.ts"
 import { validateRole, type RoleApi, type compose } from "./model.ts"
 
 export type Operation = { readonly _tag: string }
@@ -53,6 +53,9 @@ export interface Definition<C, T extends Observation> extends Parts {
   readonly handlers: Layer.Layer<never, unknown, unknown>
   readonly unitMs: number
   readonly startMs?: number
+  /** Opt in only when every deferred write lives in the Terrarium clock. */
+  readonly checkpointable?: boolean
+  readonly scenarioVersions?: readonly string[]
   readonly phases: readonly Phase<C>[]
   readonly observe: Work<T>
   readonly graders: readonly Grader<T>[]
@@ -64,6 +67,8 @@ export interface World extends Parts {
   readonly name: string
   readonly version: string
   readonly oracles: readonly AnyOracle[]
+  readonly checkpointable: boolean
+  readonly scenarioVersions?: readonly string[]
   readonly roles: Definition<unknown, Observation>["roles"]
   readonly handlers: Definition<unknown, Observation>["handlers"]
   readonly unitMs: number
@@ -99,6 +104,7 @@ export function World<C, T extends Observation>(spec: Definition<C, T>): World {
   }
   return {
     name: spec.model.modelName, version: spec.version, model: spec.model, History: spec.History,
+    checkpointable: spec.checkpointable ?? false, scenarioVersions: spec.scenarioVersions,
     roles: spec.roles, oracles: spec.oracles ?? [], handlers: spec.handlers, observe: spec.observe,
     unitMs: spec.unitMs, startMs: spec.startMs ?? 0,
     graders: spec.graders as readonly Grader<Observation>[],
@@ -113,8 +119,12 @@ export function World<C, T extends Observation>(spec: Definition<C, T>): World {
 }
 
 export interface Plan { readonly world: World, readonly data: ScenarioData }
-export function Scenario(world: World, fields: ScenarioData): Plan {
+export const Scenario = Object.assign(plan, { fromRun })
+function plan(world: World, fields: ScenarioData): Plan {
   const data = frozen(S.decodeUnknownSync(ScenarioData)(json(fields)))
+  if (world.scenarioVersions && !world.scenarioVersions.includes(data.version)) {
+    throw new Error("Unsupported scenario version " + data.version)
+  }
   world.prepare(data.config)
   for (const [name, profile] of Object.entries(data.oracles ?? {})) {
     if (!world.oracles.some(o => o.name === name && o.version === profile.version)) {

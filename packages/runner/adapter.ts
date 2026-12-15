@@ -33,8 +33,7 @@ export const RecordExchange = Context.Reference<(payload: S.Json) => void>("Terr
   defaultValue: () => () => {},
 })
 
-export function actorLog(bundle: Bundle, start: number, cache?: ResponseCache) {
-  let tokens = 0
+export function actorLog(bundle: Bundle, start: number, cache?: ResponseCache, tokens = 0) {
   let abandoned: string | undefined
   const { trace, events } = bundle
   const remaining = () => Math.max(0, (bundle.episode.scenario.budget.tokens ?? Infinity) - tokens)

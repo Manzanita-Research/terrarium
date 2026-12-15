@@ -25,7 +25,7 @@ function dollars(u: Usage, prices?: Prices): number | null {
 }
 
 export function usage(rows: readonly Trace[], bucket: Usage["bucket"], prices?: Prices) {
-  const calls = rows.filter(r => r.usage?.bucket === bucket && r.outcome !== "playback").map(r => r.usage!)
+  const calls = rows.filter(r => r.usage?.bucket === bucket && !r.inherited && r.outcome !== "playback").map(r => r.usage!)
   const byModel = new Map<string, Usage[]>()
   for (const c of calls) {
     const group = byModel.get(c.model) ?? []

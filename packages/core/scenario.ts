@@ -49,3 +49,52 @@ export function publicPayload(value: unknown): S.Json {
     /^(?:authorization|headers|api[-_]?key|token|password|cookie|secret|access[-_]?token)$/i.test(key)
       ? undefined : item))
 }
+
+// A structural boundary keeps the portable scenario API independent of hosts and file IO.
+interface Source {
+  readonly episode: {
+    schema: number, id: string, world: string, version: string, scenario: ScenarioData, ticks: number, status: string
+    turns: readonly { tick: number, durationMs: number, settleMs: number, boundary: string }[]
+  }
+  readonly snapshots: readonly { tick: number, eventCount: number }[]
+  readonly trace: readonly { tick: number, usage?: { bucket: string, input?: number, output?: number } }[]
+}
+
+export function fromRun(source: Source, { at: { tick } }: { at: { tick: number } }) {
+  const { episode: e, snapshots } = source
+  if (e.schema !== 1) throw new Error("Unsupported parent schema")
+  if (!/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,199}$/.test(e.id) || typeof e.id !== "string") throw new Error("Invalid parent ID")
+  const data = S.decodeUnknownSync(ScenarioData, { onExcessProperty: "error" })(json(e.scenario))
+  const { ticks, tokens, wallMs } = data.budget
+  if (!Number.isSafeInteger(tick) || tick < 0 || tick >= ticks || tick > e.ticks ||
+      !Number.isSafeInteger(e.ticks) || e.ticks > ticks || (tick === e.ticks && e.status === "completed")) {
+    throw new Error("Choose a settled cut before the terminal tick")
+  }
+  let spentMs = 0, spentTokens = 0
+  for (let i = 0; i <= tick; i++) {
+    const point = snapshots[i]
+    if (point?.tick !== i || !Number.isSafeInteger(point.eventCount) || point.eventCount < 1) {
+      throw new Error("Missing settled snapshot for tick " + i)
+    }
+    if (!i) continue
+    const turn = e.turns[i - 1]
+    if (turn?.tick !== i || !["implicit","explicit","action-limit"].includes(turn.boundary) ||
+        ![turn.durationMs, turn.settleMs].every(ms => Number.isFinite(ms) && ms >= 0)) {
+      throw new Error("Missing settled turn " + i)
+    }
+    spentMs += turn.durationMs + turn.settleMs
+  }
+  for (const row of source.trace) {
+    const usage = row.usage
+    if (row.tick > tick || usage?.bucket !== "actor") continue
+    for (const n of [usage.input, usage.output]) {
+      if (n == null) continue
+      if (!Number.isSafeInteger(n) || n < 0) throw new Error("Invalid prefix usage")
+      spentTokens += n
+    }
+  }
+  const remaining = { ticks: ticks - tick, ...tokens !== undefined && { tokens: tokens - spentTokens },
+    ...wallMs !== undefined && { wallMs: wallMs - Math.ceil(spentMs) } }
+  if ((remaining.tokens ?? 1) < 1 || (remaining.wallMs ?? 1) < 1) throw new Error("No remaining budget at cut")
+  return frozen({ parent: e.id, world: e.world, version: e.version, data, at: { tick }, remaining })
+}

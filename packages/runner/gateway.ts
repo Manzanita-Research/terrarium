@@ -119,7 +119,7 @@ export function gateway(
     return yield* result
   })))
 
-  function open(raw: unknown, turn: number, name: string, toolkit: Seat["toolkit"], recorded = false): Seat {
+  function open(raw: unknown, turn: number, name: string, toolkit: Seat["toolkit"], recorded = false, history?: Seat["history"]): Seat {
     tick = turn
     actor = name
     playback = recorded
@@ -165,7 +165,7 @@ export function gateway(
     }
     let end: Effect.Effect<void, unknown> | undefined
     return Object.freeze({
-      api, toolkit, client: Object.freeze(client), tick, role, brief: scenario.brief, budget: scenario.budget,
+      api, toolkit, history, client: Object.freeze(client), tick, role, brief: scenario.brief, budget: scenario.budget,
       get ended() { return tick !== turn || ended || remaining <= 0 },
       get remaining() { return tick === turn ? remaining : 0 },
       get endTurn() { return end ??= Effect.asVoid(send(new EndTurn())) },
@@ -177,5 +177,10 @@ export function gateway(
     generated.add(id)
     return invoke(raw, "EndTurn", {}, id)
   }
-  return { layer, open, finish, close: () => { ended = true } }
+  function restore(rows: Bundle["inputs"]) {
+    for (const row of rows) if (row.source === "actor" || row.source === "implicit") {
+      accepted.set(row.commandId, canonical([row.command, row.input]))
+    }
+  }
+  return { layer, open, finish, restore, close: () => { ended = true } }
 }

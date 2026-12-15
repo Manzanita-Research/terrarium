@@ -18,7 +18,7 @@ export function score(world: string | undefined, name: string, value?: number | 
 }
 export const words = (name = "") => name.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[-_]/g," ")
   .replace(/Cents$/, "").trim().toLowerCase().replace(/^./, s => s.toUpperCase())
-export const shortId = (id: string) => id.replace(/^run-/, "").slice(0, 8)
+export const shortId = (id: string) => id.replace(/^(?:run|fork)-/, "").slice(0, 8)
 export const shortActor = (name = "") => name.replace(/-Instruct-Q4_K_M$/, "").replace(/-(\d+(?:\.\d+)?[BM])$/, " $1")
   .replace(/^\w/, s => s.toUpperCase())
 export function set(params: Params, patch: Fields) {
@@ -35,7 +35,7 @@ export function set(params: Params, patch: Fields) {
   return "?" + next
 }
 export const listUrl = (p: Params, fields: Fields = {}) => set(p,
-  { run: null, step: null, tick: null, state: null, tab: null, page: "runs", ...fields })
+  { left: null, right: null, root: null, fork: null, run: null, step: null, tick: null, state: null, tab: null, page: "runs", ...fields })
 export const paths = {
   grid: "M3 3h7v7H3zm11 0h7v7h-7zM3 14h7v7H3zm11 0h7v7h-7z",
   list: "M9 5h12M9 12h12M9 19h12M3 5h1M3 12h1M3 19h1",

@@ -5,6 +5,7 @@ import { at, cash, cursor, dayName, fields, landmarks } from "./cursor.ts"
 import { inspect } from "./inspect.ts"
 import { timeline } from "./timeline.ts"
 import { evidence } from "./evidence.ts"
+import { forkBar } from "./fork.ts"
 import { knowledge } from "./knowledge.ts"
 import { cost, duration, icon, operation, listUrl, money, number, score, shortActor, shortId, status, words, type H, type Params } from "./ui.ts"
 
@@ -82,7 +83,7 @@ export function detail(h:H,p:Params,r:Run|undefined,b?:Bundle) {
     h.button.class("square").disabled(!target)
       .attrs({"aria-label":forward?"Next step":"Previous step",title:forward?"Next step (→)":"Previous step (←)"})
       .attr("data-move",forward?"next":"previous").on("click",at(p,target)).children(icon(h,forward?"right":"left"))
-  return h.article.class("detail").children(header(h,p,r,b),
+  return h.article.class("detail").children(header(h,p,r,b), forkBar(h,p,b,tick),
     missing && h.div.class("warning").children("Step unavailable. Showing the closest recorded turn."),
     timeline(h,p,b,tick),
     h.div.class("inspection").children(trace(h,p,b,tick,row),

@@ -36,6 +36,8 @@ export interface Usage {
   reportedUsd?: number
 }
 export interface Trace {
+  /** Historical evidence copied after verification, excluded from this branch's spend. */
+  inherited?: boolean
   kind: "read" | "action" | "system" | "model" | "summary" | "oracle" | "harness"
   turn: number
   tick: number
@@ -80,6 +82,28 @@ export interface Turn {
   actions: number
   boundary: "explicit" | "implicit" | "action-limit" | "abandoned" | "partial"
 }
+export interface SeedChange { after: number, seed: number }
+export interface Parent {
+  id: string
+  tick: number
+  actor: string
+  seed: number
+  priorSeed: number
+  policy: "keep" | "reseed"
+  worldVersion: string
+  scenarioVersion: string
+  remaining: { ticks: number, tokens?: number, wallMs?: number }
+  prefix: string
+  restored: "journal" | "checkpoint" | "fallback"
+  checkpointTick?: number
+}
+export interface Checkpoint {
+  version: 1
+  tick: number
+  eventCount: number
+  digest: string
+  pending: S.Json
+}
 export interface Bundle {
   episode: {
     schema: 1
@@ -90,6 +114,10 @@ export interface Bundle {
     epoch: number
     actorConfig: S.Json
     oracleConfig?: S.Json
+    parent?: Parent
+    seeds?: SeedChange[]
+    checkpoints?: Checkpoint[]
+    scenarioDigest?: string
     turns: Turn[]
     actor: string
     role: string
@@ -118,6 +146,8 @@ export interface Seat<A extends RoleApi = RoleApi> {
   readonly api: A
   readonly client: Surface<Effect.Success<A["clientInProcess"]>>
   readonly toolkit: Effect.Effect<Toolkit.WithHandler<Record<string, Tool.Any>>>
+  /** Public, settled observations preceding a change of operator. No transcripts or graders. */
+  readonly history?: readonly { readonly tick: number, readonly visible: S.Json }[]
   readonly brief: string
   readonly role: string
   readonly tick: number
@@ -142,6 +172,7 @@ export interface Actor {
   /** Journal playback already includes every explicit turn boundary. */
   readonly recordedTurns?: boolean
   readonly recordedWorld?: readonly Trace[]
+  readonly recording?: Bundle
   readonly recordedEnd?: Pick<Bundle["episode"], "ticks" | "reason" | "status">
   readonly play: (seat: Seat) => Effect.Effect<void, unknown>
 }
@@ -153,7 +184,7 @@ export function scripted<A extends RoleApi>(name: string, api: A, play: (seat: S
   } }
 }
 
-export type FailureStage = "setup" | "actor" | "oracle" | "settle" | "score" | "finalize"
+export type FailureStage = "restore" | "setup" | "actor" | "oracle" | "settle" | "score" | "finalize"
 export class RunFailure extends Error {
   readonly _tag = "RunFailure"
   constructor(readonly stage: FailureStage, readonly tick: number, readonly bundle: Bundle | undefined, cause: unknown) {
@@ -183,4 +214,6 @@ export interface RunOptions {
   readonly id?: string
   readonly epoch?: number
   readonly settleTimeoutMs?: number
+  /** Zero disables building new checkpoints. Enabled for opt-in worlds every 25 ticks. */
+  readonly checkpointEvery?: number
 }

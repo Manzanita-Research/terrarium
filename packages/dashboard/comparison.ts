@@ -20,7 +20,7 @@ export interface Difference {
 }
 
 function parent(episode: Bundle["episode"]) {
-  return (episode as Bundle["episode"] & { parent?: { id: string, tick: number } }).parent
+  return episode.parent
 }
 
 function sharedCut(a: Bundle["episode"], b: Bundle["episode"]) {

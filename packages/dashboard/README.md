@@ -1,6 +1,6 @@
 # Reading an episode
 
-Use Node 24+ and `npm ci --ignore-scripts` in the repository root. No model weights or tokens are needed for the three committed episodes.
+Use Node 24+ and `npm ci --ignore-scripts` in the repository root. No model weights or tokens are needed for the committed sample episodes.
 
 ```sh
 ./bin/terrarium.mjs dash --root fixtures/runs
@@ -26,9 +26,23 @@ The grid separates actor configurations and scenario profiles. Seed and epoch va
 
 Usage displays actor and world calls separately. Unknown rates and missing measurements do not become zeros. Local inference has a zero API rate, which excludes the cost of the computer. For a different price table use the CLI report.
 
+## Continue from an earlier day
+
+Select an earlier day on the chart and choose **Fork after day …**. The form previews the remaining budget. Select an actor and optionally enter a new seed. **Create fork** writes a new episode under the viewer’s selected root. Choose a writable copy to preserve a fixture directory. Browsing and replaying records issue no model calls. Starting a local model fork requires weights in `.models` or `--models DIR`. For Kiosk, a deterministic supplier is available even without weights.
+
+Compare opens at the first differing action. The two score curves use the same scale. Use the arrow keys or drag the chart to compare observations, results and private grading at a specific close. The ends of the lines reflect actual run lengths. Lineage shows the family and each cut. Missing ancestors leave the child inspectable. [Fork walkthrough](../runner/FORKS.md)
+
+| View | Before | After |
+| --- | --- | --- |
+| Day 9 | [Detail](../../docs/screenshots/06-fork-start.jpg) | [Budget and actor](../../docs/screenshots/06-fork-after.jpg) |
+| Compare | [Unpaired](../../docs/screenshots/06-compare-start.jpg) | [First change](../../docs/screenshots/06-compare-after.jpg) · [Day 28](../../docs/screenshots/06-compare-end.jpg) |
+| Lineage | [One run](../../docs/screenshots/06-lineage-start.jpg) | [Family](../../docs/screenshots/06-lineage-after.jpg) |
+
+To exercise the [fork browser test](../../tests/browser/fork.mjs), serve a **disposable copy** of `fixtures/runs` on port 4618. It creates a local idle branch and verifies both selections and mobile widths.
+
 ## Visual checks
 
-The first three rows show the new routes at 1440 × 940. The decision pair starts at the terminal turn and jumps back to the largest order. Screenshots use the 16 measured episodes in `runs`. The committed sample shows the same paths with just three episodes.
+The first three rows show the new routes at 1440 × 940. The decision pair starts at the terminal turn and jumps back to the largest order. Screenshots use the 16 measured episodes in `runs`. The committed sample includes those paths and the recorded fork.
 
 | View | Start | Populated |
 | --- | --- | --- |

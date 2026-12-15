@@ -39,7 +39,7 @@ function knowledge(trace: Trace[], row: Trace): ReadAt[] {
   const seen = new Set<string>()
   for (let i = trace.length - 1; i >= 0; i--) {
     const read = trace[i]
-    if (read.step > frontier || read.step > row.step || read.kind !== "read" || read.outcome !== "accepted" ||
+    if (!!read.inherited !== !!row.inherited || read.step > frontier || read.step > row.step || read.kind !== "read" || read.outcome !== "accepted" ||
         read.actor !== row.actor || read.role !== row.role) continue
     const key = JSON.stringify([read.operation, read.input])
     if (seen.has(key)) continue

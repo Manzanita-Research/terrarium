@@ -49,7 +49,7 @@ const observe = Effect.gen(function* () {
 type State = Effect.Success<typeof observe>
 const ignore = Effect.succeed(() => Effect.void)
 export const definition = {
-  ...parts, version: "1", config: Config, unitMs: 86_400_000,
+  ...parts, version: "1", checkpointable: true, scenarioVersions: ["1"], config: Config, unitMs: 86_400_000,
   roles: { operator: Operator },
   oracles: [SupplierVoice],
   handlers: Layer.mergeAll(Dashboard.toLayer(ignore), Inbox.toLayer(ignore), Note.toLayer(ignore),

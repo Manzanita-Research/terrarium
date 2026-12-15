@@ -25,7 +25,8 @@ function bundle(id: string, trace: Trace[] = [], snapshots: Snapshot[] = []): Bu
 }
 
 function fork(child: Bundle, id: string, tick: number): Bundle {
-  const parent = { id, tick, seed: 42, policy: "reseed" as const, actor: "original" }
+  const parent = { id, tick, seed: 42, policy: "reseed" as const, actor: "original",
+    worldVersion: "1", scenarioVersion: "1", priorSeed: 1, remaining: { ticks: 10 }, prefix: "", restored: "journal" as const }
   const episode = { ...child.episode, parent }
   return { ...child, episode }
 }

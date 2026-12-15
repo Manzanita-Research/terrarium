@@ -52,8 +52,8 @@ function harness(name: string, role: string | undefined, config: Config, model?:
       !Number.isSafeInteger(config.retries) || config.retries < 0) throw new Error("Invalid native limits")
   function create(): Actor {
     const chat = conversation(config.context, config.system)
-    const replies = playback?.trace.filter(r => r.kind === "model" && r.tick <= playback.episode.ticks) ?? []
-    const summaries = playback?.trace.filter(r => r.kind === "summary" && r.tick <= playback.episode.ticks) ?? []
+    const replies = playback?.trace.filter(r => !r.inherited && r.kind === "model" && r.tick <= playback.episode.ticks) ?? []
+    const summaries = playback?.trace.filter(r => !r.inherited && r.kind === "summary" && r.tick <= playback.episode.ticks) ?? []
     let index = 0, summaryIndex = 0
     const play = (seat: Seat) => Effect.gen(function* () {
       const log = adapter(seat)
@@ -143,7 +143,7 @@ function harness(name: string, role: string | undefined, config: Config, model?:
     })
     // Domain has already captured its handlers. Its dynamic Record<string, Tool.Any>
     // exposes an erased service requirement, so supply only the caller's empty context.
-    return { name, role, config: json(config), create, recordedEnd: playback?.episode, recordedWorld: playback?.trace,
+    return { name, role, config: json(config), create, recording: playback, recordedEnd: playback?.episode, recordedWorld: playback?.trace,
       play: seat => play(seat).pipe(
         Effect.updateContext((_: Services.Context<never>) => Services.empty() as Services.Context<unknown>),
         Effect.tap(() => Effect.sync(() => {

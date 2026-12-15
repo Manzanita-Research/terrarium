@@ -213,5 +213,12 @@ export function oracles(world: World, bundle: Bundle, now: () => number, start: 
     const unresolved = pending.keys().next().value ?? expected.keys().next().value
     if (unresolved) throw error(unresolved, "unresolved request at termination")
   }
-  return { layer, resolve, settled, check }
+  function restore(through: number) {
+    if (pending.size) throw new Error("Checkpoint restored work outside the clock")
+    for (const [id, records] of expected) if (records[0].tick <= through) {
+      seen.set(id, canonical(records[0].input))
+      expected.delete(id)
+    }
+  }
+  return { layer, resolve, settled, check, restore }
 }

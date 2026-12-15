@@ -151,6 +151,10 @@ To add a new counterparty, follow [recording a world interaction](packages/runne
 
 Start at **Kiosk × Qwen2.5 0.5B**, open seed 1 and choose **Largest order**. Step 13 shows the observation, payment, event and end-of-day score together. See the [walkthrough and screenshots](packages/dashboard/README.md) for the stale read, rejection and supplier paths.
 
+## Take over a run
+
+Open **Lineage** in the dashboard and compare SmolLM2 and Qwen. On day 10 Qwen refilled the machine. It stayed solvent nine days longer and finished with less net worth. The [fork guide](packages/runner/FORKS.md) includes recorded run IDs, how to try another actor and what survives a checkpoint.
+
 ## Write a world
 
 1. Define aggregates and views with Domain. Tag each actor-visible command and view with `Gate`, implement view validation and specify all four API lists. Include `EndTurn`. Keep runner commands private. List private read models in `graderViews` so a mistaken role grant fails at construction.

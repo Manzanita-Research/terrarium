@@ -1,4 +1,4 @@
-import { createServer, type ServerResponse } from "node:http"
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http"
 import { readFile } from "node:fs/promises"
 import { once } from "node:events"
 import { parseArgs } from "node:util"
@@ -41,14 +41,55 @@ function send(res: ServerResponse, status: number, type: string, data: Buffer | 
   res.end(compression ? gzipSync(data, { level: 2 }) : data)
 }
 
-export async function dashboard(root: string, port = 0) {
+async function request(req: IncomingMessage) {
+  if (req.headers["content-type"]?.split(";")[0] !== "application/json") throw new Error("Expected a JSON request")
+  let body = ""
+  req.setEncoding("utf8")
+  for await (const chunk of req) {
+    body += chunk
+    if (body.length > 2048) throw new Error("Request too large")
+  }
+  const data = JSON.parse(body)
+  if (!data || typeof data !== "object" || Object.keys(data).some(k=>!["id","actor","tick","supplier","reseed"].includes(k)) ||
+      typeof data.id !== "string" || typeof data.actor !== "string" || !Number.isSafeInteger(data.tick) ||
+      ("supplier" in data && typeof data.supplier !== "string") || ("reseed" in data && !Number.isSafeInteger(data.reseed))) {
+    throw new Error("Invalid fork options")
+  }
+  return data as import("../cli/choices.ts").Choice
+}
+
+export async function dashboard(root: string, port = 0, models?: string) {
   if (!Number.isSafeInteger(port) || port < 0 || port > 65535) throw new RangeError("Invalid port")
   const files = await assets()
   let scan: ReturnType<typeof inventory> | undefined
+  let active: AbortController | undefined
   const server = createServer(async (req, res) => {
     try {
-      if (req.method !== "GET") return send(res, 405, "text/plain", "Read-only dashboard")
       const url = new URL(req.url ?? "/", "http://localhost")
+      if (req.method === "POST" && url.pathname === "/api/fork") {
+        const origin = req.headers.origin
+        if (!origin || !["http://","https://"].some(scheme=>origin === scheme + req.headers.host)) {
+          return send(res, 403, "text/plain", "Open the dashboard to create a fork")
+        }
+        if (active) return send(res, 409, "text/plain", "A fork is already running")
+        const abort = active = new AbortController()
+        res.once("close", () => { if (!res.writableEnded) abort.abort() })
+        try {
+          const choice = await request(req)
+          // The read path and static browser code never load an actor or model.
+          const { forkFile } = await import("../cli/fork.ts")
+          const { LocalModels } = await import("../local/runtime.ts")
+          const pool = new LocalModels(models)
+          try {
+            const result = await forkFile(root, pool, choice, abort.signal)
+            return send(res, 201, "application/json", JSON.stringify(result))
+          } finally { await pool.close() }
+        } catch (e) {
+          if (!res.destroyed) send(res, 400, "text/plain", e instanceof Error ? e.message.slice(0,400) : "Unable to fork")
+          return
+        } finally { active = undefined }
+      }
+      if (req.method !== "GET") return send(res, 405, "text/plain", "Method unavailable")
       const file = files.get(url.pathname)
       if (file) return send(res, 200, file[0], file[1])
       if (url.pathname === "/api/runs") {
@@ -70,6 +111,7 @@ export async function dashboard(root: string, port = 0) {
   const address = server.address()
   if (!address || typeof address === "string") throw new Error("Missing dashboard address")
   return { url: "http://127.0.0.1:" + address.port, close: () => new Promise<void>((resolve, reject) => {
+    active?.abort()
     server.close(error => error ? reject(error) : resolve())
     server.closeIdleConnections()
   }) }
@@ -77,10 +119,10 @@ export async function dashboard(root: string, port = 0) {
 
 export async function main(args: string[], signal: AbortSignal) {
   const { values, positionals } = parseArgs({ args, allowPositionals: true, options: {
-    root: { type: "string" }, port: { type: "string" }, help: { type: "boolean" },
+    root: { type: "string" }, models: { type: "string" }, port: { type: "string" }, help: { type: "boolean" },
   } })
-  if (values.help || positionals.length !== 1) return console.log("terrarium dash [--root runs] [--port 4618]")
-  const app = await dashboard(values.root ?? "runs", Number(values.port ?? "4618"))
+  if (values.help || positionals.length !== 1) return console.log("terrarium dash [--root runs] [--port 4618] [--models DIR]")
+  const app = await dashboard(values.root ?? "runs", Number(values.port ?? "4618"), values.models)
   console.log("Terrarium · " + app.url)
   if (!signal.aborted) await once(signal, "abort")
   await app.close()

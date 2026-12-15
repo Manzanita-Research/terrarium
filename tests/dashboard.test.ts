@@ -26,7 +26,7 @@ test("recorded grades, costs, linked selection and warning marks share the same 
   const chart = curves(b)
   assert.deepEqual(chart[0].points, raw.curve.map((v: typeof b.scores.curve[number])=>({ tick:v.tick,value:v.values.netWorth })))
   assert.deepEqual(chart.map(c=>c.points[3].value), [9885,1325,3])
-  const p = params("?run="+loss+"&actorKey="+r.actorKey)
+  const p = params("?run="+loss+"&q=91f6868c&actorKey="+r.actorKey)
   const jump = landmarks(b)
   assert.equal(jump.spend.step,13)
   assert.equal(jump.rejection?.step,19)
@@ -95,4 +95,31 @@ test("the local HTTP reader isolates incomplete, unsupported and missing files w
   assert.equal((await get("/dm-sans.woff2")).status,200)
   assert.deepEqual(await readFile(metadata),prior)
   assert.deepEqual(await readBundle(root,loss),b)
+})
+
+test("an explicit dashboard fork writes a new local run and keeps the source unchanged", async t=>{
+  const root = await mkdtemp(join(tmpdir(),"branch-api-"))
+  t.after(()=>rm(root,{force:true,recursive:true}))
+  const bundle=await readBundle(base,loss)
+  await saveBundle(root,bundle)
+  const app=await dashboard(root)
+  t.after(()=>app.close())
+  const post=(body:unknown,origin=app.url)=>fetch(app.url+"/api/fork",{
+    method:"POST",body:JSON.stringify(body),headers:{"Content-Type":"application/json",origin},
+  })
+  const data = {id:loss,tick:3,actor:"idle"}
+  assert.equal((await post(data,"https://example.com")).status,403)
+  for(const patch of [{id:"../test"},{tick:6},{models:"foo"},{actor:"bad"},{reseed:"1"},{tick:1.2}]) {
+    assert.equal((await post({...data,...patch})).status,400)
+  }
+  const response=await post({...data,reseed:9})
+  assert.equal(response.status,201)
+  const result=await response.json() as {id:string,prefixCalls:number}
+  assert.equal(result.prefixCalls,0)
+  const copy=await readBundle(root,result.id)
+  assert.equal(copy.episode.parent?.tick,3)
+  assert.equal(copy.episode.parent?.policy,"reseed")
+  assert.equal(copy.episode.parent?.seed,9)
+  assert.deepEqual(await readBundle(root,loss),bundle)
+  assert.equal((await inventory(root)).length,2)
 })
