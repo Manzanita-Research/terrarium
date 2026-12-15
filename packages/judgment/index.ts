@@ -2,7 +2,7 @@ import { TypeSafeClient, TypeSafeConfig, TypeSafeDecisionModel } from "@effect/a
 import { Effect, Layer, Record as R, Schema as S } from "effect"
 import { Decision, DecisionModel } from "effect/ai"
 import { HttpClient } from "effect/http"
-import { Oracle, type OracleReply, type OracleRequest, type Provider } from "../core/oracle.ts"
+import { Oracle, RecordOracle, type OracleReply, type OracleRequest, type Provider } from "../core/oracle.ts"
 import { canonical, frozen, type Profile } from "../core/scenario.ts"
 import type { Operation } from "../core/world.ts"
 
@@ -98,10 +98,18 @@ export function jev<I, Q extends Questions, E>(
     }
     // Capture the response before the client drops extra fields and DecisionModel
     // relabels score indices and rescales rounded distributions.
+    const capture = yield* RecordOracle
     let raw: S.Json | undefined
     const { answers, usage } = yield* DecisionModel.decide(judgment.definition, { input: request.input }).pipe(
       TypeSafeConfig.withClientTransform(HttpClient.tap(response =>
-        Effect.map(response.json, body => { raw = body }))),
+        Effect.map(response.json, body => {
+          if (response.status < 200 || response.status >= 300) return
+          raw = body
+          const { input_tokens, output_tokens } = (body as { usage?: Record<string, unknown> } | null)?.usage ?? {}
+          const count = (value: unknown) =>
+            typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : undefined
+          capture(body, { source: "reported", input: count(input_tokens), output: count(output_tokens) })
+        }))),
       Effect.provide(TypeSafeDecisionModel.model(model)),
       Effect.provide(client),
     )

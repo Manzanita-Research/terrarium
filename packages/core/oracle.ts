@@ -1,5 +1,5 @@
 import * as D from "@alchemy.run/domain"
-import { Effect, Schema as S } from "effect"
+import { Context, Effect, Schema as S } from "effect"
 import { json, type Profile } from "./scenario.ts"
 import type { Operation } from "./world.ts"
 
@@ -17,6 +17,12 @@ export interface OracleReply {
     reportedUsd?: number, source: "measured" | "reported" | "estimated"
   }
 }
+// A decoder can reject the response before invoke() returns. Record the
+// public body as soon as it exists, without retaining transport context.
+export const RecordOracle = Context.Reference<(raw: S.Json, usage?: OracleReply["usage"]) => void>(
+  "Terrarium/RecordOracle", { defaultValue: () => () => {} },
+)
+
 export interface Provider {
   readonly mode?: "live" | "record" | "stub"
   readonly invoke: (request: OracleRequest) => Effect.Effect<OracleReply, unknown>

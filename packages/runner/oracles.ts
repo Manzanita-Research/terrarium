@@ -1,6 +1,6 @@
 import { Cause, Context, Effect, Exit } from "effect"
 import {
-  OraclePort, canonical, frozen, json, publicPayload, type AnyOracle, type OracleRequest, type Provider,
+  OraclePort, RecordOracle, canonical, frozen, json, publicPayload, type AnyOracle, type OracleReply, type OracleRequest, type Provider,
   type Source, type Submission, type World, type Operation, type ScenarioData,
 } from "../core/index.ts"
 import type { Bundle, OracleOptions, Trace } from "./types.ts"
@@ -123,7 +123,22 @@ export function oracles(world: World, bundle: Bundle, now: () => number, start: 
   }
 
   const call = (work: Work, row: Trace, provider: Provider) => Effect.gen(function* () {
+    function account(usage?: OracleReply["usage"]) {
+      if (!usage) return
+      for (const value of [usage.input, usage.output, usage.reasoning, usage.cached]) {
+        if (value != null && (!Number.isSafeInteger(value) || value < 0)) throw error(work.request.id, "invalid usage")
+      }
+      if (usage.reportedUsd != null && (!Number.isFinite(usage.reportedUsd) || usage.reportedUsd < 0)) {
+        throw error(work.request.id, "invalid cost")
+      }
+      row.usage = { ...usage, bucket: "world", model: work.request.model }
+    }
+    if (row.mode !== "stub") account({ source: "reported" })
     const result = yield* Effect.exit(Effect.suspend(() => provider.invoke(work.request)).pipe(
+      Effect.provideService(RecordOracle, (raw, usage) => {
+        if (row.mode === "record") row.provider = publicPayload(raw)
+        account(usage)
+      }),
       Effect.updateContext(() => Context.empty()),
       Effect.timeoutOrElse({ duration: timeoutMs, orElse: () => Effect.fail(new TimedOut()) }),
     ))
@@ -134,14 +149,7 @@ export function oracles(world: World, bundle: Bundle, now: () => number, start: 
       return
     }
     const { output, raw, usage } = result.value
-    if (usage) {
-      for (const value of [usage.input, usage.output, usage.reasoning, usage.cached]) {
-        if (value != null && (!Number.isSafeInteger(value) || value < 0)) throw error(work.request.id, "invalid usage")
-      }
-      row.usage = { ...usage, bucket: "world", model: work.request.model }
-    } else if (row.mode !== "stub") {
-      row.usage = { bucket: "world", model: work.request.model, source: "reported" }
-    }
+    account(usage)
     if (row.mode === "record" && raw !== undefined) row.provider = publicPayload(raw)
     try {
       const answer = validate(work, row, output)

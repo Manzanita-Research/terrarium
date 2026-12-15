@@ -136,3 +136,23 @@ test("the client mock passes through the full policy and offline replay lands on
   assert.equal(metrics(copy).world.calls, 0)
   assert.equal(sent.length, 1)
 })
+
+test("a rejected Jev response keeps its bill and public JSON without landing a command", async () => {
+  const { run, metrics } = await import("../packages/index.ts")
+  const { plan, sender } = await import("../examples/judgment/world.ts")
+  const bad = { ...response, answers: { ...answers, followUp: { type: "noul", noul: 1.1 } } }
+  for (const mode of ["record", "live"] as const) {
+    const { provider, sent } = fake(bad)
+    const failure = await Effect.runPromise(Effect.flip(run(plan, sender, {
+      oracles: { mode, providers: { Triage: provider } },
+    })))
+    assert.equal(sent.length, 2)
+    const b = failure.bundle!
+    const rows = b.trace.filter(t => t.kind === "oracle")
+    assert.deepEqual(rows.map(t => t.outcome), ["provider-error", "provider-error"])
+    for (const row of rows) assert.deepEqual(row.provider, mode === "record" ? bad : undefined)
+    assert.equal(metrics(b).world.input, 130)
+    assert.equal(metrics(b).world.calls, 2)
+    assert.ok(!b.inputs.some(i => i.source === "oracle"))
+  }
+})

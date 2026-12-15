@@ -32,6 +32,11 @@ carries reported token counts when supplied. Store the checked `reply.output` fo
 landing. It contains Effect's typed answers, including label-keyed distributions
 that may have been rescaled to correct rounding. Stubs return this same answer shape.
 
+When the provider returns a successful HTTP response with invalid answers, record
+mode preserves the public JSON body and reported usage before validation. Each
+retry is a separate world call. Network failures have unknown usage. Failed
+answers never reach the domain command.
+
 Only `lands` receives `probabilityBps`, `probabilitiesBps` and optional `confidenceBps`.
 Each value rounds independently to the nearest basis point, so a distribution can
 sum to slightly more or less than 10,000. A score keeps its fractional zero-based
