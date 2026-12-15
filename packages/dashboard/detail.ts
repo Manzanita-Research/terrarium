@@ -14,7 +14,7 @@ const kind = (r:Trace) => r.kind==="read" ? "eye" : r.kind==="model" ? "sparkle"
   r.kind==="oracle" ? "text" : r.operation==="EndTurn" ? "stop" : "tool"
 function trace(h:H,p:Params,b:Bundle,tick:number,row?:Trace) {
   const rows=b.trace.filter(t=>t.tick===tick)
-  const day=dayName(b.episode.world)
+  const day=dayName(b.episode.world,b.episode.unitMs)
   const jump=landmarks(b)
   function quick(t:Trace|undefined, label:string, name:"chart"|"alert"|"text") {
     return t && h.button.class("jump",t.step===row?.step && "here")
@@ -41,7 +41,7 @@ function header(h:H,p:Params,r:Run,b:Bundle) {
   const worth=e.graders[0]?.name
   const stock=fields(fields(final?.visible).dashboard).stockOnHand
   const stat=(name:string,value:string,negative=false)=>h.div.children(h.dt(name),h.dd.class(negative && "bad").children(value))
-  const day=dayName(e.world)
+  const day=dayName(e.world,e.unitMs)
   return h.div.class("episode-head").children(
     h.div.class("breadcrumbs").children(h.a.attr("href",listUrl(p)).children("Runs"),icon(h,"right",13),
       h.span(words(e.scenario.name)),icon(h,"right",13),h.code.attr("title",r.id).children(shortId(r.id))),
@@ -63,7 +63,7 @@ function header(h:H,p:Params,r:Run,b:Bundle) {
 function policy(h:H,p:Params,b:Bundle) {
   const results=checks(b)
   if (!results.length) return
-  const day=dayName(b.episode.world)
+  const day=dayName(b.episode.world,b.episode.unitMs)
   return h.section.class("panel check-panel").children(
     h.div.class("check-title").children(h.h2("Final checks"), h.span.children(icon(h,"lock",13),"Private grader")),
     results.map(item=>{
@@ -117,7 +117,7 @@ export function detail(h:H,p:Params,r:Run|undefined,b?:Bundle) {
     timeline(h,p,b,tick), policy(h,p,b),
     h.div.class("inspection").children(trace(h,p,b,tick,row),
       h.section.class("panel decision").children(h.div.class("section-head").children(
-        h.h2(row ? "Step "+row.step+" of "+b.trace.length : dayName(r.world!)+" "+tick),
+        h.h2(row ? "Step "+row.step+" of "+b.trace.length : dayName(r.world!,r.unitMs)+" "+tick),
         h.div.class("stepper").children(move(previous),move(next,true))),
         current ? evidence(h,p,b,current) : h.div.class("inset").children(h.p("No recorded step."))),
       knowledge(h,p,b,close,current)), footer(h,r,b))

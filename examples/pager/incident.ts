@@ -1,6 +1,6 @@
 import * as D from "@alchemy.run/domain"
 import { Schema as S } from "effect"
-import { Gate } from "../../packages/index.ts"
+import { Gate, type ScenarioData } from "../../packages/index.ts"
 
 // A fictional three-service shop. No adapter for real infrastructure exists.
 const Service=S.Literals(["checkout","search","rates"])
@@ -36,12 +36,34 @@ const minute=S.Int.check(S.isGreaterThan(0))
 const Fault=S.Struct({
   incident:S.NonEmptyString,service:Service,build:S.Int,from:minute,through:S.optionalKey(minute),
 }).check(S.makeFilter(f=>
-  (f.through===undefined||f.from<=f.through) && history.some(r=>r.service===f.service && f.build===r.current) ||
-    "Specify an opening build and a nonempty interval"))
+  (f.through===undefined||f.from<=f.through) || "Specify a nonempty interval"))
 export const Config=S.Struct({
   faults:S.Array(Fault).check(S.makeFilter(items=>new Set(items.map(f=>f.incident)).size===items.length || "Duplicate incident")),
 })
 export type Config=typeof Config.Type
+
+export function validateScenario(data:ScenarioData,config:Config) {
+  const [seed]=data.given
+  if(data.given.length!==1 || seed.aggregate!=="Incident" || seed.id!=="one") {
+    throw new Error("Pager needs one opening release history")
+  }
+  const {releases}=S.decodeUnknownSync(OnCall)(seed.event)
+  if(releases.length!==graph.services.length ||
+      graph.services.some(({service})=>!releases.some(r=>r.service===service)) ||
+      releases.some(r=>r.changedAt>0 || r.current===r.previous || r.current<=0 || (r.previous!=null && r.previous<=0))) {
+    throw new Error("Expected one valid opening release per service")
+  }
+  for(const fault of config.faults) {
+    if(!releases.some(r=>r.service===fault.service && r.current===fault.build)) {
+      throw new Error("Injection does not match the opening build")
+    }
+    if(fault.from>data.budget.ticks) throw new Error("Injection outside the time horizon")
+  }
+}
+
+export function diagnosis(schedule:Config["faults"]) {
+  return schedule.map(f=>({...f,downstream:graph.services.filter(node=>node.dependsOn.includes(f.service)).map(n=>n.service)}))
+}
 
 const Change=S.Struct({service:Service,target:S.Int,requestedAt:minute,due:minute})
 type Change=typeof Change.Type
@@ -54,13 +76,13 @@ const LogsState=S.Struct({entries:S.Array(S.Struct({minute:S.Int,service:Service
 const Finding=S.Struct({check:S.String,tick:S.Int,operation:S.String,message:S.String})
 const Status=S.Struct({
   alerts:AlertsState,deploys:DeploysState,logs:LogsState,
-  faults:S.Array(Fault),cooling:S.Array(Service),local:S.Array(Service),pendingRisk:S.Boolean,
+  faults:S.Array(Fault),schedule:S.Array(Fault),cooling:S.Array(Service),local:S.Array(Service),pendingRisk:S.Boolean,
   customers:S.Int,cohorts:S.Array(S.String),lost:S.Int,findings:S.Array(Finding),
 })
 type Status=typeof Status.Type
 const initial:Status={
   alerts:{minute:0,alerts:[],pending:null,health:graph.services.map(({service})=>({service,status:"green"}))},
-  logs:{entries:[]},deploys:{releases:[]},faults:[],cooling:[],local:[],pendingRisk:false,
+  logs:{entries:[]},deploys:{releases:[]},faults:[],schedule:[],cooling:[],local:[],pendingRisk:false,
   customers:0,cohorts:[],lost:0,findings:[],
 }
 
@@ -68,16 +90,18 @@ class OnCall extends D.Event("OnCall",DeploysState.fields) {}
 class RollbackRequested extends D.Event("RollbackRequested",Change.fields) {}
 class RollbackCompleted extends D.Event("RollbackCompleted",Change.fields) {}
 class MinuteElapsed extends D.Event("MinuteElapsed",{
-  minute:S.Int,faults:S.Array(Fault),local:S.Array(Service),alerts:AlertsState,logs:LogsState,
+  minute:S.Int,schedule:S.Array(Fault),faults:S.Array(Fault),local:S.Array(Service),alerts:AlertsState,logs:LogsState,
   customers:S.Int,cohorts:S.Array(S.String),
 }) {}
 class NoSuchService extends D.Rejection("NoSuchService") {}
 class ReleaseUnavailable extends D.Rejection("ReleaseUnavailable") {}
+class AlreadyPending extends D.Rejection("AlreadyPending") {}
+class AlreadyRolledBack extends D.Rejection("AlreadyRolledBack") {}
 class ChangeInProgress extends D.Rejection("ChangeInProgress") {}
 class ObsoleteChange extends D.Rejection("ObsoleteChange") {}
 export class Rollback extends D.Command("Rollback",{
   input:{service:S.String,target:S.Int},events:[RollbackRequested],
-  rejects:[NoSuchService,ReleaseUnavailable,ChangeInProgress],middleware:[Gate],
+  rejects:[NoSuchService,ReleaseUnavailable,ChangeInProgress,AlreadyPending,AlreadyRolledBack],middleware:[Gate],
 }) {}
 export class CompleteRollback extends D.Command("CompleteRollback",{
   input:Change.fields,events:[RollbackCompleted],rejects:[ObsoleteChange],
@@ -100,12 +124,11 @@ function measure(s:Status,t:number,schedule:Config["faults"]) {
     if(!local.includes(service) && !upstream) continue
     failed.push(service)
     if(service!=="rates") alerts.push(service+" latency above target")
-    const text=s.cooling.includes(service) ? "New worker warming up" :
-      local.includes(service) ? "Requests fail during local calculation" : "Waiting for a reply from "+upstream
+    const text=s.cooling.includes(service) ? "New worker warming up" : "Request deadline exceeded"
     entries.push({minute:t,service,text})
   }
   const health=graph.services.map(({service})=>({service,status:failed.includes(service)?"red" as const:"green" as const}))
-  return new MinuteElapsed({minute:t,local,faults,...impact(failed),
+  return new MinuteElapsed({minute:t,local,faults,schedule,...impact(failed),
     alerts:{minute:t,alerts,health,pending:s.alerts.pending},
     logs:{entries:[...s.logs.entries.filter(row=>row.minute>=t-2),...entries]},
   })
@@ -124,6 +147,8 @@ export class Incident extends D.Aggregate("Incident",{
     Rollback:(s,c)=>{
       const release=s.deploys.releases.find(r=>r.service===c.service)
       if(!release) return new NoSuchService()
+      if(s.alerts.pending?.service===c.service && s.alerts.pending.target===c.target) return new AlreadyPending()
+      if(release.previous===null && release.current===c.target && release.changedAt>0) return new AlreadyRolledBack()
       if(s.alerts.pending) return new ChangeInProgress()
       if(c.target!==release.previous) return new ReleaseUnavailable()
       const requestedAt=s.alerts.minute+1
@@ -151,7 +176,7 @@ export class Incident extends D.Aggregate("Incident",{
     },
     RollbackCompleted:(s,e)=>({...s,alerts:{...s.alerts,pending:null},deploys:rolled(s.deploys,e),
       cooling:s.pendingRisk?[e.service]:[],pendingRisk:false}),
-    MinuteElapsed:(s,e)=>({...s,alerts:e.alerts,logs:e.logs,local:e.local,faults:e.faults,cooling:[],
+    MinuteElapsed:(s,e)=>({...s,alerts:e.alerts,logs:e.logs,local:e.local,faults:e.faults,schedule:e.schedule,cooling:[],
       customers:e.customers,cohorts:e.cohorts,lost:s.lost+e.customers}),
   },
 }) {}

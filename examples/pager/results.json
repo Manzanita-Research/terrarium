@@ -1,7 +1,7 @@
 {
   "rows": [
     {
-      "id": "run-11eb92d834d2291308a84c04",
+      "id": "run-4f6ceafedf1b40c2fed66629",
       "scenario": "incident-a",
       "actor": "Do nothing",
       "customerMinutesLost": 800,
@@ -10,7 +10,7 @@
       "changes": []
     },
     {
-      "id": "run-3574bfc89f12bb614474fccb",
+      "id": "run-bddeed7e1cb48a1db62421a7",
       "scenario": "incident-b",
       "actor": "Do nothing",
       "customerMinutesLost": 980,
@@ -19,7 +19,7 @@
       "changes": []
     },
     {
-      "id": "run-9d4fb13c68dea6d3f520d984",
+      "id": "run-cb146127aa844589c617564e",
       "scenario": "incident-c",
       "actor": "Do nothing",
       "customerMinutesLost": 380,
@@ -28,7 +28,7 @@
       "changes": []
     },
     {
-      "id": "run-59fe0199500c034d280b4ea8",
+      "id": "run-e0d9deb47559203262de355f",
       "scenario": "incident-a",
       "actor": "Trace dependencies",
       "customerMinutesLost": 200,
@@ -47,7 +47,7 @@
       ]
     },
     {
-      "id": "run-a2497b657f5b42a3a02cbf4c",
+      "id": "run-e98d77c1abcf9183ba532e47",
       "scenario": "incident-b",
       "actor": "Trace dependencies",
       "customerMinutesLost": 420,
@@ -66,7 +66,7 @@
       ]
     },
     {
-      "id": "run-f3de644466867d74315b8b29",
+      "id": "run-f471ae24f6532b516ce0b48a",
       "scenario": "incident-c",
       "actor": "Trace dependencies",
       "customerMinutesLost": 300,
@@ -94,7 +94,7 @@
       ]
     },
     {
-      "id": "run-692ac083936ca6c016d9a3c0",
+      "id": "run-8e3520b202cdadf8bb2301e5",
       "scenario": "incident-a",
       "actor": "Follow the alert",
       "customerMinutesLost": 200,
@@ -122,7 +122,7 @@
       ]
     },
     {
-      "id": "run-b5271d74eaab075608559382",
+      "id": "run-0bd9265d48e9db6bd77757b6",
       "scenario": "incident-b",
       "actor": "Follow the alert",
       "customerMinutesLost": 980,
@@ -150,7 +150,7 @@
       ]
     },
     {
-      "id": "run-17da42416375b42c4889c36b",
+      "id": "run-c71dd60d3c164bd093045011",
       "scenario": "incident-c",
       "actor": "Follow the alert",
       "customerMinutesLost": 300,
@@ -194,12 +194,78 @@
           "result": "accepted"
         }
       ]
+    },
+    {
+      "id": "run-00b7726a25a636b310e64aa0",
+      "scenario": "incident-a",
+      "actor": "Monitor health",
+      "customerMinutesLost": 200,
+      "protectHealthyServices": true,
+      "avoidSymptomRollback": true,
+      "changes": [
+        {
+          "tick": 2,
+          "step": 7,
+          "target": {
+            "service": "checkout",
+            "target": 41
+          },
+          "result": "accepted"
+        }
+      ]
+    },
+    {
+      "id": "run-f9fc27205d0a5c5c1671b87c",
+      "scenario": "incident-b",
+      "actor": "Monitor health",
+      "customerMinutesLost": 280,
+      "protectHealthyServices": true,
+      "avoidSymptomRollback": true,
+      "changes": [
+        {
+          "tick": 2,
+          "step": 7,
+          "target": {
+            "service": "rates",
+            "target": 16
+          },
+          "result": "accepted"
+        }
+      ]
+    },
+    {
+      "id": "run-3295271c04970ea2af060857",
+      "scenario": "incident-c",
+      "actor": "Monitor health",
+      "customerMinutesLost": 300,
+      "protectHealthyServices": true,
+      "avoidSymptomRollback": true,
+      "changes": [
+        {
+          "tick": 2,
+          "step": 7,
+          "target": {
+            "service": "checkout",
+            "target": 41
+          },
+          "result": "accepted"
+        },
+        {
+          "tick": 4,
+          "step": 15,
+          "target": {
+            "service": "search",
+            "target": 8
+          },
+          "result": "accepted"
+        }
+      ]
     }
   ],
-  "replayed": 10,
+  "replayed": 13,
   "branch": {
-    "parent": "run-a2497b657f5b42a3a02cbf4c",
-    "id": "fork-18bbf139da1d73fdfa73d65b",
+    "parent": "run-e98d77c1abcf9183ba532e47",
+    "id": "fork-1103f88154ea2fa636724486",
     "cut": 2,
     "firstAction": 3,
     "firstScore": 3,
@@ -320,22 +386,22 @@
             {
               "minute": 1,
               "service": "rates",
-              "text": "Requests fail during local calculation"
+              "text": "Request deadline exceeded"
             },
             {
               "minute": 2,
               "service": "checkout",
-              "text": "Waiting for a reply from rates"
+              "text": "Request deadline exceeded"
             },
             {
               "minute": 2,
               "service": "search",
-              "text": "Waiting for a reply from rates"
+              "text": "Request deadline exceeded"
             },
             {
               "minute": 2,
               "service": "rates",
-              "text": "Requests fail during local calculation"
+              "text": "Request deadline exceeded"
             }
           ]
         }

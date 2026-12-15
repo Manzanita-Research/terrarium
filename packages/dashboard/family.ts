@@ -20,7 +20,7 @@ export function family(h:H,p:Params,rows:Run[]) {
   const nodes=id?lineage(rows,id):[]
   const root=nodes[0]?.run
   const key=root?.grades?.[0]?.name
-  const day=dayName(root?.world??"")
+  const day=dayName(root?.world??"",root?.unitMs)
   const longest=Math.max(1,...nodes.map(n=>n.run.ticks??0))
   const usable=nodes.filter(n=>ready(n.run)).map(n=>n.run)
   const byId=new Map(usable.map(r=>[r.id,r]))

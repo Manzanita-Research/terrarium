@@ -1,7 +1,7 @@
 // Serve a copy of fixtures/pager on port 4618.
 const p=await browser.getPage("main")
 const root="http://127.0.0.1:4618/"
-const parent="run-a2497b657f5b42a3a02cbf4c",child="fork-18bbf139da1d73fdfa73d65b"
+const parent="run-e98d77c1abcf9183ba532e47",child="fork-1103f88154ea2fa636724486"
 const pair="?page=compare&left="+parent+"&right="+child
 const detail="?run="+child
 const results=[]
@@ -19,7 +19,7 @@ await p.setViewport({width:1440,height:1190,deviceScaleFactor:1})
 const grid=await open("")
 check(grid.includes("Lower is better") && grid.includes("8 minutes"),"Loss direction and simulation unit")
 const row=await p.evaluate(()=>document.querySelector(".matrix tbody tr:nth-child(2)").innerText)
-check(row.includes("420")&&row.match(/980/g)?.length===2,"Incident B grid scores")
+check(row.includes("420")&&row.includes("280")&&row.match(/980/g)?.length===2,"Incident B grid scores")
 const bad=await open(detail+"&tick=6")
 check(bad.includes("Avoid symptom rollback") && bad.includes("Minute 3 · Rollback · Step 8"),"Final Check points to triggering command")
 await p.click(".check-jump")
@@ -29,7 +29,7 @@ await p.click(".jump")
 check((await read()).includes("ReleaseUnavailable") && (await read()).includes("No event was committed"),"Earlier rejection does not cause Check")
 await open("?run="+parent+"&step=9")
 const seen=await p.evaluate(()=>document.querySelector(".world").innerText)
-check(seen.includes("Waiting for a reply from rates") && seen.includes("checkout latency above target") &&
+check(seen.includes("Request deadline exceeded") && seen.includes("checkout latency above target") &&
   !seen.includes("incident-72B") && !seen.includes("diagnosis"),"Responder saw symptoms and logs only")
 await p.click(".segments button:last-child")
 check((await read()).includes("incident-72B") && (await read()).includes("Private · Hidden from the actor"),"Private diagnosis")

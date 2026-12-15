@@ -8,6 +8,7 @@ export interface Run {
   status: Bundle["episode"]["status"] | Exclude<Entry["status"], "ready">
   error?: string
   world?: string
+  unitMs?: number
   version?: string
   scenario?: string
   scenarioKey?: string

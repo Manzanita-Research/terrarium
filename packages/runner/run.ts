@@ -42,7 +42,7 @@ function execute({ world, data }: Plan, actor: Actor, options: RunOptions, resto
   const bundle: Bundle = {
     episode: {
       schema: 1, id: options.id ?? crypto.randomUUID(), world: world.name, version: world.version,
-      scenario: data, scenarioDigest: digest(data),
+      unitMs: world.unitMs, scenario: data, scenarioDigest: digest(data),
       ...restore && { parent: restore.link, seeds },
       actor: actor.name, role, epoch: options.epoch ?? 1, turns: [],
       ...profile && { oracleConfig: profile },

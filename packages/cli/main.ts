@@ -13,7 +13,7 @@ const usage = `Terrarium · local agent evaluation
 
   terrarium run [--world kiosk|lemonade|pager] [--actor greedy|buyer|seller|idle|qwen|smol] [--seed 7]
   terrarium run --world kiosk --supplier record|live|stub|scripted [--actor buyer]
-  terrarium run --world pager [--actor responder|shortcut|idle] [--scenario examples/pager/incident-a.json]
+  terrarium run --world pager [--actor responder|monitor|shortcut|idle] [--scenario examples/pager/incident-a.json]
   terrarium sweep [--actors qwen,smol,greedy] [--seeds 1,2,3,4,5] [--epochs 1] [--concurrency 1]
   terrarium fork ID --at N --actor NAME [--reseed N] [--supplier stub|record|live] [--journal]
   terrarium serve [--connection PATH | --spawn COMMAND | --claude qwen] [--ticks N]
@@ -69,12 +69,13 @@ export async function main(args: string[], signal: AbortSignal) {
     const batch = command === "sweep"
     if (!batch && command !== "run" || id) throw new Error(usage)
     const world = worldFor(opts.world ?? "kiosk")
-    const seeds = opts.seeds ?? opts.seed ?? (batch ? "1,2,3,4,5" : undefined)
-    const scenarios = await Promise.all((seeds ? seeds.split(",").map(integer) : [undefined]).map(seed =>
-      planFor(world, seed, opts)))
+    const seeds = opts.seeds ?? opts.seed ?? (batch && world.name!=="Pager" && !opts.scenario ? "1,2,3,4,5" : undefined)
+    const cases=batch && !opts.scenario && world.name==="Pager" ? ["incident-a","incident-b","incident-c"] : [undefined]
+    const scenarios = await Promise.all((seeds ? seeds.split(",").map(integer) : [undefined]).flatMap(seed =>
+      cases.map(name=>planFor(world, seed, opts,name))))
     const negotiation = !!scenarios[0].data.oracles?.SupplierVoice
     const oracles = supplierFor(negotiation, opts.supplier, pool)
-    const defaultActor = world.name === "Pager" ? (batch ? "responder,shortcut,idle" : "responder") :
+    const defaultActor = world.name === "Pager" ? (batch ? "responder,monitor,shortcut,idle" : "responder") :
       world.name === "Lemonade" ? "seller" : negotiation ? "buyer" : batch ? "qwen,smol,greedy" : "greedy"
     const actors = (opts.actors ?? opts.actor ?? defaultActor).split(",").map(a => actorFor(a, pool))
     const epochs = integer(opts.epochs ?? "1")

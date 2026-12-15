@@ -1,3 +1,4 @@
+import { dayName } from "./cursor.ts"
 import { catalog, summarize, type Run, unique } from "./data.ts"
 import { cost, duration, icon, identity, listUrl, number, score, shortActor, words, type H, type Params } from "./ui.ts"
 
@@ -69,7 +70,7 @@ export function matrix(h: H, p: Params, rows: Run[], grade: string) {
         const r = group[0]
         return h.tr.children(h.th.attr("scope","row").children(
           h.div.class("scenario-label").children(icon(h,r.scenario === "negotiation" ? "text" : "box",18),words(r.scenario)),
-          h.small("v" + r.scenarioVersion + " · " + number(r.budget) + " " + (r.world==="Pager"?"minutes":"ticks")),
+          h.small("v" + r.scenarioVersion + " · " + number(r.budget) + " " + (r.unitMs?dayName(r.world??"",r.unitMs).toLowerCase():"tick")+(r.budget===1?"":"s")),
           groups.some(g => g !== group && g[0].scenario === r.scenario) && h.small(r.scenarioKey!.slice(0, 6))),
           actors.map(a => cell(group,a)))
       })))),

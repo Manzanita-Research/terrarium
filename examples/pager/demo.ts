@@ -7,7 +7,7 @@ import { idle } from "../../packages/testing/index.ts"
 import { listBundles, readBundle, saveBundle } from "../../packages/store/index.ts"
 import { checks } from "../../packages/dashboard/checks.ts"
 import { compare } from "../../packages/dashboard/comparison.ts"
-import { cases, Pager, pager, responder, shortcut } from "./world.ts"
+import { cases, Pager, pager, responder, monitor, shortcut } from "./world.ts"
 
 const root=process.argv[2]??"runs/pager"
 const scenarios=await Promise.all(Object.keys(cases).map(async name=>{
@@ -16,7 +16,7 @@ const scenarios=await Promise.all(Object.keys(cases).map(async name=>{
   return Scenario(Pager,data)
 }))
 globalThis.fetch=async()=>{throw Error("Pager only uses simulated data")}
-const actors=[idle,responder,shortcut]
+const actors=[idle,responder,shortcut,monitor]
 const cells=await Effect.runPromise(sweep({root,actors,scenarios}))
 const rows=[]
 let parent:Bundle|undefined

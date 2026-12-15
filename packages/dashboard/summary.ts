@@ -26,7 +26,7 @@ export const inventory = (root: string) => scanBundles<Run>(root, ({ id, status,
     t.mode !== "stub" && t.outcome !== "playback" && !t.usage).length ?? 0
   return {
     id, status: status === "ready" ? e.status : status,
-    world: e.world, version: e.version, actor: e.actor, role: e.role, type: actor?.type,
+    world: e.world, unitMs:e.unitMs, version: e.version, actor: e.actor, role: e.role, type: actor?.type,
     scenario: scenario.name, scenarioVersion: scenario.version, parent: parent?.id, cut: parent?.tick, seedPolicy: parent?.policy,
     scenarioKey: hash([e.world, e.version, scenario, e.oracleConfig]), actorKey: hash([e.actor, e.role, e.actorConfig]),
     seed: parent?.seed ?? seed, epoch: e.epoch, grades: e.graders, budget: scenario.budget.ticks,

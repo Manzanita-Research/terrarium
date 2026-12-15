@@ -32,7 +32,7 @@ function plot(h:H,p:Params,items:Bundle[],grade:string,tick:number,diff:Comparis
   const y=(n:number)=>max===min?50:91-82*(n-min)/(max-min)
   const axis=Array.from({length:Math.min(final+1,9)},(_,i)=>Math.round(i*final/Math.max(1,Math.min(final,8))))
   const world=items[0].episode.world
-  const day=dayName(world)
+  const day=dayName(world,items[0].episode.unitMs)
   const choose=(tick:number)=>set(p,{tick})
   return h.div.class("paired-plot").children(
     h.div.class("scale").children(h.span(score(world,grade,max)),max!==min && h.span(score(world,grade,min))),
@@ -74,7 +74,7 @@ function harness(h:H,b:Bundle,r:Run) {
 
 function lane(h:H,p:Params,b:Bundle,r:Run,side:"left"|"right",tick:number,key:string,showUsage:boolean,first?:Trace) {
   const {episode:e}=b
-  const day=dayName(e.world)
+  const day=dayName(e.world,e.unitMs)
   const state=b.snapshots.find(row=>row.tick===tick)
   const rows=b.trace.filter(row=>row.tick===tick)
   const calls=rows.filter(row=>row.kind==="action" || row.kind==="read" || row.kind==="oracle")
@@ -109,7 +109,7 @@ function difference(h:H,a:Bundle,b:Bundle,tick:number,rows:Run[]) {
   if (!left || !right) return h.section.class("panel branch-ended").children("No pair of settled states at this tick.")
   const diffs=changes({visible:left.visible,grader:left.grader,scores:left.scores},{visible:right.visible,grader:right.grader,scores:right.scores})
   return h.section.class("panel deltas").children(
-    h.div.class("section-head").children(h.h2("Differences at close"),h.span.class("hint").children(dayName(a.episode.world)+" "+tick)),
+    h.div.class("section-head").children(h.h2("Differences at close"),h.span.class("hint").children(dayName(a.episode.world,a.episode.unitMs)+" "+tick)),
     !diffs.length ? h.p.class("inset").children("Both snapshots and grades match.") :
     h.div.class("delta-table").children(
       h.div.children(h.strong("Field"),h.strong(name(rows[0])),h.strong(name(rows[1]))),
@@ -153,7 +153,7 @@ export function pair(h:H,p:Params,rows:Run[],a?:Bundle,b?:Bundle) {
   const {firstAction,firstState,firstScore,cut,final}=diff
   const tick=Math.max(0,Math.min(final,p.has("tick") && Number.isSafeInteger(Number(p.get("tick"))) ? Number(p.get("tick")) :
     firstAction?.tick??firstState?.tick??firstScore?.tick??cut??0))
-  const day=dayName(a.episode.world)
+  const day=dayName(a.episode.world,a.episode.unitMs)
   const grades=a.episode.graders.filter(g=>b.episode.graders.some(other=>other.name===g.name))
   const grade=grades.find(g=>g.name===p.get("grade"))?.name ?? grades[0]?.name ?? "score"
   const jump=(title:string,i?:number)=>h.button.class("diff-link",i===tick&&"active").disabled(i===undefined)

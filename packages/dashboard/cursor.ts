@@ -8,8 +8,10 @@ export function cash(data: unknown) {
   const c = fields(fields(data).dashboard).cashCents
   return typeof c === "number" ? c : undefined
 }
-export const dayName = (world: string) => world==="Pager" ? "Minute" :
-  ["Kiosk","Lemonade","Desk"].includes(world) ? "Day" : "Tick"
+/** Use recorded clock metadata. Early Kiosk and Lemonade files predate this field. */
+export const dayName = (world:string, unitMs?:number) => unitMs===60_000?"Minute":
+  unitMs===3_600_000?"Hour":unitMs===86_400_000 ||
+    (!unitMs && ["Kiosk","Lemonade"].includes(world))?"Day":"Tick"
 export const meaningful = (row:Trace) => row.kind === "action" && row.operation !== "EndTurn"
 export const end = (b:Bundle) => Math.max(b.episode.ticks, b.trace.at(-1)?.tick ?? 0, b.snapshots.at(-1)?.tick ?? 0)
 export function tickFocus(b: Bundle, tick: number) {

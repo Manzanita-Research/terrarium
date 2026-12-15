@@ -46,6 +46,8 @@ export type Parts = { model: D.Model.Any, History: ReturnType<typeof compose>["H
 export interface Definition<C, T extends Observation> extends Parts {
   readonly version: string
   readonly config: S.Codec<C, unknown>
+  /** Cross-check the decoded configuration against the other validated scenario fields. */
+  readonly validateScenario?: (data:ScenarioData,config:C)=>void
   readonly roles: Readonly<Record<string, RoleApi>>
   /** Private read models can never be added to a role, even if they also use Gate. */
   readonly oracles?: readonly AnyOracle[]
@@ -78,6 +80,7 @@ export interface World extends Parts {
   prepare(config: unknown): {
     readonly phases: readonly Phase<unknown>[]
     readonly config: unknown
+    validateScenario?(data:ScenarioData):void
     stop(state: Observation, tick: number): string | undefined
   }
 }
@@ -112,6 +115,7 @@ export function World<C, T extends Observation>(spec: Definition<C, T>): World {
       const config = frozen(S.decodeUnknownSync(spec.config)(raw))
       return {
         config, phases: spec.phases,
+        validateScenario:data=>spec.validateScenario?.(data,config),
         stop: (state, tick) => spec.stop?.(state as T, tick, config),
       }
     },
@@ -125,13 +129,14 @@ function plan(world: World, fields: ScenarioData): Plan {
   if (world.scenarioVersions && !world.scenarioVersions.includes(data.version)) {
     throw new Error("Unsupported scenario version " + data.version)
   }
-  world.prepare(data.config)
+  const prepared=world.prepare(data.config)
   for (const [name, profile] of Object.entries(data.oracles ?? {})) {
     if (!world.oracles.some(o => o.name === name && o.version === profile.version)) {
       throw new Error("Unknown oracle or version " + name + "@" + profile.version)
     }
   }
   data.given.forEach((item, i) => startingFact(world, item, i))
+  prepared.validateScenario?.(data)
   return { world, data }
 }
 

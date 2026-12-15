@@ -1,3 +1,4 @@
+import { display } from "./display.ts"
 import type { Bundle, Fact, Trace } from "../runner/types.ts"
 import { isRejection } from "../runner/metrics.ts"
 import { changes, type Inspection } from "./inspect.ts"
@@ -52,7 +53,7 @@ function settlement(h:H,p:Params,b:Bundle,info:Inspection) {
   const now=cash(close.visible)
   const improves=(delta??0) * (b.episode.graders[0]?.higherIsBetter===false?-1:1)
   return h.div.class("settlement",improves<0 && b.episode.graders[0]?.higherIsBetter===false && "loss").children(
-    h.div.class("subhead").children(h.h4(dayName(b.episode.world)+" "+row.tick+" close"),
+    h.div.class("subhead").children(h.h4(dayName(b.episode.world,b.episode.unitMs)+" "+row.tick+" close"),
       delta!==undefined && h.strong.class(improves<0?"bad":improves>0?"good":"").children(
         (delta>0?"+":"")+score(b.episode.world,name,delta)+" "+words(name).toLowerCase())),
     typeof sold.revenueCents==="number" && typeof fee.feeCents==="number" && now!==undefined &&
@@ -75,15 +76,14 @@ function shipment(h:H,p:Params,b:Bundle,info:Inspection,cents:number) {
 }
 export function evidence(h:H,p:Params,b:Bundle,info:Inspection) {
   const {row,model,text,direct,reactions,before,after}=info
-  const day=dayName(b.episode.world), rejected=isRejection(row)
+  const day=dayName(b.episode.world,b.episode.unitMs), rejected=isRejection(row)
   const exact=before?.eventCount===row.eventStart && after?.eventCount===row.eventCount && after?.precision==="step"
   const order=fields(direct.find(f=>eventName(f)==="Ordered")?.event)
   const amount=typeof order.costCents==="number" ? order.costCents : undefined
   const related=info.oracles.filter(t=>t.step!==row.step)
   const accepted=row.outcome==="accepted" || row.outcome==="playback"
   const traceType=row.kind==="action"?"Tool input":row.kind==="read"?"View key":"Request"
-  const input=b.episode.world==="Pager" && row.operation==="Rollback" && typeof fields(row.input).target==="number"
-    ? String(fields(row.input).service)+" → v"+fields(row.input).target : summary(row.input) ?? "Unavailable"
+  const input=display(b.episode.world)?.command(row.operation,row.input) ?? summary(row.input) ?? "Unavailable"
   const read=row.kind==="read"
   const spending = fields(before?.visible).dashboard
   const balance=fields(spending).cashCents

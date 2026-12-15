@@ -38,7 +38,7 @@ export function cellId(plan: Plan, actor: Actor, epoch = 1, oracles?: OracleOpti
 
 function pending({ world, data }: Plan, actor: Actor, epoch: number, id: string): Bundle["episode"] {
   return {
-    schema: 1, world: world.name, version: world.version, id, epoch, scenario: data, ticks: 0, turns: [],
+    schema: 1, world: world.name, version: world.version, unitMs: world.unitMs, id, epoch, scenario: data, ticks: 0, turns: [],
     actor: actor.name, actorConfig: json(actor.config ?? { type: "scripted", name: actor.name }),
     role: actor.role ?? Object.keys(world.roles)[0], durationMs: 0, status: "abandoned", reason: "in-progress",
     graders: world.graders.map(({ name, kind, higherIsBetter }) => ({ name, kind, higherIsBetter })),

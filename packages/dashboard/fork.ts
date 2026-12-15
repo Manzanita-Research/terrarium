@@ -5,7 +5,7 @@ import { dayName } from "./cursor.ts"
 import { duration, icon, number, set, shortId, type Params, type H } from "./ui.ts"
 
 const labels: Record<string,string> = {
-  responder:"Trace dependencies", shortcut:"Follow the alert",
+  monitor:"Monitor health",responder:"Trace dependencies", shortcut:"Follow the alert",
   greedy:"Greedy", buyer:"Buyer", idle:"Idle", qwen:"Qwen2.5 0.5B", smol:"SmolLM2 360M", seller:"Seller",
 }
 
@@ -14,7 +14,7 @@ export const treeUrl = (id: string) => set(new URLSearchParams(), {page:"lineage
 
 export function forkBar(h:H, p:Params, b:Bundle, tick:number) {
   const {episode:e}=b
-  const day=dayName(e.world).toLowerCase()
+  const day=dayName(e.world,e.unitMs).toLowerCase()
   const name=day+" "+tick
   const actors=choices(e.world)
   const link=e.parent

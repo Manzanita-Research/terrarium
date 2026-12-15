@@ -1,29 +1,13 @@
+import { display } from "./display.ts"
 import type { Bundle, Snapshot } from "../runner/types.ts"
 import { at, dayName, fields } from "./cursor.ts"
 import { type Inspection, type ReadAt } from "./inspect.ts"
 import { diff } from "./evidence.ts"
 import { icon, jsonBlock, more, number, operation, score, set, words, type H, type Params } from "./ui.ts"
 
-function pagerRead(h:H,p:Params,data:unknown,key:string) {
-  const info=fields(data)
-  const items=(k:string)=>Array.isArray(info[k]) ? info[k].map(fields) : []
-  const line=(left:string,right:string)=>h.div.children(h.dt(left),h.dd(right))
-  const readings=[
-    ...items("health").map(r=>line(String(r.service),r.status==="red"?"Degraded":"Healthy")),
-    ...items("services").map(r=>line(String(r.service),Array.isArray(r.dependsOn) && r.dependsOn.length?
-      "Uses "+r.dependsOn.join(", "):"Independent")),
-    ...items("releases").map(r=>line(String(r.service),
-      (r.previous==null?"":"v"+r.previous+" → ")+"v"+r.current+" · Minute "+r.changedAt)),
-    ...items("entries").reverse().map(r=>line(r.minute+" · "+r.service,String(r.text))),
-  ]
-  if(!readings.length) return jsonBlock(h,data)
-  return h.div.children(
-    Array.isArray(info.alerts) && info.alerts.map(a=>h.p.class("signal").children(String(a))),
-    h.dl.class("book pager-book").children(readings),more(h,p,key,"Full view",data))
-}
-
 function book(h:H,p:Params,data:unknown,key:string,world:string) {
-  if(world==="Pager") return pagerRead(h,p,data,key)
+  const custom=display(world)?.read
+  if(custom) return custom(h,p,data,key)
   const values=fields(data)
   if (values.cashCents===undefined) return jsonBlock(h,data)
   const names:Record<string,string>={cashCents:"Cash",machineUnits:"In machine",stockOnHand:"In storage",
@@ -46,7 +30,7 @@ function readAt(h:H,p:Params,r:ReadAt,day:string,world:string) {
 }
 
 export function knowledge(h:H,p:Params,b:Bundle,close?:Snapshot,info?:Inspection) {
-  const day=dayName(b.episode.world)
+  const day=dayName(b.episode.world,b.episode.unitMs)
   const tab=p.get("state") ?? (info?"reads":"role")
   const current=info?.after ?? (!info?close:undefined)
   const state=(name:string,label:string)=>h.button.class(name===tab && "on").attr("aria-pressed",name===tab?"true":"false")

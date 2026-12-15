@@ -113,6 +113,7 @@ export interface Bundle {
     schema: 1
     id: string
     world: string
+    unitMs?: number
     version: string
     scenario: ScenarioData
     epoch: number

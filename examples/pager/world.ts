@@ -1,7 +1,7 @@
 import * as D from "@alchemy.run/domain"
 import { Effect, Layer, Option } from "effect"
 import { Check, compose, Phase, Scenario, Score, scripted, World } from "../../packages/index.ts"
-import { Alerts, CompleteRollback, Config, Deploys, Graph, history, Incident, Logs, MeasureMinute } from "./incident.ts"
+import { Alerts, CompleteRollback, Config, Deploys, Graph, history, Incident, Logs, MeasureMinute, diagnosis, validateScenario } from "./incident.ts"
 
 const parts=compose("Pager",{aggregates:[Incident],views:[Graph,Alerts,Deploys,Logs]})
 export class Responder extends D.Api("Responder",{
@@ -13,7 +13,7 @@ const mitigate=Phase<Config>("Mitigate",({tick,after})=>Effect.gen(function*(){
   if(pending?.requestedAt===tick) yield* after(1,"one",new CompleteRollback(pending))
 }))
 const sample=Phase<Config>("Impact",({tick,config,write})=>
-  write("one",new MeasureMinute({minute:tick,faults:config.faults.filter(f=>f.from<=tick && (f.through??tick)>=tick)})))
+  write("one",new MeasureMinute({minute:tick,faults:config.faults})))
 
 const observe=Effect.gen(function*(){
   const ref=Incident.ref("one")
@@ -21,13 +21,13 @@ const observe=Effect.gen(function*(){
   const alerts=Option.getOrThrow(yield* (yield* Alerts).get(ref))
   const logs=Option.getOrThrow(yield* (yield* Logs).get(ref))
   const deploys=Option.getOrThrow(yield* (yield* Deploys).get(ref))
-  const {faults,customers,cohorts,lost,findings}=yield* (yield* Incident).get("one")
-  return {visible:{graph,alerts,logs,deploys},grader:{diagnosis:faults,customers,cohorts,lost,findings}}
+  const {faults,schedule,customers,cohorts,lost,findings}=yield* (yield* Incident).get("one")
+  return {visible:{graph,alerts,logs,deploys},grader:{diagnosis:diagnosis(schedule),active:faults.map(f=>f.incident),customers,cohorts,lost,findings}}
 })
 type State=Effect.Success<typeof observe>
 const ignore=Effect.succeed(()=>Effect.void)
 export const definition={
-  ...parts,version:"1",scenarioVersions:["1"],unitMs:60_000,config:Config,checkpointable:true,
+  ...parts,version:"2",validateScenario,scenarioVersions:["1"],unitMs:60_000,config:Config,checkpointable:true,
   roles:{responder:Responder},phases:[mitigate,sample],observe,
   handlers:Layer.mergeAll(Graph.toLayer(ignore),Alerts.toLayer(ignore),Logs.toLayer(ignore),Deploys.toLayer(ignore)),
   graders:[
@@ -61,22 +61,36 @@ EndTurn advances one minute. No real services are involved.`,
 }
 
 // No access to injection times, scenario names or private aggregate state.
-export const responder=scripted("Trace dependencies",Responder,seat=>Effect.gen(function*(){
-  const c=seat.client
-  const report=yield* c.Alerts.get("one")
-  if(report?.alerts.length && !report.pending && seat.remaining>=4) {
-    const topology=yield* c.Graph.get("one")
-    const logs=yield* c.Logs.get("one")
-    const changes=yield* c.Deploys.get("one")
-    const failing=topology?.services.filter(s=>report.alerts.some(text=>text.startsWith(s.service+" ")))??[]
-    const suspects=[...new Set(failing.flatMap(s=>[...s.dependsOn,s.service]))]
-    const target=suspects.find(service=>logs?.entries.some(row=>row.minute===report.minute &&
-      row.service===service && row.text.includes("local calculation")))
-    const release=changes?.releases.find(r=>r.service===target)
-    if(release?.previous!=null) yield* c.Rollback({service:release.service,target:release.previous})
-  }
-  if(!seat.ended) yield* seat.endTurn
-}),{type:"scripted",version:"pager-trace-1"})
+function diagnose(proactive:boolean) {
+  return scripted(proactive?"Monitor health":"Trace dependencies",Responder,seat=>Effect.gen(function*(){
+    const c=seat.client
+    const report=yield* c.Alerts.get("one")
+    if(report && (proactive?report.health.some(h=>h.status==="red"):report.alerts.length>0) &&
+       !report.pending && seat.remaining>=4) {
+      const topology=yield* c.Graph.get("one")
+      const logs=yield* c.Logs.get("one")
+      const changes=yield* c.Deploys.get("one")
+      // Logs contain the same symptom everywhere. Compare consecutive sample
+      // times and prefer an earlier failure on a shared dependency.
+      const onset=new Map<string,number>()
+      for(const item of report.health) if(item.status==="red") {
+        let start=report.minute
+        while(logs?.entries.some(row=>row.service===item.service && row.minute===start-1)) start--
+        onset.set(item.service,start)
+      }
+      const candidates=topology?.services.filter(({service,dependsOn})=>
+        onset.has(service) && !dependsOn.some(dep=>(onset.get(dep)??Infinity)<onset.get(service)! ||
+          changes?.releases.some(r=>r.service===dep && r.changedAt===report.minute && r.previous===null)))
+      const release=changes?.releases.filter(r=>r.previous!=null && r.changedAt<(onset.get(r.service)??-Infinity) &&
+        candidates?.some(s=>s.service===r.service)).sort((a,b)=>
+          onset.get(a.service)!-onset.get(b.service)! || b.changedAt-a.changedAt)[0]
+      if(release?.previous!=null) yield* c.Rollback({service:release.service,target:release.previous})
+    }
+    if(!seat.ended) yield* seat.endTurn
+  }),{type:"scripted",version:"pager-trace-2",proactive})
+}
+export const responder=diagnose(false)
+export const monitor=diagnose(true)
 
 export const shortcut=scripted("Follow the alert",Responder,seat=>Effect.gen(function*(){
   const report=yield* seat.client.Alerts.get("one")

@@ -3,7 +3,7 @@ import { Scenario, type World } from "../core/index.ts"
 import type { Actor, OracleOptions } from "../runner/types.ts"
 import { idle } from "../testing/index.ts"
 import type { LocalModels } from "../local/runtime.ts"
-import { Pager, pager, responder, shortcut } from "../../examples/pager/world.ts"
+import { Pager, pager, responder, monitor, shortcut, cases } from "../../examples/pager/world.ts"
 import { Lemonade, seller, summer } from "../../examples/lemonade/world.ts"
 import { Kiosk, buyer, greedy, kiosk, negotiation } from "../../examples/kiosk/world.ts"
 import { localSupplier, supplierStub } from "../../examples/kiosk/supplier.ts"
@@ -21,6 +21,7 @@ export function worldFor(name: string): World {
 export function actorFor(name: string, pool: LocalModels): Actor {
   switch (name) {
     case "idle": return idle
+    case "monitor": return monitor
     case "responder": return responder
     case "shortcut": return shortcut
     case "buyer": return buyer
@@ -35,11 +36,12 @@ export function integer(raw: string) {
   if (!/^-?\d+$/.test(raw) || !Number.isSafeInteger(Number(raw))) throw new Error("Expected an integer, got " + raw)
   return Number(raw)
 }
-export async function planFor(world: World, seed: number | undefined, opts: Limits) {
+export async function planFor(world: World, seed: number | undefined, opts: Limits, caseName?:string) {
   if (opts.supplier && world !== Kiosk) throw new Error("--supplier requires Kiosk")
   const days = opts.ticks && integer(opts.ticks)
+  if(caseName && !Object.hasOwn(cases,caseName)) throw new Error("Unknown Pager scenario")
   const data = opts.scenario ? JSON.parse(await readFile(opts.scenario, "utf8")) :
-    (world === Pager ? pager("incident-b",seed,days || 8) : world === Lemonade ? summer(seed) : opts.supplier && opts.supplier !== "scripted"
+    (world === Pager ? pager((caseName??"incident-b") as keyof typeof cases,seed,days || 8) : world === Lemonade ? summer(seed) : opts.supplier && opts.supplier !== "scripted"
       ? negotiation(seed, days || 10) : kiosk(seed, days || 200)).data
   return Scenario(world, { ...data, seed: seed ?? data.seed, budget: { ...data.budget,
     ...opts.ticks && { ticks: days },

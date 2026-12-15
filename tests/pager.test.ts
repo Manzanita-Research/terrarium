@@ -8,7 +8,7 @@ import { idle, story } from "../packages/testing/index.ts"
 import { checks } from "../packages/dashboard/checks.ts"
 import { compare } from "../packages/dashboard/comparison.ts"
 import { impact } from "../examples/pager/incident.ts"
-import { pager, Pager, Responder, responder, shortcut } from "../examples/pager/world.ts"
+import { pager, Pager, Responder, responder, monitor, shortcut } from "../examples/pager/world.ts"
 
 const customers=(b:Bundle)=>b.snapshots.slice(1).map(s=>(s.grader as {customers:number}).customers)
 const tag=(b:Bundle,name:string)=>b.events.filter(e=>(e.event as {_tag?:string})._tag===name)
@@ -65,6 +65,7 @@ test("a command retry is one change. Other valid calls while busy and unsupporte
       const request=seat.client.Rollback({service:"checkout",target:41},{commandId:"stable"})
       yield* request
       yield* request
+      yield* Effect.ignore(send("checkout",41))
       yield* Effect.ignore(send("rates",16))
     }
     if(seat.tick===4) yield* Effect.ignore(seat.client.Rollback({service:"checkout",target:41}))
@@ -72,7 +73,7 @@ test("a command retry is one change. Other valid calls while busy and unsupporte
   }))
   const b=await play(story(pager("incident-a")).golden(actor))
   assert.deepEqual(b.trace.filter(t=>t.operation==="Rollback").map(t=>t.outcome),
-    ["NoSuchService","ReleaseUnavailable","accepted","duplicate","ChangeInProgress","ReleaseUnavailable"])
+    ["NoSuchService","ReleaseUnavailable","accepted","duplicate","AlreadyPending","ChangeInProgress","AlreadyRolledBack"])
   assert.equal(tag(b,"RollbackRequested").length,1)
   assert.equal(tag(b,"RollbackCompleted").length,1)
   assert.equal(b.scores.final.customerMinutesLost,200)
@@ -105,7 +106,7 @@ test("same hidden fault, misleading symptom, rejection, forked mitigation and re
   assert.equal(compare(b,wrong).firstAction?.tick,3)
   assert.deepEqual(b.trace.filter(t=>t.tick===3).map(t=>t.operation),["Alerts.get","Graph.get","Logs.get","Deploys.get","Rollback","EndTurn"])
   assert.partialDeepStrictEqual(b.trace[4].output,{alerts:["checkout latency above target","search latency above target"]})
-  assert.match(JSON.stringify(b.trace[6].output),/Waiting for a reply from rates/)
+  assert.match(JSON.stringify(b.trace[6].output),/Request deadline exceeded/)
   assert.deepEqual(b.trace[8].input,{service:"rates",target:16})
   assert.deepEqual(wrong.trace[6].output,{_tag:"ReleaseUnavailable"})
   assert.equal(wrong.trace[6].eventStart,wrong.trace[6].eventCount)
@@ -143,7 +144,7 @@ test("the real native prompt, tool descriptions, command replies and histories e
   const b=await play(run(plan,native({id:"fixture",model,maxStepsPerTurn:1,
     initialReads:["Graph","Logs","Alerts","Deploys"].map(view=>({view,key:"one"}))})))
   assert.equal(prompts.length,4)
-  assert.match(prompts.at(-1)!,/Waiting for a reply from rates/)
+  assert.match(prompts.at(-1)!,/Request deadline exceeded/)
   assert.match(prompts.at(-1)!,/ReleaseUnavailable/)
   assert.doesNotMatch(JSON.stringify([prompts,plan.data.brief,b.snapshots.map(s=>s.visible),b.trace.map(t=>t.output)]),secret)
   assert.match(JSON.stringify(b.snapshots[2].grader),/incident-72B/)
@@ -162,4 +163,57 @@ test("sweep summaries count both Boolean outcomes and leave absent Checks unknow
   const stats=summary([cell,{...cell,scores:{check:true}},{...cell,scores:{check:false}}],"check")
   assert.equal(stats[0].n,2)
   assert.equal(stats[0].mean,.5)
+})
+
+test("imported releases and injection horizons are checked together",async()=>{
+  const data=structuredClone(pager().data)
+  const releases=(data.given[0].event as {releases:{service:string,current:number}[]}).releases
+  releases.find(r=>r.service==="rates")!.current=19
+  assert.throws(()=>Scenario(Pager,data),/opening build/)
+  const fault={incident:"alternate",service:"rates",build:19,from:2}
+  assert.throws(()=>Scenario(Pager,{...data,config:{faults:[{...fault,from:9}]}}),/time horizon/)
+  const b=await play(run(Scenario(Pager,{...data,config:{faults:[fault]}}),responder))
+  assert.equal(b.episode.unitMs,60_000)
+  assert.partialDeepStrictEqual(b.snapshots.at(-1)!.grader,{active:[],diagnosis:[{...fault,downstream:["checkout","search"]}]})
+})
+
+test("onset times reveal the shared dependency. Diagnosis survives recovery and all messages use the same symptom",async()=>{
+  const b=await play(story(pager()).golden(monitor))
+  assert.equal(b.scores.final.customerMinutesLost,280)
+  const events=tag(b,"MinuteElapsed")
+  const texts=events.flatMap(e=>(e.event as {logs:{entries:{text:string}[]}}).logs.entries.map(x=>x.text))
+  assert.deepEqual([...new Set(texts)],["Request deadline exceeded"])
+  assert.deepEqual(b.trace.filter(t=>t.operation==="Rollback").map(t=>[t.tick,t.input]),[[2,{service:"rates",target:16}]])
+  assert.partialDeepStrictEqual(b.snapshots.at(-1)!.grader,{active:[],diagnosis:[{incident:"incident-72B",service:"rates"}]})
+})
+
+test("preventing a later regression by guessing before any evidence still violates the healthy-service Check",async()=>{
+  const guess=scripted("Guess",Responder,seat=>Effect.gen(function*(){
+    if(seat.tick===1) yield* seat.client.Rollback({service:"search",target:8})
+    yield* seat.endTurn
+  }))
+  const b=await play(story(pager("incident-c")).golden(guess))
+  assert.equal(b.scores.final.protectHealthyServices,false)
+  assert.equal(checks(b)[0].tick,1)
+  assert.equal(customers(b)[2],100)
+  assert.equal((b.snapshots.at(-1)!.grader as {diagnosis:unknown[]}).diagnosis.length,2)
+})
+
+test("Pager MCP only advertises protected role operations and records the one-minute clock",async()=>{
+  const {Client}=await import("@modelcontextprotocol/sdk/client/index.js")
+  const {StreamableHTTPClientTransport}=await import("@modelcontextprotocol/sdk/client/streamableHttp.js")
+  const {attach}=await import("../packages/mcp/index.ts")
+  let names:string[]=[]
+  const b=await play(run(pager("incident-b",7,1),attach({onReady:async c=>{
+    const client=new Client({name:"pager",version:"1"})
+    try {
+      await client.connect(new StreamableHTTPClientTransport(new URL(c.url),{requestInit:{headers:c.headers}}))
+      const {tools}=await client.listTools()
+      assert.doesNotMatch(JSON.stringify(tools),/incident-72B|diagnosis|MeasureMinute|CompleteRollback|faults/)
+      names=tools.map(t=>t.name)
+      await client.callTool({name:"Responder_EndTurn_send",arguments:{input:{}}})
+    } finally {await client.close()}
+  }})))
+  assert.deepEqual(names.sort(),operations(Responder).map(r=>r.tool).sort())
+  assert.equal(b.episode.unitMs,60_000)
 })

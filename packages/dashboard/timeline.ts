@@ -45,7 +45,7 @@ function line(h:H, data:Line, world:string, final:number, selected:number) {
 }
 
 export function timeline(h:H,p:Params,b:Bundle,tick:number) {
-  const world=b.episode.world, final=end(b), day=dayName(world), data=curves(b)
+  const world=b.episode.world, final=end(b), day=dayName(world,b.episode.unitMs), data=curves(b)
   const marks=markers(b)
   const choose=(i:number) => at(p,tickFocus(b,i),i)
   const hint=(i:number)=>[day+" "+i,...data.map(l=>words(l.name)+" "+valueLabel(world,l,l.points.find(pt=>pt.tick===i)?.value))].join(" · ")

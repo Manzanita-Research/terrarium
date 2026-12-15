@@ -161,7 +161,7 @@ The [MCP guide](packages/mcp/README.md) walks through a live headless Claude Cod
 
 ## Diagnose a simulated outage
 
-[Pager](examples/pager/README.md) uses the same clock, seats, journal and fork API. Follow the first alert and the shop loses 980 customer-minutes. Inspect the dependency logs and the loss falls to 420. Run `node --import tsx examples/pager/demo.ts` or open `./bin/terrarium.mjs dash --root fixtures/pager`.
+[Pager](examples/pager/README.md) uses the same clock, seats, journal and fork API. Follow the first alert and the shop loses 980 customer-minutes. Inspect the dependency logs and the loss falls to 420. Watch service health before an alert and it falls to 280. Run `node --import tsx examples/pager/demo.ts` or open `./bin/terrarium.mjs dash --root fixtures/pager`.
 
 ## Write a world
 
