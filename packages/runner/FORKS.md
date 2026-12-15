@@ -53,6 +53,10 @@ The two runs first differ on step 41. Refill put stock in the machine, which mad
 
 The [offline test](../../tests/fork.test.ts) checks all 65 prefix events including causal IDs, accepted inputs, snapshots and scores, zero new prefix calls and the first new model prompt. All 219 child events replay from the saved branch alone. The parent manifest is unchanged. Neither role incurred an API fee. Local compute has a cost outside these API totals.
 
+## Check a longer control
+
+Run `node --import tsx examples/kiosk/checkpoints.ts` to compare a day 180 handoff with and without checkpoint import. The control runs Greedy for 200 days. With a day 175 checkpoint the host executes five catch-up ticks before seating the operator. The journal path executes 180. Both reproduce all 1,621 events and the $1,442.65 final score for seed 7. The script reports local elapsed times per attempt, including the last 20 live turns.
+
 ## What crosses the cut
 
 - The episode records its parent ID, original actor, world and scenario versions, inclusive cut, seed choice, remaining budget, prefix checksum and restoration method. The top-level actor and configuration describe the replacement. A reseed changes draws strictly after the selected tick. Nested forks retain the earlier changes that actually took effect.

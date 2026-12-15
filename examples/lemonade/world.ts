@@ -59,7 +59,7 @@ const observe = Effect.gen(function* () {
   return { visible, grader: { cash: visible.cash } }
 })
 export const definition = {
-  ...parts, version: "1", config: Config, unitMs: 86_400_000,
+  ...parts, version: "1", scenarioVersions: ["1"], config: Config, unitMs: 86_400_000,
   roles: { seller: Seller }, handlers: Menu.toLayer(Effect.succeed(() => Effect.void)),
   phases: [demand], observe,
   graders: [Score<Effect.Success<typeof observe>>("cash", s => s.grader.cash)],

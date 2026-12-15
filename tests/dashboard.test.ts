@@ -102,7 +102,7 @@ test("an explicit dashboard fork writes a new local run and keeps the source unc
   t.after(()=>rm(root,{force:true,recursive:true}))
   const bundle=await readBundle(base,loss)
   await saveBundle(root,bundle)
-  const app=await dashboard(root)
+  const app=await dashboard(root,0,join(root,"no-weights"))
   t.after(()=>app.close())
   const post=(body:unknown,origin=app.url)=>fetch(app.url+"/api/fork",{
     method:"POST",body:JSON.stringify(body),headers:{"Content-Type":"application/json",origin},
@@ -122,4 +122,13 @@ test("an explicit dashboard fork writes a new local run and keeps the source unc
   assert.equal(copy.episode.parent?.seed,9)
   assert.deepEqual(await readBundle(root,loss),bundle)
   assert.equal((await inventory(root)).length,2)
+  const failed=await post({...data,actor:"smol"})
+  assert.equal(failed.status,400)
+  const error=await failed.text()
+  assert.match(error,/Saved failed branch fork-/)
+  assert.doesNotMatch(error,/no-weights/)
+  const trial=(await inventory(root)).find(row=>row.status==="failed")!
+  assert.equal(trial.parent,loss)
+  assert.equal(trial.ticks,3)
+  assert.equal(trial.reason,"actor-error")
 })

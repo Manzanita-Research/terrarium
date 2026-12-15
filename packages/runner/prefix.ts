@@ -49,7 +49,7 @@ export function checkpoint(bundle: Bundle, tick: number, pending: unknown): Chec
 function usable(source: Bundle, cp: Checkpoint, cut: number) {
   if (cp.version !== 1 || !Number.isSafeInteger(cp.tick) || cp.tick < 1 || cp.tick > cut ||
       !Array.isArray(cp.pending) || cp.eventCount !== source.snapshots[cp.tick].eventCount) return false
-  const known = source.episode.checkpoints?.some(item => item.tick === cp.tick && item.digest === cp.digest)
+  const known = source.episode.checkpoints?.some(item => item?.tick === cp.tick && item.digest === cp.digest)
   return known && cp.digest === checkpoint(source, cp.tick, cp.pending).digest
 }
 
@@ -98,8 +98,10 @@ export function prepare(world: World, source: Bundle, options: ForkOptions) {
     remaining: branch.remaining, prefix: fingerprint(source, tick), restored: "journal" }
   const restore: Restore = { source, link, seeds }
   if (options.checkpoint !== false && world.checkpointable) {
-    const candidate = options.checkpoint ?? e.checkpoints?.findLast(c => c?.tick <= tick)
-    if (candidate && usable(source, candidate, tick)) {
+    const list = e.checkpoints
+    if (list != null && !Array.isArray(list)) link.restored = "fallback"
+    const candidate = options.checkpoint ?? (Array.isArray(list) ? list.findLast(c => c?.tick <= tick) : undefined)
+    if (candidate && Array.isArray(list) && usable(source, candidate, tick)) {
       link.restored = "checkpoint"
       link.checkpointTick = candidate.tick
       restore.checkpoint = candidate
