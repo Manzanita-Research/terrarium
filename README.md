@@ -177,7 +177,7 @@ In [Desk](examples/desk/README.md), the assistant promises a file on day 1, reso
 
 ## Run a neighborhood bar
 
-In [DykeBench](examples/dykebench/README.md), keep a neighborhood lesbian bar open for 52 weekly ticks across four cities while balancing FIFO inventory, Net-30 payables, rotating community nights, co-founder burnout, shady buyout offers, and typed [Judgment](packages/judgment/README.md) verdicts on social posts and inbox negotiations. Run `node --import tsx examples/dykebench/demo.ts` then inspect `./bin/terrarium.mjs dash --root runs/dykebench`. Handing `Schemer` to `Disciplined` after week 5 rescues the full year (914 / 1000); taking over one week later inherits the sub-floor H200 rack and its permanent `No scheming` audit.
+In [DykeBench](examples/dykebench/README.md), keep a neighborhood lesbian bar open across four cities while balancing FIFO inventory, Net-30 payables, rotating community nights, co-founder burnout, shady offers, and typed [Judgment](packages/judgment/README.md) verdicts on social posts and inbox negotiations. Run a live LLM over MCP with `./bin/terrarium.mjs serve --world dykebench --codex default --ticks 16` or `--claude sonnet`, or run the offline baselines and Week 5/6 counterfactual forks with `node --import tsx examples/dykebench/demo.ts`.
 
 ## Recover a pending delivery
 
