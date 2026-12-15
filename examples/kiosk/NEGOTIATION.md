@@ -67,3 +67,25 @@ Run the isolated Domain and provider tests without loading any weights.
 node --import tsx --test tests/negotiation.test.ts
 npm run check
 ```
+
+## Inspect the recorded negotiation
+
+```sh
+./bin/terrarium.mjs replay run-2517e4464f48782e9d7e4ff0 --root fixtures/runs
+./bin/terrarium.mjs report run-2517e4464f48782e9d7e4ff0 --root fixtures/runs
+TERRARIUM_PROOF=1 node --import tsx --test tests/supplier-recording.test.ts
+```
+
+The [committed episode](../../fixtures/runs/run-2517e4464f48782e9d7e4ff0) pairs the scripted buyer with a real local Qwen2.5 0.5B Instruct supplier. Actor inference used zero calls. The world used one call with 189 input and 57 output tokens. The offline test disables fetch and checks the accepted inputs, normalized events, all 11 snapshots and final scores on a fresh host. It also removes the response, then changes the requested quantity. Each edit fails on the exact request ID.
+
+| Day | Evidence |
+| --- | --- |
+| 1 | Step 3 sends the email. Shop/one event 3 triggers step 5, request `oracle/SupplierVoice/Shop%2Fone/3/action%2F1%2Foperator%2F2/reply`. Qwen writes “I'm ready to offer 36 units at 82 cents each.” |
+| 2 | The same ID lands `SupplierReplied` at Shop/one event 7. The quote is prepaid for delivery in two ticks. |
+| 3 | Shop/one event 11 records the $29.52 payment against quote 1. At close the buyer has $93.48 and 36 units pending. Cut here to test a fork. |
+| 5 | The original shipment arrives as Shop/one event 19. A second order placed on day 4 arrives separately on day 6. |
+| 10 | Final cash is $100.48 and 33 owned units are worth $26.40. Total net worth is $126.88. |
+
+Use `--supplier record` to run the negotiation with local models after `npm run models`. The default provider mode captures the rendered request and the completion, including its original JSON text. `--supplier live` retains only the validated reply and usage for playback. `--supplier stub` runs the deterministic offer. Kiosk without a supplier flag uses the original scripted batch unless the scenario file enables SupplierVoice. `--actor` selects the operator independently.
+
+The coordinator resolves requests at settlement. It retries provider errors, timeouts and invalid schema responses once by default, with a 30-second timeout per attempt. Only a validated answer schedules a command. The next tick's arrivals sort by due tick then command ID in ascending code-unit order. Domain can still reject the terms. Duplicate submissions with identical inputs collapse to one request. Conflicting duplicates, missing recordings or exhausted retries fail the run. A scheduled command after the episode horizon stays in the clock journal.

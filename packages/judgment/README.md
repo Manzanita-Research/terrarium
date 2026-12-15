@@ -8,7 +8,8 @@ node --import tsx --test tests/judgment.test.ts
 ```
 
 [Helpdesk](../../examples/judgment/helpdesk.ts) defines a typed view, three questions,
-a stub and an `Assess` Domain command. The demo stops at command construction.
+a stub and an `Assess` Domain command. The [triage world](../../examples/judgment/world.ts)
+submits a ticket, records the policy response, lands the decision and verifies the replay.
 The tests use the pinned TypeSafe client with an in-memory HTTP transport.
 
 ## Wiring

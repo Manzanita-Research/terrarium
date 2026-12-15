@@ -28,11 +28,12 @@ function execute({ world, data }: Plan, actor: Actor, options: RunOptions) {
   const host = Memory.make({ manual: true, now: () => world.startMs + tick * world.unitMs })
   const log = journal(world, host.control, () => tick)
   const timeout = options.settleTimeoutMs ?? 5000
+  const profile = oracleConfig(data, options.oracles)
   const bundle: Bundle = {
     episode: {
       schema: 1, id: options.id ?? crypto.randomUUID(), world: world.name, version: world.version,
       scenario: data, actor: actor.name, role, epoch: options.epoch ?? 1, turns: [],
-      oracleConfig: oracleConfig(data, options.oracles),
+      ...profile && { oracleConfig: profile },
       actorConfig: json(actor.config ?? { type: "scripted", name: actor.name }), status: "completed", reason: "tick-limit", ticks: 0, durationMs: 0,
       graders: world.graders.map(({ name, kind, higherIsBetter }) => ({ name, kind, higherIsBetter })),
     },

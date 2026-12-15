@@ -6,11 +6,12 @@ import { nativeReplay } from "../actors/index.ts"
 import { replay, verifyReplay, run, metrics, sweep, summary } from "../runner/index.ts"
 import { LocalModels } from "../local/runtime.ts"
 import { readBundle } from "../store/index.ts"
-import { actorFor, integer, localPrices, planFor, worldFor } from "./catalog.ts"
+import { actorFor, integer, localPrices, planFor, supplierFor, worldFor } from "./catalog.ts"
 
 const usage = `Terrarium · local agent evaluation
 
-  terrarium run [--world kiosk|lemonade] [--actor greedy|seller|idle|qwen|smol] [--seed 7]
+  terrarium run [--world kiosk|lemonade] [--actor greedy|buyer|seller|idle|qwen|smol] [--seed 7]
+  terrarium run --world kiosk --supplier record|live|stub|scripted [--actor buyer]
   terrarium sweep [--actors qwen,smol,greedy] [--seeds 1,2,3,4,5] [--epochs 1] [--concurrency 1]
   terrarium replay ID [--native]
   terrarium report ID [--prices prices.json]
@@ -25,7 +26,7 @@ export async function main(args: string[], signal: AbortSignal) {
   const { values: opts, positionals: [command, id, ...extra] } = parseArgs({ args, allowPositionals: true, options: {
     help: flag, world: str, actor: str, actors: str, scenario: str, seed: str, seeds: str, epochs: str,
     root: str, models: str, native: flag, ticks: str, actions: str, tokens: str, wall: str, concurrency: str,
-    prices: str, quiet: flag, "retry-failed": flag,
+    prices: str, supplier: str, quiet: flag, "retry-failed": flag,
   } })
   if (opts.help || !command) return console.log(usage)
   if (extra.length) throw new Error(usage)
@@ -52,16 +53,18 @@ export async function main(args: string[], signal: AbortSignal) {
     const batch = command === "sweep"
     if (!batch && command !== "run" || id) throw new Error(usage)
     const world = worldFor(opts.world ?? "kiosk")
-    const defaultActor = world.name === "Lemonade" ? "seller" : batch ? "qwen,smol,greedy" : "greedy"
-    const actors = (opts.actors ?? opts.actor ?? defaultActor).split(",").map(a => actorFor(a, pool))
     const seeds = opts.seeds ?? opts.seed ?? (batch ? "1,2,3,4,5" : undefined)
     const scenarios = await Promise.all((seeds ? seeds.split(",").map(integer) : [undefined]).map(seed =>
       planFor(world, seed, opts)))
+    const negotiation = !!scenarios[0].data.oracles?.SupplierVoice
+    const oracles = supplierFor(negotiation, opts.supplier, pool)
+    const defaultActor = world.name === "Lemonade" ? "seller" : negotiation ? "buyer" : batch ? "qwen,smol,greedy" : "greedy"
+    const actors = (opts.actors ?? opts.actor ?? defaultActor).split(",").map(a => actorFor(a, pool))
     const epochs = integer(opts.epochs ?? "1")
     const concurrency = integer(opts.concurrency ?? "1")
     if (!batch && actors.length * scenarios.length * epochs !== 1) throw new Error("Use sweep for multiple cells")
     const cells = await Effect.runPromise(sweep({
-      root, actors, scenarios, epochs, concurrency, retryFailed: opts["retry-failed"], onCell: cell => {
+      root, actors, scenarios, epochs, concurrency, oracles, retryFailed: opts["retry-failed"], onCell: cell => {
         if (!opts.quiet) console.error(cell.id, cell.actor, "seed", cell.seed, cell.reason, cell.skipped ? "(kept)" : "")
       },
     }), { signal })

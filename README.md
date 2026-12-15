@@ -130,6 +130,19 @@ npm run models
 
 See the [rules and accounting](examples/kiosk/RULES.md), [measured results and method](examples/kiosk/RESULTS.md), [native actor guide](packages/actors/README.md) and [file format](packages/store/README.md).
 
+### Negotiate an order
+
+The [supplier example](examples/kiosk/NEGOTIATION.md) includes a local Qwen recording with 36 prepaid units in transit on day 3. Play it back from disk or use the deterministic stub.
+
+```sh
+./bin/terrarium.mjs replay run-2517e4464f48782e9d7e4ff0 --root fixtures/runs
+./bin/terrarium.mjs run --world kiosk --supplier stub
+# With the local weights installed
+./bin/terrarium.mjs run --world kiosk --supplier record
+```
+
+For typed probability, choice and ordered rating questions, see [Judgment](packages/judgment/README.md). Run `node --import tsx examples/judgment/run.ts` for a stubbed ticket triage. The direct Jev adapter is optional.
+
 ## Write a world
 
 1. Define aggregates and views with Domain. Tag each actor-visible command and view with `Gate`, implement view validation and specify all four API lists. Include `EndTurn`. Keep runner commands private. List private read models in `graderViews` so a mistaken role grant fails at construction.

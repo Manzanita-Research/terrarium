@@ -77,7 +77,8 @@ export function sweep(options: Matrix) {
         return result(episode.status, episode.reason, true, episode.ticks, scores.final)
       }
       const marker = pending(plan, actor, epoch, id)
-      marker.oracleConfig = oracleConfig(plan.data, options.oracles)
+      const profile = oracleConfig(plan.data, options.oracles)
+      if (profile) marker.oracleConfig = profile
       yield* Effect.tryPromise(() => markRunning(root, marker))
       const cache = responseCache(root, id)
       const attempted = yield* run(plan, actor, { id, epoch, responseCache: cache, oracles: options.oracles }).pipe(Effect.result)
