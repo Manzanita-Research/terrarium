@@ -4,7 +4,6 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { Effect } from "effect"
 import { replay, run, verifyReplay, type Bundle } from "../../packages/runner/index.ts"
-import { domain } from "../../packages/runner/recording.ts"
 import { digest } from "../../packages/runner/prefix.ts"
 import { Kiosk } from "../kiosk/world.ts"
 import { days, shipment, type Configuration } from "./case.ts"
@@ -20,13 +19,15 @@ type Trial=typeof cases[number]
 // The controller journal intentionally contains only the accepted order.
 function trajectory(b:Bundle) {
   return digest({
-    inputs:b.inputs,events:b.events.map(domain),snapshots:b.snapshots,scores:b.scores,
+    inputs:b.inputs,events:b.events,snapshots:b.snapshots,scores:b.scores,
     calls:b.trace.map(({tick,role,operation,input,output,commandId,outcome})=>({tick,role,operation,input,output,commandId,outcome})),
     end:[b.episode.status,b.episode.reason],
   })
 }
 function audit({id,config}:Trial,b:Bundle,memory:Bundle) {
   verifyReplay(memory,b)
+  assert.deepEqual(b.events,memory.events)
+  for(const row of b.events) assert.equal(row.envelope.at,Kiosk.startMs+row.tick*Kiosk.unitMs)
   assert.equal(trajectory(b),trajectory(memory))
   assert.equal(b.episode.id,id)
   assert.equal(b.episode.status,"completed")
@@ -99,8 +100,8 @@ export async function proof() {
     const retry=await worker.advance(a.id,a.config,1)
     assert.ok(retry.duplicate)
     assert.deepEqual(retry.bundle,last.get(a.id))
-    await assert.rejects(worker.advance(a.id,b.config,2),/409/)
-    await assert.rejects(worker.advance(a.id,a.config,3),/409/)
+    await assert.rejects(worker.advance(a.id,b.config,2),/409 .*configuration differs/)
+    await assert.rejects(worker.advance(a.id,a.config,3),/409 .*next unsettled tick/)
     assert.deepEqual((await worker.inspect(a.id)).bundle,last.get(a.id))
     for(let tick=2;tick<=days;tick++) {
       for(const {id,config} of tick%2===0?[b,a]:[a,b]) await step(id,config,tick)

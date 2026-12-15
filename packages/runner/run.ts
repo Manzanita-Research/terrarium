@@ -24,6 +24,7 @@ interface Segment {
   layer:ReturnType<typeof Memory.make>["layer"]
   control:{drain:Effect.Effect<void>}
   previous?:Bundle
+  setTime:(ms:number)=>void
 }
 /** Drive one settled tick on an existing single-writer Domain host. The host
  * owns the atomic commit of the controller bundle AND the underlying objects.
@@ -87,6 +88,7 @@ function execute({ world, data }: Plan, actor: Actor, options: RunOptions, resto
     bundle.snapshots=saved.snapshots.slice(0,-1)
     bundle.scores.curve=saved.scores.curve.slice(0,-1)
   }
+  segment?.setTime(world.startMs + tick * world.unitMs)
   const system = D.Api("Runner", {
     model: world.model, commands: world.model.commands.filter(c => !c.middleware.length).map(c => c.tag),
     views: world.model.views.filter(v => !v.definition.middleware?.length).map(v => v.viewName),
@@ -198,6 +200,7 @@ function execute({ world, data }: Plan, actor: Actor, options: RunOptions, resto
           canonical(cp.pending)!==canonical(state.pending) || state.tick!==tick) {
         throw Error("Saved Domain clock and controller checkpoint differ")
       }
+      yield* log.drain
       seats.restore()
     } else if (restore?.checkpoint) {
       const cp = restore.checkpoint
@@ -208,10 +211,13 @@ function execute({ world, data }: Plan, actor: Actor, options: RunOptions, resto
       if (state.tick !== tick || canonical(state.pending) !== canonical(cp.pending)) throw new Error("Clock differs")
       seats.restore()
       exchange.restore(tick)
+    }
+    const recovered = previous ?? (restore?.checkpoint ? restore.source : undefined)
+    if (recovered) {
       for (const row of bundle.inputs) if (row.source !== "actor" && row.source !== "implicit") {
         issued.set(row.commandId, canonical([row.command, row.input]))
       }
-      for (const row of restore.source.trace) if (row.tick <= tick && row.kind === "system" && row.commandId) {
+      for (const row of recovered.trace) if (row.tick <= tick && row.kind === "system" && row.commandId) {
         issued.set(row.commandId, canonical([row.operation, row.input]))
       }
     } else {
@@ -282,6 +288,7 @@ function execute({ world, data }: Plan, actor: Actor, options: RunOptions, resto
     }
     const play = (operator: Actor) => Effect.gen(function* () {
       tick++
+      segment?.setTime(world.startMs + tick * world.unitMs)
       stage = "actor"
       const name = operator.recordedTurns ? operator.recording?.episode.turns[tick - 1]?.actor ?? operator.name : operator.name
       const mark = performance.now()

@@ -2,13 +2,15 @@ import { test } from "node:test"
 import assert from "node:assert/strict"
 import { readFile } from "node:fs/promises"
 import { Effect } from "effect"
-import { replay, scripted, verifyReplay } from "../packages/index.ts"
+import { Phase, Scenario, World, replay, scripted, verifyReplay } from "../packages/index.ts"
 import { advance, stored } from "../packages/durable/controller.ts"
 import { stage } from "../packages/durable/storage.ts"
 import { readBundle, saveBundle } from "../packages/store/index.ts"
 import { shipment } from "../examples/durable/case.ts"
 import { proof } from "../examples/durable/proof.ts"
-import { Kiosk, Operator } from "../examples/kiosk/world.ts"
+import { journal } from "../packages/runner/journal.ts"
+import { Shop } from "../examples/kiosk/shop.ts"
+import { Kiosk, Operator, definition } from "../examples/kiosk/world.ts"
 import type { DurableObjectStorage } from "@cloudflare/workers-types"
 
 // Fault injection only. The end-to-end test below launches real workerd.
@@ -107,6 +109,72 @@ test("a durable cursor cannot reconstruct a missing host from the old journal or
   assert.deepEqual(await play(stored(empty)),bundle)
 })
 
+test("an interruption after the delivery or inside publication preserves one pending order",async()=>{
+  const {storage,rows,failCommit}=memory()
+  await play(advance(storage,plan,actor,id,1))
+  await play(advance(storage,plan,actor,id,2))
+  const before=rows()
+  let delivered=0
+  const fault=Phase("AfterDelivery",()=>Effect.gen(function*(){
+    delivered=(yield* (yield* Shop).get("one")).books.stockOnHand
+    return yield* Effect.die(new Error("Delivery interrupted"))
+  }))
+  const faulty=World({...definition,phases:[fault,...definition.phases]})
+  await assert.rejects(play(advance(storage,Scenario(faulty,plan.data),actor,id,3)),/Delivery interrupted/)
+  assert.equal(delivered,12)
+  assert.deepEqual(rows(),before)
+  failCommit()
+  await assert.rejects(play(advance(storage,plan,actor,id,3)),/Interrupted publication/)
+  assert.deepEqual(rows(),before)
+  const retry=await play(advance(storage,plan,actor,id,3))
+  assert.equal(retry.bundle.events.filter(r=>r.envelope.commandId==="due/1/Arrivals/one/Deliver").length,1)
+  assert.deepEqual(retry.bundle.episode.checkpoints?.at(-1)?.pending,[])
+  assert.equal((await play(advance(storage,plan,actor,id,3))).duplicate,true)
+})
+
+test("durable journals require the next sequence through restarts and across drains",async()=>{
+  const log=journal(Kiosk,{drain:Effect.void},()=>0)
+  const b=await readBundle("fixtures/durable","durable-almond")
+  const events=b.events.filter(e=>e.envelope.stream==="Shop/one")
+  log.events.push(events[0],events[1])
+  await play(log.drain)
+  log.events.push(events[3])
+  await assert.rejects(play(log.drain),/Expected durable sequence 3 in Shop\/one, got 4/)
+  const repeated=journal(Kiosk,{drain:Effect.void},()=>0)
+  repeated.events.push(events[0],events[0])
+  await assert.rejects(play(repeated.drain),/Expected durable sequence 2/)
+})
+
+test("events can start in a future simulated year and advance exactly one simulated day",async()=>{
+  const {storage}=memory()
+  const startMs=Date.UTC(2100,0,1)
+  const world=World({...definition,startMs})
+  const future=Scenario(world,plan.data)
+  const {bundle}=await play(advance(storage,future,actor,id,1))
+  assert.deepEqual([...new Set(bundle.events.map(e=>e.envelope.at))],[startMs,startMs+86_400_000])
+})
+
+test("a wall limit closes an interrupted request and retries return the same settled prefix",async()=>{
+  const {storage,rows}=memory()
+  const timed=Scenario(Kiosk,{...plan.data,budget:{...plan.data.budget,wallMs:600}})
+  const slow=scripted(actor.name,Operator,s=>s.tick===1?actor.play(s):Effect.gen(function*(){
+    yield* s.client.SaveNote({text:"unfinished"})
+    return yield* Effect.never
+  }),actor.config)
+  const domainRows=()=>[...rows()].filter(([key])=>!key.startsWith('"controller":'))
+  const one=await play(advance(storage,timed,slow,id,1))
+  assert.equal(one.bundle.episode.status,"suspended")
+  const prefix=domainRows()
+  const {bundle}=await play(advance(storage,timed,slow,id,2))
+  assert.equal(bundle.episode.status,"limited")
+  assert.equal(bundle.episode.reason,"wall-time")
+  assert.equal(bundle.episode.ticks,1)
+  assert.deepEqual(domainRows(),prefix)
+  assert.deepEqual(await play(advance(storage,timed,slow,id,2)),{bundle,duplicate:true})
+  await assert.rejects(play(advance(storage,timed,slow,id,3)),/already closed/)
+  await play(replay(Kiosk,bundle))
+})
+
 test("workerd recovers two Kiosks after cold starts, double delivery requests land once and both trajectories match",{
   timeout:90_000,
 },async()=>{
@@ -118,6 +186,7 @@ test("workerd recovers two Kiosks after cold starts, double delivery requests la
   for(const b of bundles) {
     const fixture=await readBundle("fixtures/durable",b.episode.id)
     verifyReplay(fixture,b)
+    assert.deepEqual(fixture.events,b.events)
     await play(replay(Kiosk,fixture))
   }
 })

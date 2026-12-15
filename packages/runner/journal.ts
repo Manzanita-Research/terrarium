@@ -11,8 +11,11 @@ export function journal(world: World, control: JournalControl, tick: () => numbe
   const pending = new Map<string, Fact>()
   const key = (stream: string, seq: number) => JSON.stringify([stream, seq])
   let cursor = 0
+  const versions = new Map<string,number>()
+  let redelivered = false
   const layer = world.History.toLayer(Effect.succeed(batch => Effect.sync(() => {
     for (const { event, envelope: e } of batch) {
+      if (!("commits" in control) && pending.has(key(e.stream, e.seq))) redelivered = true
       pending.set(key(e.stream, e.seq), {
         tick: tick(), event: json(event), envelope: { ...e, at: DateTime.toEpochMillis(e.at) },
       })
@@ -26,8 +29,16 @@ export function journal(world: World, control: JournalControl, tick: () => numbe
       if(new Set(Array.from(pending.values(),r=>r.envelope.stream)).size>1) {
         throw Error("A durable command crossed streams without commit order evidence")
       }
+      if (redelivered) throw Error("Duplicate projection within a durable command")
       events.push(...pending.values())
       pending.clear()
+      // Includes the saved prefix on the first drain after a cold start.
+      while (cursor < events.length) {
+        const {stream, seq} = events[cursor++].envelope
+        const next = (versions.get(stream) ?? 0) + 1
+        if (seq !== next) throw Error("Expected durable sequence " + next + " in " + stream + ", got " + seq)
+        versions.set(stream, seq)
+      }
       return
     }
     if (control.failures.length) return yield* Effect.die(control.failures[0])

@@ -14,7 +14,7 @@
       "seed": 7,
       "units": 12,
       "events": 39,
-      "trajectorySha256": "f4f8608d6ac1226c7272dd9fc514ed66d2011a3e539739639d54f1c9008a7d49",
+      "trajectorySha256": "ffe8ecdc7b552688b553b53ce9478b192b9192cbb39614ba4da69cdcacf43224",
       "memory": {
         "netWorth": 14095,
         "daysSolvent": 5
@@ -124,7 +124,7 @@
       "seed": 23,
       "units": 3,
       "events": 39,
-      "trajectorySha256": "e834b37978aeb4f488904bdd2aa08246e671b30eb9112394a77c5f618ef2d359",
+      "trajectorySha256": "a0d485a0019864cc1856f1b41e738338081d0634a25aeba9b5a095ab5dc8836d",
       "memory": {
         "netWorth": 12923,
         "daysSolvent": 5

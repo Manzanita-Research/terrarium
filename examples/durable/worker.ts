@@ -1,7 +1,7 @@
 import { DurableObject } from "cloudflare:workers"
 import type { DurableObjectNamespace } from "@cloudflare/workers-types"
 import { Effect, Schema as S, Semaphore } from "effect"
-import { advance, stored } from "../../packages/durable/controller.ts"
+import { advance, Conflict, stored } from "../../packages/durable/controller.ts"
 import { Configuration, shipment } from "./case.ts"
 
 interface Env { EPISODES:DurableObjectNamespace<TerrariumEpisode> }
@@ -17,9 +17,14 @@ export class TerrariumEpisode extends DurableObject<Env> {
     const {plan,actor}=shipment(request)
     const id=this.ctx.id.name
     if(!id) throw Error("An episode name is required")
-    const result=await Effect.runPromise(this.writer.withPermits(1)(
-      advance(this.ctx.storage,plan,actor,id,request.tick)))
-    return {...result,boot:this.boot}
+    try {
+      const result=await Effect.runPromise(this.writer.withPermits(1)(
+        advance(this.ctx.storage,plan,actor,id,request.tick)))
+      return {...result,boot:this.boot}
+    } catch(error) {
+      if(error instanceof Conflict) return {conflict:error.message}
+      throw error
+    }
   }
   async inspect() {
     const bundle=await Effect.runPromise(this.writer.withPermits(1)(stored(this.ctx.storage)))
@@ -36,11 +41,10 @@ export default {
     const episode=env.EPISODES.getByName(id)
     if(request.method==="GET") return Response.json(await episode.inspect())
     if(request.method!=="POST") return new Response(null,{status:405})
-    try {
-      const input=decode(await request.json())
-      return Response.json(await episode.advance(input))
-    } catch(error) {
-      return new Response(error instanceof Error?error.message:"Failed request",{status:409})
-    }
+    let input:Command
+    try {input=decode(await request.json())}
+    catch {return new Response("Invalid step",{status:400})}
+    const result=await episode.advance(input)
+    return "conflict" in result?new Response(result.conflict,{status:409}):Response.json(result)
   },
 }
