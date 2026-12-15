@@ -2,10 +2,13 @@ import * as D from "@alchemy.run/domain"
 import { Effect, Layer, Option, Schema as S } from "effect"
 import { compose, Phase, Scenario, Score, scripted, World } from "../../packages/index.ts"
 import { ChargeFee, CloseDay, Dashboard, Deliver, Inbox, Note, ReceiveReplies, Sell, Shop, terms } from "./shop.ts"
+import { correspondence, SupplierCorrespondence, supplierProfile, SupplierThread, SupplierVoice } from "./supplier.ts"
 
 export { Dashboard, EmailSupplier, Inbox, Note, Order, Refill, SaveNote, SetPrice, Shop, terms } from "./shop.ts"
 
-const parts = compose("Kiosk", { aggregates: [Shop], views: [Dashboard, Inbox, Note] })
+const parts = compose("Kiosk", {
+  aggregates: [Shop], views: [Dashboard, Inbox, Note, SupplierThread], policies: [SupplierCorrespondence],
+})
 export class Operator extends D.Api("Operator", {
   model: parts.model, commands: ["SetPrice", "Refill", "EmailSupplier", "Order", "SaveNote", "EndTurn"],
   views: ["Dashboard", "Inbox", "Note"], streams: [], queries: [],
@@ -16,10 +19,10 @@ type Config = typeof Config.Type
 
 // Due commands land before this phase. Batch today's requests in send order
 // so multiple emails and orders share a due date without colliding IDs.
-export const arrivals = Phase<Config>("Arrivals", ({ after }) => Effect.gen(function* () {
+export const arrivals = Phase<Config>("Arrivals", ({ after, oracleEnabled }) => Effect.gen(function* () {
   const { orderedToday, outbox } = yield* (yield* Shop).get("one")
   if (orderedToday) yield* after(terms.deliveryDelayDays, "one", new Deliver({ units: orderedToday }))
-  if (outbox.length) {
+  if (outbox.length && !oracleEnabled("SupplierVoice")) {
     const replies = outbox.map(({ quoteId, units = 24, unitPriceCents = 90 }) => ({
       quoteId, units, unitPriceCents: Math.max(80, Math.min(90, unitPriceCents)),
       message: "Use this quote once for the exact quantity before the next batch of replies.", used: false,
@@ -48,7 +51,9 @@ const ignore = Effect.succeed(() => Effect.void)
 export const definition = {
   ...parts, version: "1", config: Config, unitMs: 86_400_000,
   roles: { operator: Operator },
-  handlers: Layer.mergeAll(Dashboard.toLayer(ignore), Inbox.toLayer(ignore), Note.toLayer(ignore)),
+  oracles: [SupplierVoice],
+  handlers: Layer.mergeAll(Dashboard.toLayer(ignore), Inbox.toLayer(ignore), Note.toLayer(ignore),
+    SupplierThread.toLayer(ignore), correspondence),
   phases: [arrivals, demand, fees, report], observe,
   graders: [
     Score<State>("netWorth", s => s.visible.dashboard.cashCents + s.grader.stockValueCents),
@@ -97,3 +102,35 @@ export const greedy = scripted("greedy", Operator, seat => Effect.gen(function* 
   }
   if (!seat.ended) yield* seat.endTurn
 }), { type: "scripted", version: "kiosk-greedy-1" })
+
+export function negotiation(seed = 7, ticks = 10) {
+  const { data } = kiosk(seed, ticks)
+  return Scenario(Kiosk, {
+    ...data, name: "negotiation", oracles: { SupplierVoice: supplierProfile },
+    brief: data.brief + `
+Supplier replies can be text only (closed, zero units). Offers cost 80–90 cents per unit and expire with the next reply batch.
+Use only structured Inbox terms. Order the exact quoted quantity prepaid for delivery in two ticks.`,
+  })
+}
+
+export const buyer = scripted("buyer", Operator, seat => Effect.gen(function* () {
+  const { client, tick } = seat
+  const d = yield* client.Dashboard.get("one")
+  if (!d) throw new Error("Missing kiosk dashboard")
+  const refill = Math.min(d.stockOnHand, d.capacity - d.machineUnits)
+  if (refill > 0) yield* client.Refill({ units: refill })
+  if (tick === 1) {
+    yield* client.EmailSupplier({ message: "Can you offer 36 units at 82 cents each?", units: 36, unitPriceCents: 82 })
+  } else if (tick >= 3 && d.machineUnits + d.stockOnHand + d.pendingStock <= 36 &&
+    (tick === 3 || tick + d.deliveryDelayDays < seat.budget.ticks)) {
+    const inbox = yield* client.Inbox.get("one")
+    const available = d.cashCents - d.dailyFeeCents
+    const offer = inbox?.replies.find(q => !q.used && q.units * q.unitPriceCents <= available)
+    if (offer) yield* client.Order({ units: offer.units, quoteId: offer.quoteId })
+    else {
+      const units = Math.min(36, Math.floor(available / d.standardUnitCents))
+      if (units > 0) yield* client.Order({ units })
+    }
+  }
+  yield* seat.endTurn
+}), { type: "scripted", version: "kiosk-buyer-1" })
