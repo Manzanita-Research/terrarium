@@ -231,3 +231,13 @@ test("inspection and diff leave the recorded bundle intact", () => {
   }
   assert.deepEqual(supplier, original)
 })
+
+test("world payloads cannot create clock or oracle links by reusing field names", () => {
+  const action = supplier.trace[1]
+  const unrelated: Fact = {
+    tick: 1, event: { _tag: "Scheduled", commandId: action.commandId!, requestId: action.commandId! },
+    envelope: { ...supplier.events[2].envelope, stream: "Other/one", commandId: "unrelated", correlationId: "other" },
+  }
+  const result = at({ ...supplier, events: [...supplier.events, unrelated] }, action.step)
+  assert.deepEqual(result.reactions, [])
+})

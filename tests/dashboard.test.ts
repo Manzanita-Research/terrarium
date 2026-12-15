@@ -1,3 +1,4 @@
+import "../examples/display.ts"
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { join } from "node:path"
@@ -28,7 +29,7 @@ test("recorded grades, costs, linked selection and warning marks share the same 
   assert.deepEqual(chart.map(c=>c.points[3].value), [9885,1325,3])
   const p = params("?run="+loss+"&q=91f6868c&actorKey="+r.actorKey)
   const jump = landmarks(b)
-  assert.equal(jump.spend.step,13)
+  assert.equal(jump.spend?.step,13)
   assert.equal(jump.rejection?.step,19)
   const current = cursor(b,params(at(p,jump.spend)))
   const next = cursor(b,params(at(p,b.trace[13])))

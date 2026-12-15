@@ -1,5 +1,6 @@
+import { display } from "./display.ts"
 import type { Bundle } from "../runner/types.ts"
-import { at, cash, dayName, end, markers, tickFocus } from "./cursor.ts"
+import { at, dayName, end, markers, tickFocus } from "./cursor.ts"
 import { icon, score, words, type H, type Params } from "./ui.ts"
 
 export type Point = { tick:number, value:number }
@@ -8,14 +9,10 @@ const palette = ["#17664d","#8070b5","#367a95","#966447","#926684"]
 export function curves(bundle:Bundle): Line[] {
   const lines:Line[] = bundle.episode.graders.map(({name,kind},i)=>({
     name, ...(kind==="check"?{check:true}:{}), color:palette[i%palette.length], points:bundle.scores.curve.flatMap(({tick,values})=>
-      values[name] == null ? [] : [{ tick, value:Number(values[name]) }]),
+      !Object.hasOwn(values,name) || values[name] == null ? [] : [{ tick, value:Number(values[name]) }]),
   }))
-  if(bundle.episode.world==="Kiosk") lines.splice(1,0,{
-    name:"cashCents", color:"#bf6534", points:bundle.snapshots.flatMap(({tick,visible})=>{
-      const value=cash(visible)
-      return value === undefined ? [] : [{tick,value}]
-    }),
-  })
+  const extra=display(bundle.episode.world)?.curves?.(bundle)
+  if(extra) lines.splice(1,0,...extra)
   return lines
 }
 export const percent = (t:number, last:number) => 100*t/Math.max(1,last)+"%"

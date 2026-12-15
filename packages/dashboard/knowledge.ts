@@ -2,18 +2,17 @@ import { display } from "./display.ts"
 import type { Bundle, Snapshot } from "../runner/types.ts"
 import { at, dayName, fields } from "./cursor.ts"
 import { forSeat, type Inspection, type ReadAt } from "./inspect.ts"
-import { diff } from "./evidence.ts"
-import { icon, jsonBlock, more, number, operation, score, set, words, type H, type Params } from "./ui.ts"
+import { diff, fieldLabel, fieldValue } from "./evidence.ts"
+import { icon, jsonBlock, more, number, operation, set, words, type H, type Params } from "./ui.ts"
 
 function book(h:H,p:Params,data:unknown,key:string,world:string) {
-  const custom=display(world)?.read
-  if(custom) return custom(h,p,data,key)
-  const values=fields(data)
-  if (values.cashCents===undefined) return jsonBlock(h,data)
-  const names:Record<string,string>={cashCents:"Cash",machineUnits:"In machine",stockOnHand:"In storage",
-    pendingStock:"Pending delivery",priceCents:"Price",unitsSold:"Units sold",dailyFeeCents:"Daily fee"}
-  return h.div.children(h.dl.class("book").children(Object.keys(names).filter(k=>typeof values[k]==="number")
-    .map(k=>h.div.children(h.dt(names[k]),h.dd(score("",k,Number(values[k])))))),
+  const custom=display(world)?.read?.(h,p,data,key)
+  if(custom) return custom
+  const entries=Array.isArray(data) ? Object.entries(data) : Object.entries(fields(data))
+  if(!entries.length) return jsonBlock(h,data)
+  return h.div.children(h.dl.class("book").children(entries.map(([name,value])=>
+    h.div.children(h.dt.attr("title",name).children(Array.isArray(data)?"Item "+(Number(name)+1):fieldLabel(name)),
+      h.dd(fieldValue(world,name,value))))),
     more(h,p,key,"Full view",data))
 }
 
@@ -41,7 +40,7 @@ export function knowledge(h:H,p:Params,b:Bundle,close?:Snapshot,info?:Inspection
     t.actor===info.row.actor && t.role===info.row.role))
   const last=priorTurn && forSeat(b.snapshots.find(s=>s.tick===priorTurn.tick-1),info.row.role)
   const didRead=info && info.reads.length>0
-  const system=info?.row.role==="system" && b.episode.turnMode==="simultaneous"
+  const system=info?.row.kind==="system" && b.episode.turnMode==="simultaneous"
   const oracle=info?.row.kind==="oracle" ? info.row : undefined
   const source=oracle?.source && b.trace.find(t=>t.commandId===oracle.source?.commandId && t.outcome==="accepted")
   const question=fields(oracle?.input).input
@@ -56,19 +55,19 @@ export function knowledge(h:H,p:Params,b:Bundle,close?:Snapshot,info?:Inspection
           source && h.button.class("read-link").on("click",at(p,source)).children(operation(source)+" · Step "+source.step,icon(h,"right",13)),
           h.p.class("note").children("Input sent to "+oracle.operation+" · "+day+" "+oracle.tick),
           jsonBlock(h,question)),
-        system && h.p.class("note").children("This is a settlement command. Select a trader’s step to see their observations."),
+        system && h.p.class("note").children("This is a settlement command. Select an actor’s step to see their observations."),
         !oracle && !system && !didRead && h.p.class("note").children("No accepted reads recorded for this actor by this decision."),
         info?.reads.map(r=>readAt(h,p,r,day,b.episode.world)),
         didRead && h.p.class("note").children("Last successful reads for "+(info?.row.role ?? actor)+". "+
           (info.model ? "Only reads available before the model replied are shown." : ""))),
-      tab==="role" && system && h.p.class("note").children("No trader controls the settlement command."),
+      tab==="role" && system && h.p.class("note").children("No actor controls the settlement command."),
       tab==="role" && !system && h.div.class("knowledge").children(
         h.p.class("note").children(b.episode.turnMode==="simultaneous"?
-          "Available to "+words(info?.row.role??b.episode.role)+". Check Actor reads to see which views the trader used.":
+          "Available to "+words(info?.row.role??b.episode.role)+". Check Actor reads to see which views the actor used.":
           "Available through the role. The actor may have skipped these views."),
         current && h.h4(stateLabel!),
         current && Object.entries(fields(current.visible)).map(([k,v])=>h.div.class("observed").children(
-          h.strong(words(k)),book(h,p,v,"role"+k,b.episode.world))),
+          h.strong(fieldLabel(k)),book(h,p,v,"role"+k,b.episode.world))),
         current && !Object.keys(fields(current.visible)).length && jsonBlock(h,current.visible),
         !current && h.p.class("note").children("No prior state available."),
         info && last && info.before && h.div.class("changes").children(h.h4("Since the previous turn"),

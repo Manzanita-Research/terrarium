@@ -1,17 +1,15 @@
+import { display } from "./display.ts"
 import type { Bundle, Trace } from "../runner/types.ts"
 import { isRejection } from "../runner/metrics.ts"
 import { set, type Params } from "./ui.ts"
 
 export const fields = (data: unknown): Record<string, unknown> =>
   data && typeof data === "object" && !Array.isArray(data) ? data as Record<string, unknown> : {}
-export function cash(data: unknown) {
-  const c = fields(fields(data).dashboard).cashCents
-  return typeof c === "number" ? c : undefined
+/** Recorded clock metadata takes precedence over legacy display defaults. */
+export function dayName(world:string, unitMs?:number) {
+  const unit=unitMs ?? display(world)?.legacyUnitMs
+  return unit===60_000?"Minute":unit===3_600_000?"Hour":unit===86_400_000?"Day":"Tick"
 }
-/** Use recorded clock metadata. Early Kiosk and Lemonade files predate this field. */
-export const dayName = (world:string, unitMs?:number) => unitMs===60_000?"Minute":
-  unitMs===3_600_000?"Hour":unitMs===86_400_000 ||
-    (!unitMs && ["Kiosk","Lemonade"].includes(world))?"Day":"Tick"
 export const rejectedWrite=(row:Trace)=>row.kind==="system" && !["accepted","pending","interrupted","duplicate"].includes(row.outcome)
 export const rejected=(row:Trace)=>isRejection(row) || rejectedWrite(row)
 export const meaningful = (row:Trace) => row.kind === "action" && row.operation !== "EndTurn"
@@ -46,13 +44,18 @@ export function markers(b:Bundle) {
   if (failure) item(failure.tick).failure=b.trace.find(t=>t.step===failure.step && t.tick===failure.tick) ?? failure.tag
   return by
 }
-export function landmarks(b:Bundle) {
-  const events = new Map(b.events.filter(e=>fields(e.event)._tag==="Ordered")
-    .map(e=>[e.envelope.commandId,Number(fields(e.event).costCents)]))
+export function jumpTargets(b:Bundle) {
+  const jump=display(b.episode.world)?.jump
+  const target=jump?.find(b)
   return {
-    spend: b.trace.filter(r=>r.kind==="action" && r.outcome==="accepted" && r.commandId && events.has(r.commandId))
-      .sort((a,b)=>events.get(b.commandId!)! - events.get(a.commandId!)!)[0],
+    highlight: jump && target ? {row:target,label:jump.label} : undefined,
     rejection: b.trace.find(rejected),
-    supplier: b.trace.find(t=>t.kind==="oracle"),
+    oracle: b.trace.find(t=>t.kind==="oracle"),
   }
+}
+
+/** Preserve the original selection keys for callers of the cursor API. */
+export function landmarks(b:Bundle) {
+  const {highlight,rejection,oracle}=jumpTargets(b)
+  return {spend:highlight?.row,rejection,supplier:oracle}
 }

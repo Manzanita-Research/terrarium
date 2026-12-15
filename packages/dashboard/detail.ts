@@ -1,6 +1,7 @@
+import { display } from "./display.ts"
 import type { Bundle, Trace } from "../runner/types.ts"
 import { type Run } from "./data.ts"
-import { at, cash, cursor, dayName, fields, landmarks, rejected, rejectedWrite } from "./cursor.ts"
+import { at, cursor, dayName, jumpTargets, rejected, rejectedWrite } from "./cursor.ts"
 import { inspect } from "./inspect.ts"
 import { judges } from "./judges.ts"
 import { checks } from "./checks.ts"
@@ -8,14 +9,14 @@ import { timeline } from "./timeline.ts"
 import { evidence } from "./evidence.ts"
 import { forkBar } from "./fork.ts"
 import { knowledge } from "./knowledge.ts"
-import { cost, duration, icon, operation, listUrl, money, more, number, score, shortActor, shortId, status, words, type H, type Params } from "./ui.ts"
+import { cost, duration, icon, operation, listUrl, more, number, score, shortActor, shortId, status, words, type H, type Params } from "./ui.ts"
 
 const kind = (r:Trace) => r.kind==="read" ? "eye" : r.kind==="model" ? "sparkle" :
   r.kind==="oracle" ? "text" : r.operation==="EndTurn" ? "stop" : "tool"
 function trace(h:H,p:Params,b:Bundle,tick:number,row?:Trace) {
   const rows=b.trace.filter(t=>t.tick===tick)
   const day=dayName(b.episode.world,b.episode.unitMs)
-  const jump=landmarks(b)
+  const jump=jumpTargets(b)
   const seats=b.episode.turns.find(t=>t.tick===tick)?.seats
   const passes=seats?.filter(s=>s.boundary==="absent")
   function quick(t:Trace|undefined, label:string, name:"chart"|"alert"|"text") {
@@ -26,7 +27,7 @@ function trace(h:H,p:Params,b:Bundle,tick:number,row?:Trace) {
     h.h2("Decision trace"),h.span.class("hint").children(day+" "+tick)),
     h.div.class("steps").children(rows.length ? rows.flatMap((t,i)=>[
       ...(seats && rows[i-1]?.role!==t.role?[h.div.class("seat-label").children(
-        t.role==="system"?"Settlement":words(t.role),h.span(words(t.actor)))]:[]),
+        t.kind==="system"?"Settlement":words(t.role),h.span(words(t.actor)))]:[]),
       h.button.class("step",row?.step===t.step && "selected", rejected(t) && "failed")
         .attrs({"aria-pressed":row?.step===t.step ? "true" : "false", title:t.operation+" · "+t.outcome})
         .on("click",at(p,t)).children(
@@ -35,17 +36,17 @@ function trace(h:H,p:Params,b:Bundle,tick:number,row?:Trace) {
             t.kind==="oracle" ? h.i.class("flag oracle") : row?.step===t.step && icon(h,"right",14))])
       : h.p.class("note").children(tick===0?"Starting state":"No calls recorded for this tick.")),
     passes && passes.length>0 && h.p.class("seat-pass").children("Absent · "+passes.map(r=>words(r.role)).join(", ")),
-    (jump.spend || jump.rejection || jump.supplier) && h.div.class("jumps").children(h.h4("Jump to"),
-      quick(jump.spend,"Largest order","chart"), quick(jump.rejection,"First rejection","alert"), quick(jump.supplier,"First oracle","text")))
+    (jump.highlight || jump.rejection || jump.oracle) && h.div.class("jumps").children(h.h4("Jump to"),
+      jump.highlight && quick(jump.highlight.row,jump.highlight.label,"chart"),
+      quick(jump.rejection,"First rejection","alert"), quick(jump.oracle,"First oracle","text")))
 }
 
 function header(h:H,p:Params,r:Run,b:Bundle) {
   const {episode:e}=b
-  const final=b.snapshots.at(-1), balance=cash(final?.visible)
+  const plugin=display(e.world)
   const failed=b.trace.find(t=>t.step===e.failure?.step && t.tick===e.failure?.tick)
   const rejectedWrites=b.trace.filter(rejectedWrite).length
-  const worth=e.graders[0]?.name
-  const stock=fields(fields(final?.visible).dashboard).stockOnHand
+  const primary=e.graders[0]?.name
   const stat=(name:string,value:string,negative=false)=>h.div.children(h.dt(name),h.dd.class(negative && "bad").children(value))
   const day=dayName(e.world,e.unitMs)
   return h.div.class("episode-head").children(
@@ -54,11 +55,10 @@ function header(h:H,p:Params,r:Run,b:Bundle) {
     h.div.class("page-head").children(
       h.div.class("episode-title").children(h.div.class("title-row").children(h.h1.attr("title",e.actor).children(shortActor(e.actor)), status(h,r)),
         h.p("Seed "+r.seed+" · Epoch "+r.epoch+" · "+e.ticks+" of "+e.scenario.budget.ticks+" "+day.toLowerCase()+"s · "+
-          duration(e.durationMs)+(r.reason==="bankrupt"?"": " · "+words(r.reason)))),
+          duration(e.durationMs)+(!r.reason || plugin?.reasonInStatus?.(r.reason)?"": " · "+words(r.reason)))),
       h.dl.class("end-stats").children(
-        worth && stat("Final "+words(worth).toLowerCase(),score(e.world,worth,b.scores.final[worth])),
-        balance!==undefined && stat("Final cash",money(balance/100),balance<0),
-        typeof stock==="number" && stat("In storage",number(stock)+" units"),
+        primary && stat("Final "+words(primary).toLowerCase(),score(e.world,primary,Object.hasOwn(b.scores.final,primary)?b.scores.final[primary]:undefined)),
+        plugin?.stats?.(b).map(item=>stat(item.label,item.value,item.negative)),
         stat(rejectedWrites?"Actor rejections":"Rejections",number(r.rejections)),
         rejectedWrites>0 && stat("System rejections",number(rejectedWrites),true))),
     (e.status==="failed" || e.status==="abandoned" || e.status==="limited") &&
