@@ -17,6 +17,13 @@ export interface Run {
   actorKey?: string
   role?: string
   type?: string
+  worldMetadata?: Bundle["episode"]["worldMetadata"]
+  scenarioMetadata?: Bundle["episode"]["scenario"]["metadata"]
+  actorMetadata?: Bundle["episode"]["actorMetadata"]
+  runtime?: {model?:string, provider?:string, effort?:string, temperature?:number, tokens?:number, context?:number, version?:string}
+  actionsPerTick?: number
+  choices?: {id:string,label:string}[]
+  providers?: {id:string,label:string}[]
   parent?: string
   cut?: number
   seedPolicy?: "keep" | "reseed"
@@ -72,7 +79,7 @@ export function summarize(rows: readonly Run[], grade: string, expected: readonl
     limited: rows.filter(r => r.status === "limited").length,
     incomplete: rows.filter(r => r.status === "incomplete" || r.status === "abandoned").length,
     missing: absent.size,
-    bankrupt: rows.filter(r => r.reason === "bankrupt").length,
+    outcomes: Object.groupBy(trials, r=>r.reason??"completed"),
     costs,
     durationMs: costs.time.missing ? undefined : costs.time.sum,
     actor: costs.actor.missing ? null : costs.actor.sum, world: costs.world.missing ? null : costs.world.sum,
@@ -97,7 +104,8 @@ export function selectRuns(rows: readonly Run[], params: URLSearchParams, grade:
     }
   }
   return rows.filter(r => filters.every(k => !params.get(k) || String(r[k]) === params.get(k)) &&
-    (!search || [r.id, r.scenario, r.actor, r.status, r.reason, r.parent, r.world].join(" ").toLowerCase().includes(search)) &&
+    (!search || [r.id, r.scenario, r.actor, r.scenarioMetadata?.label, r.actorMetadata?.label, r.runtime?.model,
+      r.runtime?.effort, ...Object.values(r.scenarioMetadata?.parameters??{}), ...Object.values(r.actorMetadata?.parameters??{}), r.status, r.reason, r.parent, r.world].join(" ").toLowerCase().includes(search)) &&
     (!params.get("minScore") || (r.scores?.[grade] != null && Number(r.scores[grade]) >= Number(params.get("minScore")))) &&
     (!params.get("minTicks") || (r.ticks != null && r.ticks >= Number(params.get("minTicks")))) &&
     (!params.get("minTokens") || (r.agent?.tokens != null && r.agent.tokens >= Number(params.get("minTokens"))))

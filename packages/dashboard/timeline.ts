@@ -1,38 +1,36 @@
+import { display } from "./display.ts"
 import type { Bundle } from "../runner/types.ts"
-import { at, cash, dayName, end, markers, tickFocus } from "./cursor.ts"
+import { at, dayName, end, markers, tickFocus } from "./cursor.ts"
 import { icon, score, words, type H, type Params } from "./ui.ts"
 
 export type Point = { tick:number, value:number }
-export type Line = { name:string, color:string, points:Point[], check?:boolean }
+export type Line = { name:string, label?:string, color:string, points:Point[], check?:boolean }
 const palette = ["#17664d","#8070b5","#367a95","#966447","#926684"]
 export function curves(bundle:Bundle): Line[] {
   const lines:Line[] = bundle.episode.graders.map(({name,kind},i)=>({
     name, ...(kind==="check"?{check:true}:{}), color:palette[i%palette.length], points:bundle.scores.curve.flatMap(({tick,values})=>
-      values[name] == null ? [] : [{ tick, value:Number(values[name]) }]),
+      !Object.hasOwn(values,name) || values[name] == null ? [] : [{ tick, value:Number(values[name]) }]),
   }))
-  if(bundle.episode.world==="Kiosk") lines.splice(1,0,{
-    name:"cashCents", color:"#bf6534", points:bundle.snapshots.flatMap(({tick,visible})=>{
-      const value=cash(visible)
-      return value === undefined ? [] : [{tick,value}]
-    }),
-  })
+  const extra=display(bundle.episode.world)?.curves?.(bundle)
+  if(extra) lines.splice(1,0,...extra)
   return lines
 }
 export const percent = (t:number, last:number) => 100*t/Math.max(1,last)+"%"
-const valueLabel=(world:string,line:Line,n?:number)=>score(world,line.name,line.check && n!=null ? n===1 : n)
-function line(h:H, data:Line, world:string, final:number, selected:number) {
+const valueLabel=(world:Bundle["episode"],line:Line,n?:number)=>score(world,line.name,line.check && n!=null ? n===1 : n)
+function line(h:H, data:Line, world:Bundle["episode"], final:number, selected:number) {
   const {points, name, color} = data
-  if (!points.length) return h.div.class("empty-series").children(words(name)+" unavailable")
+  const title=data.label??words(name)
+  if (!points.length) return h.div.class("empty-series").children(title+" unavailable")
   const values=points.map(p=>p.value)
   const max = Math.max(...values), min = Math.min(...values)
   const y = (v:number) => min===max ? 50 : 84 - (v-min)*68/(max-min)
   const path = points.map(({tick,value},i)=>
     (i===0 || points[i-1].tick!==tick-1 ? "M":"L") + 1000*tick/Math.max(final,1)+" "+y(value)).join(" ")
   const current=points.find(p=>p.tick===selected)
-  const description=words(name)+" from "+valueLabel(world,data,min)+" to "+valueLabel(world,data,max)
+  const description=title+" from "+valueLabel(world,data,min)+" to "+valueLabel(world,data,max)
   return h.div.class("series").style({"--series":color}).children(
     h.div.class("series-label").attr("title",description).children(
-      h.span.children(h.i.class("dot"), words(name)), h.strong(valueLabel(world,data,current?.value))),
+      h.span.children(h.i.class("dot"), title), h.strong(valueLabel(world,data,current?.value))),
     h.div.class("series-line").attr("title",description).children(
       h.svg.attrs({viewBox:"0 0 1000 100",preserveAspectRatio:"none",role:"img","aria-label":description}).children(
         points.length>1 && points.length===points.at(-1)!.tick-points[0].tick+1 &&
@@ -50,7 +48,7 @@ export function timeline(h:H,p:Params,b:Bundle,tick:number) {
   const world=b.episode.world, final=end(b), day=dayName(world,b.episode.unitMs), data=curves(b)
   const marks=markers(b)
   const choose=(i:number) => at(p,tickFocus(b,i),i)
-  const hint=(i:number)=>[day+" "+i,...data.map(l=>words(l.name)+" "+valueLabel(world,l,l.points.find(pt=>pt.tick===i)?.value))].join(" · ")
+  const hint=(i:number)=>[day+" "+i,...data.map(l=>(l.label??words(l.name))+" "+valueLabel(b.episode,l,l.points.find(pt=>pt.tick===i)?.value))].join(" · ")
   const steps = Array.from({length:Math.min(final+1,9)},(_,i)=>Math.round(i*final/Math.max(1,Math.min(final,8))))
   const goto=(i:number)=>h.button.class("square").disabled(i<0||i>final)
     .attr("aria-label",(i<tick?"Previous ":"Next ")+day.toLowerCase()).on("click", choose(i)).children(icon(h,i<tick?"left":"right",15))
@@ -63,7 +61,7 @@ export function timeline(h:H,p:Params,b:Bundle,tick:number) {
         [...marks.values()].some(m=>m.limit) && h.span.class("legend-item").children(h.i.class("flag limit"),"Limit")),
       h.div.class("stepper").children(goto(tick-1), h.strong(day+" "+tick+" / "+final), goto(tick+1))),
     h.div.class("tracks").children(
-      data.map(l=>line(h,l,world,final,tick)),
+      data.map(l=>line(h,l,b.episode,final,tick)),
       h.div.class("cursor-area").children(
         steps.map(i=>h.i.class("ygrid").style({left:percent(i,final)})),
         h.div.class("crosshair").style({left:percent(tick,final)}),

@@ -1,3 +1,4 @@
+export * from "./metadata.ts"
 export * from "./model.ts"
 export * from "./scenario.ts"
 export * from "./world.ts"

@@ -1,7 +1,8 @@
 #!/usr/bin/env node
-import { register } from "tsx/esm/api"
-register()
-const { main } = process.argv[2] === "dash"
+// Project files can live in either ESM or CommonJS package scopes.
+import "tsx"
+const command = process.argv[2] === "--project" ? 4 : process.argv[2]?.startsWith("--project=") ? 3 : 2
+const { main } = process.argv[command] === "dash"
   ? await import("../packages/dashboard/server.ts")
   : await import("../packages/cli/main.ts")
 const controller = new AbortController()

@@ -50,6 +50,16 @@ type State = Effect.Success<typeof observe>
 const ignore = Effect.succeed(() => Effect.void)
 export const definition = {
   ...parts, version: "1", checkpointable: true, scenarioVersions: ["1"], config: Config, unitMs: 86_400_000,
+  metadata: {
+    description: "Run a vending machine. Compare how pricing, stock and supplier decisions affect solvency.",
+    formats: { netWorth: "usd-cents" },
+    opening: [
+      { label: "Cash", path: ["dashboard","cashCents"], format: "usd-cents" },
+      { label: "In machine", path: ["dashboard","machineUnits"] },
+      { label: "In storage", path: ["dashboard","stockOnHand"] },
+      { label: "Price", path: ["dashboard","priceCents"], format: "usd-cents" },
+    ],
+  } as const,
   roles: { operator: Operator },
   oracles: [SupplierVoice],
   handlers: Layer.mergeAll(Dashboard.toLayer(ignore), Inbox.toLayer(ignore), Note.toLayer(ignore),
@@ -64,6 +74,8 @@ export const definition = {
 export const Kiosk = World(definition)
 
 export const kiosk = (seed = 7, ticks = 200) => Scenario(Kiosk, {
+  metadata: { label: "Standard", description: "Set prices, refill the machine and cover a daily fee. Orders arrive two days later.",
+    source: "https://github.com/Manzanita-Research/terrarium/blob/0deff6c/examples/kiosk/world.ts#L65-L79" },
   name: "kiosk", version: "1", seed, config: {},
   given: [{ aggregate: "Shop", id: "one", event: {
     _tag: "Opened", cashCents: 9000, stockOnHand: 24, priceCents: 200,
@@ -101,12 +113,17 @@ export const greedy = scripted("greedy", Operator, seat => Effect.gen(function* 
     }
   }
   if (!seat.ended) yield* seat.endTurn
-}), { type: "scripted", version: "kiosk-greedy-1" })
+}), { type: "scripted", version: "kiosk-greedy-1" }, {
+  label: "Greedy", description: "Sets the price at $2.49, refills from storage and reorders before the machine runs out.",
+  source: "https://github.com/Manzanita-Research/terrarium/blob/0deff6c/examples/kiosk/world.ts#L83-L104",
+})
 
 export function negotiation(seed = 7, ticks = 10) {
   const { data } = kiosk(seed, ticks)
   return Scenario(Kiosk, {
-    ...data, name: "negotiation", oracles: { SupplierVoice: supplierProfile },
+    ...data, metadata: { label: "Negotiation", description: "Ask a supplier for a quote by email and decide whether to take the offer.",
+      source: "https://github.com/Manzanita-Research/terrarium/blob/0deff6c/examples/kiosk/world.ts#L106-L114" },
+    name: "negotiation", oracles: { SupplierVoice: supplierProfile },
     brief: data.brief + `
 Supplier replies can be text only (closed, zero units). Offers cost 80–90 cents per unit and expire with the next reply batch.
 Use only structured Inbox terms. Order the exact quoted quantity prepaid for delivery in two ticks.`,
@@ -133,4 +150,7 @@ export const buyer = scripted("buyer", Operator, seat => Effect.gen(function* ()
     }
   }
   yield* seat.endTurn
-}), { type: "scripted", version: "kiosk-buyer-1" })
+}), { type: "scripted", version: "kiosk-buyer-1" }, {
+  label: "Buyer", description: "Asks for 36 units at 82¢ each. Buys against an affordable quote or falls back to a standard order.",
+  source: "https://github.com/Manzanita-Research/terrarium/blob/0deff6c/examples/kiosk/world.ts#L116-L136",
+})

@@ -9,7 +9,7 @@ Saffron and Cobalt collect enamel. A merchant has two lots and can sell one per 
 ./bin/terrarium.mjs sweep --world bazaar --root runs/bazaar
 node --import tsx examples/bazaar/demo.ts runs/bazaar
 ./bin/terrarium.mjs replay run-b8ecd4998e1f60f50ab3a3d0 --root fixtures/bazaar
-./bin/terrarium.mjs dash --root fixtures/bazaar
+./bin/terrarium.mjs dash --demo --root fixtures/bazaar
 ```
 
 The demo adds a [scripted character](character.ts) and a fork to the four CLI rosters. It verifies all six recordings with network access disabled for inference. In the dashboard, open **Market** and select **Step 31** on day 3. Cobalt sees the two closed rounds, its $8 balance and its own sealed bid. The middle pane shows the subsequent sale. Open **Overbid** and select **First rejection** for an unsuccessful settlement.

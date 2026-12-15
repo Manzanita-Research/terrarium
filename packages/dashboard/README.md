@@ -1,14 +1,20 @@
 # Reading an episode
 
+Run `terrarium dash --root runs` to inspect recordings without importing a project. Use `--project ./terrarium.ts` for local fork choices or `--demo` for bundled example worlds. Only the demo browser includes example renderers. The [project guide](../cli/README.md) explains how to provide display information.
+
+**Sweeps** groups original runs. Choose a row or column name for its recorded definition and parameters. A cell opens the matching trials in **Runs**, which also lists branches and incomplete attempts. Open a run to inspect **Starting scenario** and **Actor settings**. The scenario brief is the authored task. The **Model exchange** on a recorded step shows what the model actually received.
+
+## Demo walkthrough
+
 Use Node 24+ and `npm ci --ignore-scripts` in the repository root. No model weights or tokens are needed for the committed sample episodes.
 
 ```sh
-./bin/terrarium.mjs dash --root fixtures/runs
+./bin/terrarium.mjs dash --demo --root fixtures/runs
 # To inspect the full local sweep after running it
-./bin/terrarium.mjs dash --root runs --port 4619
+./bin/terrarium.mjs dash --demo --root runs --port 4619
 ```
 
-The viewer binds to loopback. The default port is 4618. It bundles the Effect UI app with esbuild on startup and serves local fonts. The CLI loads the file reader separately from the world catalog. It validates each manifest, record and snapshot before showing data. Refresh rescans the directory. Each filter and step is saved in the page URL.
+The viewer binds to loopback. The default port is 4618. It bundles the Effect UI app with esbuild on startup and serves local fonts. The server loads a project only when selected. It validates each manifest, record and snapshot before showing data. Refresh rescans the directory. Each filter and step is saved in the page URL.
 
 ## How did Qwen go bankrupt?
 

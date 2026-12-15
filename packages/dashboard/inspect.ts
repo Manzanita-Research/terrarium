@@ -138,14 +138,13 @@ function effects({ trace, events }: Bundle, row: Trace): Pick<Inspection, "direc
     link(id, t.commandId)
     if (!t.source && t.parentStep === row.step && id) related.add(id)
   }
-  for (const { envelope: { commandId, correlationId }, event, tick } of events) {
+  for (const { envelope: { commandId, correlationId, stream }, event, tick } of events) {
     // A caller can choose "1" as an ID. Tick 1's system commands still
     // belong to the tick saga, even though its correlation key is also "1".
     const phase = correlationId === String(tick) && /^(phase|system|due|oracle)\//.test(commandId)
     if (!phase) link(correlationId, commandId)
-    if (!object(event)) continue
-    if (typeof event.requestId === "string") link(event.requestId, commandId)
-    if (event._tag === "Scheduled" && typeof event.commandId === "string") {
+    // Only the runner clock defines scheduling edges. World payloads are opaque.
+    if (stream === "Clock/clock" && object(event) && event._tag === "Scheduled" && typeof event.commandId === "string") {
       // The schedule names the deferred command. For oracle replies that
       // command is also the request ID, known before either fact exists.
       link(commandId, event.commandId)

@@ -1,3 +1,4 @@
+import type { Metadata, WorldMetadata } from "../core/metadata.ts"
 import type { Tool, Toolkit } from "effect/ai"
 import type { Effect, Schema as S } from "effect"
 import type { RoleApi, ScenarioData, Operation, Provider, Source } from "../core/index.ts"
@@ -138,6 +139,8 @@ export interface Bundle {
     version: string
     scenario: ScenarioData
     epoch: number
+    worldMetadata?: WorldMetadata
+    actorMetadata?: Metadata
     actorConfig: S.Json
     oracleConfig?: S.Json
     harness?: HarnessReport
@@ -232,6 +235,7 @@ export interface SessionHost {
 }
 
 export interface Actor {
+  readonly metadata?: Metadata
   /** A sealed round seats these roles in the declared order before one settlement. */
   readonly roster?:Readonly<Record<string,Actor|null>>
   readonly name: string
@@ -250,8 +254,8 @@ export interface Actor {
   readonly play: (seat: Seat) => Effect.Effect<void, unknown>
 }
 export function scripted<A extends RoleApi>(name: string, api: A, play: (seat: Seat<A>) => Effect.Effect<void, unknown>,
-  config?: S.Json): Actor {
-  return { name, config, play(seat) {
+  config?: S.Json, metadata?: Metadata): Actor {
+  return { name, config, metadata, play(seat) {
     if (api !== seat.api) throw new Error("Scripted actor was given the wrong role")
     return play(seat as Seat<A>)
   } }

@@ -1,6 +1,6 @@
 /** Run against a caller-owned bb local browser session. No inference or account access. */
 import { execFile } from "node:child_process"
-import { cp, mkdtemp, rm } from "node:fs/promises"
+import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
 import { join, resolve } from "node:path"
 import { tmpdir } from "node:os"
 import { promisify } from "node:util"
@@ -23,10 +23,13 @@ try {
       const name = suite === "dashboard" || suite === "fork" ? "runs" : suite
       await cp(join("fixtures",name),dir,{recursive:true})
     }
-    const app = await dashboard(dir,mixed ? 4619 : 4618)
+    const app = await dashboard(dir,0,undefined,{demo:true})
     try {
+      const script = join(root, suite + ".mjs")
+      const source = await readFile(resolve("tests/browser",suite+".mjs"),"utf8")
+      await writeFile(script, source.replaceAll(/http:\/\/127\.0\.0\.1:461[89]/g, app.url))
       const {stdout} = await execute("bb",["browser-automation","run",session,"--script-file",
-        resolve("tests/browser",suite+".mjs"),"--script-host",host,"--timeout","60s","--json"])
+        script,"--script-host",host,"--timeout","60s","--json"])
       const log = JSON.parse(stdout)
       if (log.exitCode !== 0) throw Error(log.text)
       results[suite] = JSON.parse(log.text)

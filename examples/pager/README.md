@@ -6,7 +6,7 @@ In this fictional shop, checkout and search both call rates. A responder has eig
 
 ```sh
 node --import tsx examples/pager/demo.ts runs/pager
-./bin/terrarium.mjs dash --root runs/pager --port 4618
+./bin/terrarium.mjs dash --demo --root runs/pager --port 4618
 ```
 
 The demo runs all four policies on three fixed incidents, plays the journal for every case and verifies the branch described below. Network access is disabled in this script. To review the existing files immediately, use `--root fixtures/pager` for the dashboard. Commands for individual runs and a fresh fork follow. The default Pager sweep runs all three incidents once per policy. The schedule is fully specified, so additional seeds repeat the same faults.

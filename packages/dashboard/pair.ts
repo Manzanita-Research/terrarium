@@ -3,20 +3,21 @@ import { compare, type Comparison } from "./comparison.ts"
 import { changes } from "./inspect.ts"
 import { dayName } from "./cursor.ts"
 import type { Run } from "./data.ts"
+import { scenarioName } from "./guide.ts"
 import { runSelect } from "./family.ts"
 import { pairUrl, treeUrl } from "./fork.ts"
 import { percent } from "./timeline.ts"
-import { cost, duration, icon, identity, more, number, operation, picker, score, set, shortActor, shortId, status, words,
+import { cost, duration, icon, identity, more, number, operation, picker, score, set, actorName, shortActor, shortId, status, words,
   type H, type Params } from "./ui.ts"
 
 const colors=["#17664d","#7961b0"]
-const name=(r:Run)=>shortActor(r.actor)
+const name=(r:Run)=>actorName(r)
 const view=(b:Bundle,tick:number)=>"?run="+b.episode.id+"&tick="+tick
 const label=(value:unknown)=>typeof value==="string"?value:JSON.stringify(value)??"—"
-function action(t:Trace) {
+function action(t:Trace,owner:Bundle["episode"]) {
   if(t.kind!=="action" || !t.input || typeof t.input!=="object" || Array.isArray(t.input)) return operation(t)
   const args=Object.entries(t.input).map(([key,v])=>words(key).toLowerCase()+" = "+
-    (typeof v==="number" ? score("",key,v) : label(v)))
+    (typeof v==="number" ? score(owner,key,v) : label(v)))
   return [operation(t),...args].join(" · ")
 }
 const points=(b:Bundle,key:string)=>b.scores.curve.flatMap(({tick,values})=>
@@ -35,7 +36,7 @@ function plot(h:H,p:Params,items:Bundle[],grade:string,tick:number,diff:Comparis
   const day=dayName(world,items[0].episode.unitMs)
   const choose=(tick:number)=>set(p,{tick})
   return h.div.class("paired-plot").children(
-    h.div.class("scale").children(h.span(score(world,grade,max)),max!==min && h.span(score(world,grade,min))),
+    h.div.class("scale").children(h.span(score(items[0].episode,grade,max)),max!==min && h.span(score(items[0].episode,grade,min))),
     h.div.class("compare-tracks").children(
       h.div.class("overlap").children(
         axis.map(i=>h.i.class("ygrid").style({left:percent(i,final)})),
@@ -85,18 +86,18 @@ function lane(h:H,p:Params,b:Bundle,r:Run,side:"left"|"right",tick:number,key:st
     h.div.class("lane-head").children(
       h.div.children(h.a.attr("href",view(b,Math.min(e.ticks,tick))).children(identity(h,r),icon(h,"arrow",15)),
         h.span([shortId(r.id),"Seed "+r.seed,e.parent?"Forked "+day.toLowerCase()+" "+e.parent.tick:null].filter(Boolean).join(" · "))),
-      h.div.class("lane-score").children(h.span(day+" "+tick+" · "+words(key)),h.strong(score(e.world,key,state?.scores[key])))),
-    h.div.class("finish-line").children(status(h,r),h.span(day+" "+e.ticks+" · Final "+score(e.world,key,b.scores.final[key])),
+      h.div.class("lane-score").children(h.span(day+" "+tick+" · "+words(key)),h.strong(score(e,key,state?.scores[key])))),
+    h.div.class("finish-line").children(status(h,r),h.span(day+" "+e.ticks+" · Final "+score(e,key,b.scores.final[key])),
       h.span(number(r.agent?.calls)+" actor calls · "+cost(r.agent?.usd))),
     showUsage && harness(h,b,r),
     !active ? h.p.class("branch-ended").children("Run ended on "+day.toLowerCase()+" "+e.ticks+". No later observations.") :
     h.div.class("turn-pair").children(
-      inherited && h.div.class("inherit").children(icon(h,"branch",14),"Inherited"+(actor?" from "+shortActor(actor):"")+" · no new spend"),
+      inherited && h.div.class("inherit").children(icon(h,"branch",14),"Inherited"+(actor?" from "+shortActor(actor,e.world):"")+" · no new spend"),
       calls.length ? calls.map(row=>
         h.a.class("turn-call",first?.step===row.step && "diverged")
           .attrs({href:"?run="+r.id+"&step="+row.step,title:"Inspect step "+row.step+" · "+label(row.output)})
           .children(icon(h,row.kind==="read"?"eye":row.kind==="oracle"?"text":"tool",14),
-            h.code(action(row)),h.span.class(row.outcome!=="accepted" && "bad").children(words(row.outcome)),icon(h,"right",13))) :
+            h.code(action(row,e)),h.span.class(row.outcome!=="accepted" && "bad").children(words(row.outcome)),icon(h,"right",13))) :
         h.p.class("note").children(tick===0?"Initial state":"No calls recorded."),
       more(h,p,side+"reads","Observations and tool results",calls.map(t=>({
         step:t.step,operation:t.operation,input:t.input,outcome:t.outcome,output:t.output,
@@ -116,7 +117,7 @@ function difference(h:H,a:Bundle,b:Bundle,tick:number,rows:Run[]) {
       diffs.map(({path,before,after})=>{
         const fields=path.split(".")
         const field=fields.at(-1)!
-        const value=(x:unknown)=>typeof x==="number"||typeof x==="boolean"?score(a.episode.world,field,x):label(x)
+        const value=(x:unknown)=>typeof x==="number"||typeof x==="boolean"?score(a.episode,field,x):label(x)
         return h.div.children(
           h.span.attr("title",path).children(words(fields.slice(1).join(" · ")),
             fields[0]==="grader" && h.i("Private grader"),fields[0]==="scores" && h.i("Score")),
@@ -127,16 +128,18 @@ function difference(h:H,a:Bundle,b:Bundle,tick:number,rows:Run[]) {
 export function pair(h:H,p:Params,rows:Run[],a?:Bundle,b?:Bundle) {
   const left=p.get("left")??undefined,right=p.get("right")??undefined
   const pairRows=[rows.find(r=>r.id===left),rows.find(r=>r.id===right)]
+  const world=a?.episode.world??b?.episode.world??p.get("world")
+  const options=world ? rows.filter(r=>r.world===world):rows
   const form=h.form.class("pair-select").attr("method","get").children(
     h.input.attrs({type:"hidden",name:"page",value:"compare"}),
-    runSelect(h,"left","First run",rows,left),icon(h,"compare"),runSelect(h,"right","Second run",rows,right),
+    runSelect(h,"left","First run",options,left),icon(h,"compare"),runSelect(h,"right","Second run",options,right),
     h.button.class("control primary").attr("type","submit").children("Compare",icon(h,"arrow",14)))
   const missing=!!((left&&!a)||(right&&!b))
   const title=h.div.class("page-head").children(h.div.children(h.h1("Compare runs"),
-    h.p(a && b ? [a.episode.world,words(a.episode.scenario.name)!==a.episode.world && words(a.episode.scenario.name),
-      a.episode.scenario.name!==b.episode.scenario.name && words(b.episode.scenario.name),
+    h.p(a && b ? [a.episode.world,a.episode.scenario.metadata?.label ?? (words(a.episode.scenario.name)!==a.episode.world && words(a.episode.scenario.name)),
+      pairRows[0] && pairRows[1] && scenarioName(pairRows[0])!==scenarioName(pairRows[1]) && scenarioName(pairRows[1]),
       a.episode.scenario.seed===(b.episode.parent?.seed??b.episode.scenario.seed) && !a.episode.parent ? "Seed "+a.episode.scenario.seed : null,
-      a.episode.version===b.episode.version ? "World v"+a.episode.version : "Different world versions"].filter(Boolean).join(" · "):"Align decisions and outcomes by simulation tick.")),form)
+      a.episode.version===b.episode.version ? "World v"+a.episode.version : "Different world versions"].filter(Boolean).join(" · "):(world?world+" · ":"")+"Align decisions and outcomes by simulation tick.")),form)
   if (!a || !b || !pairRows[0] || !pairRows[1] || left===right || a.episode.world!==b.episode.world) {
     const sample=a??b
     const child=sample && rows.find(r=>r.parent===sample.episode.id)
@@ -145,7 +148,7 @@ export function pair(h:H,p:Params,rows:Run[],a?:Bundle,b?:Bundle) {
         h.h2(missing?"A record is unavailable":left && left===right?"Select two different runs":
           a && b?"Choose runs in the same world":sample?"Choose a second run":"Choose two runs"),
         h.p("Select two records above or follow a branch from Lineage."),
-        sample && h.a.class("clear").attr("href","?run="+sample.episode.id).children("Open "+shortActor(sample.episode.actor)," ",icon(h,"arrow",14)),
+        sample && h.a.class("clear").attr("href","?run="+sample.episode.id).children("Open "+(sample.episode.actorMetadata?.label ?? shortActor(sample.episode.actor,sample.episode.world))," ",icon(h,"arrow",14)),
         child && h.a.class("control").attr("href",pairUrl(sample!.episode.id,child.id)).children("Compare with "+name(child))))
   }
   const showUsage=!!(a.episode.harness || b.episode.harness)
@@ -160,7 +163,10 @@ export function pair(h:H,p:Params,rows:Run[],a?:Bundle,b?:Bundle) {
     .on("click",set(p,{tick:i})).children(title,h.strong(i!==undefined?day+" "+i:"None"))
   const move=(to:number)=>h.button.class("square").disabled(to<0||to>final).attrs({"data-move":to<tick?"previous":"next",
     "aria-label":(to<tick?"Previous ":"Next ")+day.toLowerCase()}).on("click",set(p,{tick:to})).children(icon(h,to<tick?"left":"right"))
+  const one=pairRows[0],two=pairRows[1]
   return h.article.class("detail compare-page").children(title,
+    one.scenarioKey!==two.scenarioKey && h.div.class("warning").children(icon(h,"alert"),"Different scenario settings · ",
+      scenarioName(one)+" ("+one.budget+" "+day.toLowerCase()+"s) and "+scenarioName(two)+" ("+two.budget+" "+day.toLowerCase()+"s). Starting conditions or rules may differ. Use matching scenarios and seeds to isolate actor performance."),
     h.div.class("diff-nav").children(cut!==undefined && jump("Shared through",cut),jump("First action change",firstAction?.tick),
       jump("First state change",firstState?.tick),jump("First score change",firstScore?.tick),
       h.a.class("clear").attr("href",treeUrl(b.episode.id)).children(icon(h,"branch",14)," Lineage")),
@@ -168,7 +174,7 @@ export function pair(h:H,p:Params,rows:Run[],a?:Bundle,b?:Bundle) {
       h.div.class("timeline-head").children(
         picker(h,p,"grade","Comparison score",grades.map(g=>[g.name,words(g.name)]),grade),
         h.div.class("legend").children([a,b].map((bundle,i)=>h.span.class("legend-item").children(
-          h.i.class("swatch").style({"--line-color":colors[i]}),shortActor(bundle.episode.actor)))),
+          h.i.class("swatch").style({"--line-color":colors[i]}),(bundle.episode.actorMetadata?.label ?? shortActor(bundle.episode.actor,bundle.episode.world))))),
         h.div.class("stepper").children(move(tick-1),h.strong(day+" "+tick+" / "+final),move(tick+1))),
       plot(h,p,[a,b],grade,tick,diff)),
     h.div.class("lanes").children(lane(h,p,a,pairRows[0],"left",tick,grade,showUsage,firstAction?.left),

@@ -26,7 +26,7 @@ The [Kiosk recordings](../../fixtures/harness) compare the same Qwen2.5 0.5B Q4_
 
 ```sh
 node --import tsx examples/kiosk/verify-harness.ts
-./bin/terrarium.mjs dash --root fixtures/harness --port 4618
+./bin/terrarium.mjs dash --demo --root fixtures/harness --port 4618
 ```
 
 Open [the comparison](http://127.0.0.1:4618/?page=compare&left=run-53fe0c5e9890b55d0c9dd337&right=mcp-261d21b5-928e-49b3-8f9b-91bb80e276df) on the same machine, or see the [screenshot](../../docs/screenshots/07-compare-after.jpg). [Results](../../examples/kiosk/harness-results.json) identify both bundle IDs and the weight SHA-256. [Request summaries](../../fixtures/harness/requests.json) record model, tool names, history length and whether the seat was closed. No raw connection settings are required for replay. Both journals and the native recorded model responses replay with networking disabled. External transcripts provide evidence of client activity and cannot run the client again.
@@ -44,7 +44,7 @@ Install the local models once with `npm run models`. The external path also requ
 ```sh
 ./bin/terrarium.mjs run --actor qwen --world kiosk --ticks 3 --actions 4 --seed 1 --supplier scripted --wall 240000 --root runs/harness
 ./bin/terrarium.mjs serve --claude qwen --world kiosk --ticks 3 --actions 4 --seed 1 --supplier scripted --wall 240000 --root runs/harness
-./bin/terrarium.mjs dash --root runs/harness
+./bin/terrarium.mjs dash --demo --root runs/harness
 ```
 
 The launcher uses a temporary working directory, isolated home and config, a placeholder for an unauthenticated loopback connection, strict MCP config, no built-in tools or slash commands, no session persistence, restricted mode and `dontAsk`. Only the nine fully qualified names in the recording's `allowed` list are approved. See [the launcher](claude.ts) for the exact prompt and flags. A CLI version that lacks these options may exit early. The runner marks early departures abandoned.

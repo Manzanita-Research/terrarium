@@ -4,7 +4,7 @@ Manage a fictional ceramics studio for four weeks. The assistant reads mail, acc
 
 ```sh
 node --import tsx examples/desk/demo.ts
-./bin/terrarium.mjs dash --root runs/desk
+./bin/terrarium.mjs dash --demo --root runs/desk
 ```
 
 The demo runs four assistants and two branches, verifies each on a new host, and prints [the evidence](results.json). To inspect the saved copy, use `--root fixtures/desk`. To start just the planner, use `./bin/terrarium.mjs run --world desk`. To make a new branch in your local demo directory, run

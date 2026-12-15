@@ -1,3 +1,4 @@
+import { descriptions } from "./identities.ts"
 import * as D from "@alchemy.run/domain"
 import type { ModelClass } from "@alchemy.run/domain/Model"
 import * as Memory from "@alchemy.run/domain/InMemory"
@@ -59,6 +60,7 @@ function execute({ world, data }: Plan, actor: Actor, options: RunOptions, resto
   const profile = oracleConfig(data, options.oracles)
   const bundle: Bundle = {
     episode: {
+      ...descriptions(world, actor),
       ...world.turnMode==="simultaneous" && {turnMode:"simultaneous" as const},
       schema: 1, id: options.id ?? crypto.randomUUID(), world: world.name, version: world.version,
       unitMs: world.unitMs, scenario: data, scenarioDigest: digest(data),

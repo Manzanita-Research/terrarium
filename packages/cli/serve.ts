@@ -4,7 +4,8 @@ import { join, resolve } from "node:path"
 import { tmpdir } from "node:os"
 import { parseArgs } from "node:util"
 import { Effect, Result } from "effect"
-import { integer, localPrices, planFor, oraclesFor, worldFor } from "./catalog.ts"
+import { loadProject } from "./project.ts"
+import { integer, plansFor, oraclesFor } from "./selection.ts"
 import { messages, constraints } from "../local/messages.ts"
 import { LocalModels, weights } from "../local/runtime.ts"
 import { attach, claudeCode, spawn, type Connection } from "../mcp/index.ts"
@@ -12,40 +13,38 @@ import { run, metrics, type Actor } from "../runner/index.ts"
 import { saveBundle } from "../store/index.ts"
 
 const str={type:"string"} as const
-const usage=`terrarium serve [--world kiosk] [--seed N] [--ticks N] [--actions N] [--wall MS]
+const usage=`terrarium serve [--project FILE] [--world NAME] [--scenario NAME|FILE] [--seed N] [--ticks N] [--actions N] [--wall MS]
   --connection PATH                attach a client via a temporary settings file
   --idle MS                        attach inactivity limit after initialize (0 disables)
   --spawn COMMAND [-- ARGS...]     run a harness with TERRARIUM_CONNECTION
   --claude qwen|smol               headless Claude Code with local GGUF weights
   --models DIR --root runs         weights and output directories
-  --supplier scripted|stub         no network suppliers`
+  --supplier MODE --voices MODE    application provider options`
 
 export async function serve(args:string[],signal:AbortSignal) {
   const {values:opts,positionals}=parseArgs({args,allowPositionals:true,options:{
-    world:str,seed:str,idle:str,ticks:str,actions:str,wall:str,root:str,models:str,supplier:str,scenario:str,connection:str,
+    project:str,voices:str,tokens:str,world:str,seed:str,idle:str,ticks:str,actions:str,wall:str,root:str,models:str,supplier:str,scenario:str,connection:str,
     spawn:str,claude:str,help:{type:"boolean"},
   }})
   if(opts.help) return console.log(usage)
   if([opts.spawn,opts.claude,opts.connection].filter(x=>x!==undefined).length>1 ||
     (!opts.spawn && positionals.length)) throw new Error(usage)
-  if(opts.supplier && !["scripted","stub"].includes(opts.supplier)) throw new Error("Use a scripted or stub supplier")
   const idleMs=opts.idle===undefined?undefined:integer(opts.idle)
   if(idleMs!==undefined && (idleMs<0 || opts.claude || opts.spawn)) throw new Error("Use --idle with attach and a nonnegative duration")
-  const world=worldFor(opts.world??"kiosk")
-  const plan=await planFor(world,opts.seed==null?undefined:integer(opts.seed),opts)
+  const project=await loadProject(opts.project)
+  const entry=project.lookup(opts.world)
+  const [plan]=await plansFor(entry,false,opts)
   const pool=new LocalModels(opts.models)
   const root=opts.root??"runs"
   const id="mcp-"+randomUUID()
   let remove=async()=>{}
   let gateway:Awaited<ReturnType<typeof messages>>|undefined
   try {
-    const oracles=oraclesFor(plan.data,
-      plan.data.oracles?.SupplierVoice ? "stub" : undefined,pool)
+    const oracles=oraclesFor(entry,plan.data,pool,"serve",opts.supplier)
     let actor:Actor
     if(opts.claude) {
-      const model=opts.claude
-      if(world.name!=="Kiosk" || !["qwen","smol"].includes(model)) throw new Error("Choose qwen or smol for Kiosk")
-      const selected=model as keyof typeof weights
+      const selected=entry.claudeModels?.find(id=>id===opts.claude)
+      if(!selected) throw new Error("Unsupported --claude model for "+entry.world.name)
       gateway=await messages(pool,selected,signal)
       const backend=weights[selected]
       const claude=claudeCode({model:backend.model,baseUrl:gateway.url,onTerminal:gateway.finish,
@@ -79,7 +78,7 @@ export async function serve(args:string[],signal:AbortSignal) {
     await saveBundle(root,b)
     const e=b.episode
     console.log(JSON.stringify({id,status:e.status,reason:e.reason,ticks:e.ticks,actor:e.actor,
-      harness:e.harness,requests:gateway?.requests,scores:b.scores.final,metrics:metrics(b,localPrices)},null,2))
+      harness:e.harness,requests:gateway?.requests,scores:b.scores.final,metrics:metrics(b,project.prices)},null,2))
     if(e.status==="abandoned") process.exitCode=1
   } finally {
     await Promise.all([remove(),gateway?.close(),pool.close()])

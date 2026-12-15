@@ -1,3 +1,4 @@
+import { Metadata } from "./metadata.ts"
 import { Schema as S } from "effect"
 
 const positive = S.Int.check(S.isGreaterThan(0))
@@ -13,6 +14,7 @@ export const Profile = S.Struct({
 })
 export type Profile = typeof Profile.Type
 export const ScenarioData = S.Struct({
+  metadata: S.optionalKey(Metadata),
   name: nonempty, version: nonempty, seed: S.Int, brief: S.String, config: S.Json,
   given: S.Array(SeedEvent), budget: Budget,
   oracles: S.optionalKey(S.Record(nonempty, Profile)),

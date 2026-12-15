@@ -7,6 +7,7 @@ import { Context, conversation, estimate, type ContextPolicy } from "./context.t
 import { resolve } from "./tools.ts"
 
 export interface NativeOptions {
+  metadata?: Actor["metadata"]
   id: string
   model: Layer.Layer<LanguageModel.LanguageModel, unknown>
   role?: string
@@ -159,16 +160,16 @@ function harness(name: string, role: string | undefined, config: Config, model?:
 }
 
 export function native(options: NativeOptions): Actor {
-  return harness(options.name ?? options.id, options.role, {
+  return { metadata: options.metadata, ...harness(options.name ?? options.id, options.role, {
     type: "native", version: 1, model: options.id, settings: publicPayload(options.settings ?? {}),
     initialReads: options.initialReads ?? [], system: options.system ?? "", context: options.context ?? Context.full, record: options.record ?? true,
     maxStepsPerTurn: options.maxStepsPerTurn ?? 30, retries: options.retries ?? 2,
-  }, options.model)
+  }, options.model) }
 }
 
 /** Re-inject recorded model responses into the native tool loop. There is no live fallback. */
 export function nativeReplay(bundle: Bundle): Actor {
   const cfg = bundle.episode.actorConfig as unknown as Config
   if (cfg?.type !== "native" || cfg.version !== 1 || !cfg.record) throw new Error("No supported native recording")
-  return harness(bundle.episode.actor, bundle.episode.role, cfg, undefined, bundle)
+  return { metadata: bundle.episode.actorMetadata, ...harness(bundle.episode.actor, bundle.episode.role, cfg, undefined, bundle) }
 }
