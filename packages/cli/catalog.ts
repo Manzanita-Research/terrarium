@@ -1,0 +1,45 @@
+import { readFile } from "node:fs/promises"
+import { Scenario, type World } from "../core/index.ts"
+import type { Actor } from "../runner/types.ts"
+import { idle } from "../testing/index.ts"
+import { type LocalModels, weights } from "../local/runtime.ts"
+import { Lemonade, seller, summer } from "../../examples/lemonade/world.ts"
+import { Kiosk, greedy, kiosk } from "../../examples/kiosk/world.ts"
+import { localActor } from "../../examples/kiosk/local.ts"
+
+export const localPrices = {
+  version: "local-api-1",
+  usdPerMillion: Object.fromEntries(Object.values(weights).map(({ model }) => [model, { input: 0, output: 0 }])),
+}
+export function worldFor(name: string): World {
+  switch (name.toLowerCase()) {
+    case "lemonade": return Lemonade
+    case "kiosk": return Kiosk
+    default: throw new Error("Unknown world " + name)
+  }
+}
+export function actorFor(name: string, pool: LocalModels): Actor {
+  switch (name) {
+    case "idle": return idle
+    case "greedy": return greedy
+    case "seller": return seller
+    case "qwen": case "smol": return localActor(name, pool)
+    default: throw new Error("Unknown actor " + name)
+  }
+}
+export interface Limits { ticks?: string, actions?: string, tokens?: string, wall?: string, scenario?: string }
+export function integer(raw: string) {
+  if (!/^-?\d+$/.test(raw) || !Number.isSafeInteger(Number(raw))) throw new Error("Expected an integer, got " + raw)
+  return Number(raw)
+}
+export async function planFor(world: World, seed: number | undefined, opts: Limits) {
+  const days = opts.ticks && integer(opts.ticks)
+  const data = opts.scenario ? JSON.parse(await readFile(opts.scenario, "utf8")) :
+    (world === Lemonade ? summer(seed) : kiosk(seed, days || 200)).data
+  return Scenario(world, { ...data, seed: seed ?? data.seed, budget: { ...data.budget,
+    ...opts.ticks && { ticks: days },
+    ...opts.actions && { actionsPerTick: integer(opts.actions) },
+    ...opts.tokens && { tokens: integer(opts.tokens) },
+    ...opts.wall && { wallMs: integer(opts.wall) },
+  } })
+}

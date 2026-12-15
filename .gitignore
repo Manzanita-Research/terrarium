@@ -1,10 +1,11 @@
 node_modules/
 dist/
 .runs/
-runs/
+/runs/
 .env
 .env.*
 !.env.example
 .DS_Store
 .wrangler/
 .test-artifacts/
+.models/

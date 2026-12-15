@@ -109,7 +109,7 @@ export function gateway(
     return yield* result
   })))
 
-  function open(raw: unknown, turn: number, name: string, recorded = false): Seat {
+  function open(raw: unknown, turn: number, name: string, toolkit: Seat["toolkit"], recorded = false): Seat {
     tick = turn
     actor = name
     playback = recorded
@@ -153,7 +153,7 @@ export function gateway(
     }
     let end: Effect.Effect<void, unknown> | undefined
     return Object.freeze({
-      api, client: Object.freeze(client), tick, role, brief: scenario.brief, budget: scenario.budget,
+      api, toolkit, client: Object.freeze(client), tick, role, brief: scenario.brief, budget: scenario.budget,
       get ended() { return tick !== turn || ended || remaining <= 0 },
       get remaining() { return tick === turn ? remaining : 0 },
       get endTurn() { return end ??= Effect.asVoid(send(new EndTurn())) },

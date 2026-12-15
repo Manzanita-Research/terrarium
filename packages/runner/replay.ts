@@ -19,7 +19,8 @@ export function verifyReplay(expected: Bundle, actual: Bundle) {
   checkEqual("inputs", expected.inputs, actual.inputs)
   checkEqual("scores", expected.scores.curve, actual.scores.curve)
   checkEqual("snapshots", expected.snapshots, actual.snapshots)
-  checkEqual("terminal", [expected.episode.reason, expected.scores.final], [actual.episode.reason, actual.scores.final])
+  checkEqual("terminal", [expected.episode.status, expected.episode.reason, expected.scores.final],
+    [actual.episode.status, actual.episode.reason, actual.scores.final])
 }
 
 export function recorded(bundle: Bundle): Actor {
@@ -30,7 +31,8 @@ export function recorded(bundle: Bundle): Actor {
     byTick.get(input.tick)!.push(input)
   }
   return {
-    name: bundle.episode.actor, role: bundle.episode.role, recordedTurns: true,
+    name: bundle.episode.actor, config: bundle.episode.actorConfig, role: bundle.episode.role, recordedTurns: true,
+    recordedEnd: bundle.episode,
     play: seat => Effect.gen(function* () {
       for (const input of byTick.get(seat.tick) ?? []) {
         yield* invoke(seat.client, input.command, input.input, input.commandId).pipe(
@@ -46,6 +48,9 @@ export function replay(world: World, bundle: Bundle) {
   return Effect.gen(function* () {
     if (world.name !== bundle.episode.world || world.version !== bundle.episode.version) {
       throw new Error("Replay requires the original world version")
+    }
+    if (["failed", "abandoned"].includes(bundle.episode.status) || bundle.episode.reason === "wall-time") {
+      throw new Error("Partial episode has no settled terminal state. Inspect the last complete tick instead.")
     }
     const fresh = yield* run(Scenario(world, bundle.episode.scenario), recorded(bundle))
     verifyReplay(bundle, fresh)

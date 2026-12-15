@@ -1,0 +1,72 @@
+import { parseArgs } from "node:util"
+import { readFile } from "node:fs/promises"
+import { Effect } from "effect"
+import { Scenario } from "../core/index.ts"
+import { nativeReplay } from "../actors/index.ts"
+import { replay, verifyReplay, run, metrics, sweep, summary } from "../runner/index.ts"
+import { LocalModels } from "../local/runtime.ts"
+import { readBundle } from "../store/index.ts"
+import { actorFor, integer, localPrices, planFor, worldFor } from "./catalog.ts"
+
+const usage = `Terrarium · local agent evaluation
+
+  terrarium run [--world kiosk|lemonade] [--actor greedy|seller|idle|qwen|smol] [--seed 7]
+  terrarium sweep [--actors qwen,smol,greedy] [--seeds 1,2,3,4,5] [--epochs 1] [--concurrency 1]
+  terrarium replay ID [--native]
+  terrarium report ID [--prices prices.json]
+
+Use --root runs for episode directories. --scenario reads a scenario JSON file.
+Budget overrides are --ticks N --actions N --tokens N --wall MS.
+Local models require npm run models or an existing --models DIR. Interrupted sweeps resume by cell ID.`
+const str = { type: "string" } as const
+const flag = { type: "boolean" } as const
+const print = (value: unknown) => console.log(JSON.stringify(value, null, 2))
+export async function main(args: string[], signal: AbortSignal) {
+  const { values: opts, positionals: [command, id, ...extra] } = parseArgs({ args, allowPositionals: true, options: {
+    help: flag, world: str, actor: str, actors: str, scenario: str, seed: str, seeds: str, epochs: str,
+    root: str, models: str, native: flag, ticks: str, actions: str, tokens: str, wall: str, concurrency: str,
+    prices: str, quiet: flag,
+  } })
+  if (opts.help || !command) return console.log(usage)
+  if (extra.length) throw new Error(usage)
+  const root = opts.root ?? "runs"
+  const pool = new LocalModels(opts.models)
+  try {
+    if (command === "replay" || command === "report") {
+      if (!id) throw new Error("Supply a run ID")
+      const bundle = await readBundle(root, id)
+      if (command === "report") {
+        const prices = opts.prices ? JSON.parse(await readFile(opts.prices, "utf8")) : localPrices
+        return print({ id, scores: bundle.scores.final, ...metrics(bundle, prices) })
+      }
+      const world = worldFor(bundle.episode.world)
+      const path = opts.native
+        ? run(Scenario(world, bundle.episode.scenario), nativeReplay(bundle))
+        : replay(world, bundle)
+      const copy = await Effect.runPromise(path, { signal })
+      verifyReplay(bundle, copy)
+      return print({ id, replay: opts.native ? "model recording matched" : "journal matched",
+        ticks: copy.episode.ticks, events: copy.events.length, scores: copy.scores.final })
+    }
+    const batch = command === "sweep"
+    if (!batch && command !== "run" || id) throw new Error(usage)
+    const world = worldFor(opts.world ?? "kiosk")
+    const defaultActor = world.name === "Lemonade" ? "seller" : batch ? "qwen,smol,greedy" : "greedy"
+    const actors = (opts.actors ?? opts.actor ?? defaultActor).split(",").map(a => actorFor(a, pool))
+    const seeds = opts.seeds ?? opts.seed ?? (batch ? "1,2,3,4,5" : undefined)
+    const scenarios = await Promise.all((seeds ? seeds.split(",").map(integer) : [undefined]).map(seed =>
+      planFor(world, seed, opts)))
+    const epochs = integer(opts.epochs ?? "1")
+    const concurrency = integer(opts.concurrency ?? "1")
+    if (!batch && actors.length * scenarios.length * epochs !== 1) throw new Error("Use sweep for multiple cells")
+    const cells = await Effect.runPromise(sweep({
+      root, actors, scenarios, epochs, concurrency, onCell: cell => {
+        if (!opts.quiet) console.error(cell.id, cell.actor, "seed", cell.seed, cell.reason, cell.skipped ? "(kept)" : "")
+      },
+    }), { signal })
+    if (cells.some(c => c.status !== "completed" && c.status !== "limited")) process.exitCode = 1
+    print(batch ? { cells, summary: world.graders.flatMap(g => summary(cells, g.name)) } : cells[0])
+  } finally {
+    await pool.close()
+  }
+}

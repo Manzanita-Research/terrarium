@@ -1,0 +1,18 @@
+#!/usr/bin/env node
+import { register } from "tsx/esm/api"
+register()
+const { main } = await import("../packages/cli/main.ts")
+const controller = new AbortController()
+const cancel = () => controller.abort()
+process.once("SIGINT", cancel)
+process.once("SIGTERM", cancel)
+try {
+  await main(process.argv.slice(2), controller.signal)
+} catch (error) {
+  console.error(controller.signal.aborted ? "Interrupted. Completed runs are safe. Repeat the command to resume." :
+    error instanceof Error ? error.message : String(error))
+  process.exitCode = controller.signal.aborted ? 130 : 1
+} finally {
+  process.off("SIGINT", cancel)
+  process.off("SIGTERM", cancel)
+}

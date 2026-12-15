@@ -1,3 +1,5 @@
 export * from "./types.ts"
 export * from "./run.ts"
 export * from "./replay.ts"
+export * from "./metrics.ts"
+export * from "./sweep.ts"

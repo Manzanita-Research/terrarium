@@ -6,7 +6,9 @@
     "check": "tsc --noEmit",
     "test": "node --import tsx --test --test-concurrency=1 tests/*.test.ts",
     "purity": "node scripts/check-purity.mjs",
-    "lemonade": "node --import tsx examples/lemonade/run.ts"
+    "lemonade": "node --import tsx examples/lemonade/run.ts",
+    "terrarium": "node bin/terrarium.mjs",
+    "models": "node scripts/models.mjs"
   },
   "devDependencies": {
     "@alchemy.run/ai": "2.0.0-beta.88",
@@ -30,6 +32,11 @@
     ".": "./packages/index.ts",
     "./core": "./packages/core/index.ts",
     "./runner": "./packages/runner/index.ts",
-    "./testing": "./packages/testing/index.ts"
+    "./testing": "./packages/testing/index.ts",
+    "./actors": "./packages/actors/index.ts",
+    "./store": "./packages/store/index.ts"
+  },
+  "bin": {
+    "terrarium": "./bin/terrarium.mjs"
   }
 }

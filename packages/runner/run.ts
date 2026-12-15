@@ -8,6 +8,7 @@ import { Advance, Clock, Marker, Schedule, Settle, Settled, Start, Stop, Tick } 
 import { Random, canonical, frozen, json } from "../core/index.ts"
 import type { Observation, Operation, PhaseContext, Plan } from "../core/index.ts"
 import { gateway, invoke, unpack } from "./gateway.ts"
+import { actorLog, buildToolkit } from "./adapter.ts"
 import { journal } from "./journal.ts"
 import { RunFailure, type FailureStage } from "./types.ts"
 import type { Actor, Bundle, Input, RunOptions, Scores } from "./types.ts"
@@ -27,7 +28,8 @@ function execute({ world, data }: Plan, actor: Actor, options: RunOptions) {
   const bundle: Bundle = {
     episode: {
       schema: 1, id: options.id ?? crypto.randomUUID(), world: world.name, version: world.version,
-      scenario: data, actor: actor.name, role, status: "completed", reason: "tick-limit", ticks: 0, durationMs: 0,
+      scenario: data, actor: actor.name, role, epoch: options.epoch ?? 1, turns: [],
+      actorConfig: json(actor.config ?? { type: "scripted", name: actor.name }), status: "completed", reason: "tick-limit", ticks: 0, durationMs: 0,
       graders: world.graders.map(({ name, kind, higherIsBetter }) => ({ name, kind, higherIsBetter })),
     },
     inputs: [], events: log.events, trace: [], snapshots: [], scores: { final: {}, curve: [] },
@@ -39,6 +41,7 @@ function execute({ world, data }: Plan, actor: Actor, options: RunOptions) {
   })
   let client: unknown
   let observation: Effect.Effect<Observation>
+  const turns = actorLog(bundle, start)
   const gate = gateway(bundle, api, start, log.drain, () => observation)
   const issued = new Map<string, string>()
   const systemCommand = (op: string) => {
@@ -121,6 +124,7 @@ function execute({ world, data }: Plan, actor: Actor, options: RunOptions) {
   const body = Effect.gen(function* () {
     client = yield* system.clientInProcess
     const raw = yield* api.clientInProcess
+    const toolkit = yield* buildToolkit(api)
     const saga = yield* Tick
     const done = yield* Settled
     const environment = yield* Effect.context<unknown>()
@@ -167,17 +171,51 @@ function execute({ world, data }: Plan, actor: Actor, options: RunOptions) {
     while (!reason && tick < data.budget.ticks) {
       tick++
       stage = "actor"
-      const seat = gate.open(raw, tick, actor.name, actor.recordedTurns)
+      const seat = gate.open(raw, tick, actor.name, toolkit, actor.recordedTurns)
+      turns.attach(seat)
+      const mark = performance.now()
+      const turn: Bundle["episode"]["turns"][number] = {
+        tick, actor: actor.name, role, startMs: mark - start, durationMs: 0, settleMs: 0,
+        actions: 0, boundary: "partial",
+      }
+      bundle.episode.turns.push(turn)
       yield* Effect.suspend(() => actor.play(seat)).pipe(
+        Effect.annotateSpans({ "terrarium.tick": tick, "terrarium.actor": actor.name,
+          "terrarium.episode": bundle.episode.id }),
+        Effect.withSpan("terrarium.turn"),
         Effect.updateContext(() => Context.empty()),
         Effect.timeout(data.budget.wallMs ?? 120_000),
+        Effect.ensuring(Effect.sync(() => {
+          turn.durationMs = performance.now() - mark
+          turn.actions = data.budget.actionsPerTick - seat.remaining
+        })),
       )
-      if (!seat.ended && !actor.recordedTurns) yield* gate.finish(raw)
+      if (turns.abandoned()) {
+        bundle.episode.status = "abandoned"
+        reason = turns.abandoned()
+        turn.boundary = "abandoned"
+        gate.close()
+        break
+      }
+      if (!seat.ended && !actor.recordedTurns) {
+        yield* gate.finish(raw)
+        turn.boundary = "implicit"
+      } else turn.boundary = bundle.inputs.at(-1)?.command === "EndTurn" ? "explicit" : "action-limit"
       gate.close()
       stage = "settle"
-      yield* advance
+      const settleStart = performance.now()
+      yield* advance.pipe(Effect.annotateSpans({ "terrarium.tick": tick }))
       stage = "score"
       reason = yield* measure
+      turn.settleMs = performance.now() - settleStart
+      if (turns.remaining() <= 0 && !reason) {
+        bundle.episode.status = "limited"
+        reason = "token-limit"
+      }
+      if (actor.recordedEnd?.ticks === tick && actor.recordedEnd.status === "limited") {
+        bundle.episode.status = "limited"
+        reason = actor.recordedEnd.reason
+      }
     }
     stage = "finalize"
     bundle.episode.reason = reason ?? "tick-limit"
@@ -190,8 +228,8 @@ function execute({ world, data }: Plan, actor: Actor, options: RunOptions) {
   // All world-specific services live inside this scoped runtime.
   const scoped = body.pipe(Effect.scoped, Effect.provide(layers, { local: true }),
     Effect.provideService(References.MinimumLogLevel, "Warn"),
-    Effect.withTracerEnabled(false))
-  const timed = data.budget.wallMs ? scoped.pipe(Effect.timeoutOrElse({
+    Effect.annotateSpans({ "terrarium.episode": bundle.episode.id, "terrarium.actor": actor.name }))
+  const timed = data.budget.wallMs && !actor.recordedEnd ? scoped.pipe(Effect.timeoutOrElse({
     duration: data.budget.wallMs,
     orElse: () => Effect.sync(() => {
       bundle.episode.status = "limited"
@@ -205,6 +243,10 @@ function execute({ world, data }: Plan, actor: Actor, options: RunOptions) {
     gate.close()
     bundle.episode.status = "failed"
     bundle.episode.reason = stage + "-error"
+    const causeValue = Cause.squash(cause)
+    const tag = causeValue && typeof causeValue === "object" && "_tag" in causeValue ? String(causeValue._tag) :
+      causeValue instanceof Error ? causeValue.name : "Failure"
+    bundle.episode.failure = { stage, tick, tag, step: bundle.trace.at(-1)?.step }
     bundle.episode.durationMs = performance.now() - start
     return Effect.fail(new RunFailure(stage, tick, frozen(bundle), Cause.squash(cause)))
   }))
@@ -213,7 +255,7 @@ function execute({ world, data }: Plan, actor: Actor, options: RunOptions) {
 export function run(plan: Plan, actor: Actor, options: RunOptions = {}): Effect.Effect<Bundle, RunFailure> {
   return Effect.suspend(() => {
     try {
-      return execute(plan, actor, options)
+      return execute(plan, actor.create?.() ?? actor, options)
     } catch (error) {
       return Effect.fail(new RunFailure("setup", 0, undefined, error))
     }

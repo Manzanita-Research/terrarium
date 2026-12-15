@@ -1,3 +1,4 @@
+import type { Tool, Toolkit } from "effect/ai"
 import type { Effect, Schema as S } from "effect"
 import type { RoleApi, ScenarioData, Operation } from "../core/index.ts"
 
@@ -23,8 +24,19 @@ export interface Snapshot {
   scores: Scores
   eventCount: number
 }
-export interface Attempt {
-  kind: "read" | "action" | "system"
+export type Provenance = "measured" | "reported" | "estimated"
+export interface Usage {
+  bucket: "actor" | "world"
+  model: string
+  input?: number
+  output?: number
+  cached?: number
+  reasoning?: number
+  source: Provenance
+  reportedUsd?: number
+}
+export interface Trace {
+  kind: "read" | "action" | "system" | "model" | "summary" | "oracle" | "harness"
   turn: number
   tick: number
   role: string
@@ -42,8 +54,25 @@ export interface Attempt {
   /** Position in the ordered, fully applied event journal when read. */
   viewVersion?: number
   observation?: { visible: S.Json, grader: S.Json }
+  usage?: Usage
+  /** Provider tool-call id and parent trace step link a decision to every call it generated. */
+  callId?: string
+  parentStep?: number
+  provider?: S.Json
+  results?: S.Json
+  requestId?: string
 }
-export type Trace = Attempt
+export type Attempt = Trace
+export interface Turn {
+  tick: number
+  actor: string
+  role: string
+  startMs: number
+  durationMs: number
+  settleMs: number
+  actions: number
+  boundary: "explicit" | "implicit" | "action-limit" | "abandoned" | "partial"
+}
 export interface Bundle {
   episode: {
     schema: 1
@@ -51,12 +80,16 @@ export interface Bundle {
     world: string
     version: string
     scenario: ScenarioData
+    epoch: number
+    actorConfig: S.Json
+    turns: Turn[]
     actor: string
     role: string
     status: "completed" | "limited" | "abandoned" | "failed"
     reason: string
     ticks: number
     durationMs: number
+    failure?: { stage: FailureStage, tick: number, tag: string, step?: number }
     graders: { name: string, kind: string, higherIsBetter: boolean }[]
   }
   inputs: Input[]
@@ -76,6 +109,7 @@ type Surface<C> = {
 export interface Seat<A extends RoleApi = RoleApi> {
   readonly api: A
   readonly client: Surface<Effect.Success<A["clientInProcess"]>>
+  readonly toolkit: Effect.Effect<Toolkit.WithHandler<Record<string, Tool.Any>>>
   readonly brief: string
   readonly role: string
   readonly tick: number
@@ -91,13 +125,18 @@ export interface Seat<A extends RoleApi = RoleApi> {
 
 export interface Actor {
   readonly name: string
+  readonly config?: S.Json
+  /** Fork fresh per-episode state for actors that keep chat history. */
+  readonly create?: () => Actor
   readonly role?: string
   /** Journal playback already includes every explicit turn boundary. */
   readonly recordedTurns?: boolean
+  readonly recordedEnd?: Pick<Bundle["episode"], "ticks" | "reason" | "status">
   readonly play: (seat: Seat) => Effect.Effect<void, unknown>
 }
-export function scripted<A extends RoleApi>(name: string, api: A, play: (seat: Seat<A>) => Effect.Effect<void, unknown>): Actor {
-  return { name, play(seat) {
+export function scripted<A extends RoleApi>(name: string, api: A, play: (seat: Seat<A>) => Effect.Effect<void, unknown>,
+  config?: S.Json): Actor {
+  return { name, config, play(seat) {
     if (api !== seat.api) throw new Error("Scripted actor was given the wrong role")
     return play(seat as Seat<A>)
   } }
@@ -113,5 +152,6 @@ export class RunFailure extends Error {
 }
 export interface RunOptions {
   readonly id?: string
+  readonly epoch?: number
   readonly settleTimeoutMs?: number
 }

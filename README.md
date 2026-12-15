@@ -117,6 +117,19 @@ export const seller = scripted("Yesterday's weather", Seller, seat => Effect.gen
 
 The sample prints `{ world: 'Lemonade', days: 30, cashCents: 53100, events: 153, replay: 'matched' }`.
 
+## Run Kiosk
+
+Try the recorded loss offline, then run the greedy policy or a five-seed sweep. The local model setup is optional. It downloads about 780 MB of public model weights and runtime files on Apple silicon. Other platforms can supply `TERRARIUM_LLAMA_SERVER`. No hosted model or credential is needed.
+
+```sh
+./bin/terrarium.mjs replay run-6600f075b41b620358f172e4 --root fixtures/runs --native
+./bin/terrarium.mjs run --world kiosk --actor greedy --seed 7
+npm run models
+./bin/terrarium.mjs sweep --actors qwen,smol,greedy --seeds 1,2,3,4,5 --root runs
+```
+
+See the [rules and accounting](examples/kiosk/RULES.md), [measured results and method](examples/kiosk/RESULTS.md), [native actor guide](packages/actors/README.md) and [file format](packages/store/README.md).
+
 ## Write a world
 
 1. Define aggregates and views with Domain. Tag each actor-visible command and view with `Gate`, implement view validation and specify all four API lists. Include `EndTurn`. Keep runner commands private. List private read models in `graderViews` so a mistaken role grant fails at construction.
