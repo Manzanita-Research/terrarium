@@ -2,7 +2,7 @@ import type * as D from "@alchemy.run/domain"
 import type { Effect, Layer } from "effect"
 import { Schema as S } from "effect"
 import type { Random } from "./random.ts"
-import { ScenarioData, frozen, json } from "./scenario.ts"
+import { ScenarioData, frozen, json, type SeedEvent } from "./scenario.ts"
 import { validateRole, type RoleApi, type compose } from "./model.ts"
 
 export type Operation = { readonly _tag: string }
@@ -45,6 +45,8 @@ export interface Definition<C, T extends Observation> extends Parts {
   readonly version: string
   readonly config: S.Codec<C, unknown>
   readonly roles: Readonly<Record<string, RoleApi>>
+  /** Private read models can never be added to a role, even if they also use Gate. */
+  readonly graderViews?: readonly D.View.Any[]
   readonly handlers: Layer.Layer<never, unknown, unknown>
   readonly unitMs: number
   readonly startMs?: number
@@ -82,7 +84,14 @@ export function World<C, T extends Observation>(spec: Definition<C, T>): World {
   unique("grader", spec.graders.map(g => g.name))
   if (!Number.isSafeInteger(spec.unitMs) || spec.unitMs <= 0) throw new Error("Invalid clock unit")
   if (!Object.keys(spec.roles).length) throw new Error("World needs a role")
-  for (const api of Object.values(spec.roles)) validateRole(spec.model, api)
+  unique("role", Object.keys(spec.roles))
+  for (const api of Object.values(spec.roles)) {
+    validateRole(spec.model, api)
+    for (const view of spec.graderViews ?? []) {
+      if (!spec.model.views.includes(view)) throw new Error("Unknown grader view " + view.viewName)
+      if (api.serves.includes(view)) throw new Error("Private grader view " + view.viewName)
+    }
+  }
   return {
     name: spec.model.modelName, version: spec.version, model: spec.model, History: spec.History,
     roles: spec.roles, handlers: spec.handlers, observe: spec.observe,
@@ -102,5 +111,19 @@ export interface Plan { readonly world: World, readonly data: ScenarioData }
 export function Scenario(world: World, fields: ScenarioData): Plan {
   const data = frozen(S.decodeUnknownSync(ScenarioData)(json(fields)))
   world.prepare(data.config)
+  data.given.forEach((item, i) => startingFact(world, item, i))
   return { world, data }
+}
+
+export function startingFact(world: World, item: SeedEvent, i: number) {
+  const agg = world.model.aggregates.find(a => a.aggregateName === item.aggregate)
+  const raw = item.event
+  const tag = raw && typeof raw === "object" && "_tag" in raw && raw._tag
+  const type = agg?.definition.events.find(e => e.tag === tag)
+  if (!agg || !type || ["Clock", "Episode", "TickMarker"].includes(item.aggregate)) {
+    throw new Error(`Invalid starting fact ${i} for ${item.aggregate}`)
+  }
+  S.decodeUnknownSync(agg.definition.id as S.Codec<string>)(item.id)
+  const event = S.decodeUnknownSync(type as unknown as S.Codec<Operation>)(raw)
+  return { agg, event }
 }

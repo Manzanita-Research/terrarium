@@ -30,14 +30,103 @@ await Effect.runPromise(replay(Lemonade, result))
 console.log(result.scores.final)
 ```
 
+<details>
+<summary>Read the complete Lemonade world</summary>
+
+```ts
+import * as D from "@alchemy.run/domain"
+import { Effect, Option, Schema as S } from "effect"
+import { compose, EndTurn, Gate, Phase, Scenario, Score, scripted, World } from "@manzanita/terrarium"
+
+const weather = S.Literals(["rain", "sun", "heat"])
+const price = { price: S.Int }
+const report = { weather, buyers: S.Int, sold: S.Int, profit: S.Int }
+export class Opened extends D.Event("Opened", { cash: S.Int }) {}
+class Priced extends D.Event("Priced", price) {}
+class Sold extends D.Event("Sold", report) {}
+export class InvalidPrice extends D.Rejection("InvalidPrice") {}
+export class Price extends D.Command("Price", {
+  input: price, events: [Priced], rejects: [InvalidPrice], middleware: [Gate],
+}) {}
+export class Sell extends D.Command("Sell", {
+  input: { weather, buyers: S.Int }, events: [Sold],
+}) {}
+
+const balance = S.Struct({ cash: S.Int, price: S.Int, sales: S.Int, weather })
+const empty = { cash: 0, price: 0, sales: 0, weather: "sun" as const }
+export class Stand extends D.Aggregate("Stand", {
+  id: S.String, state: balance, initial: empty,
+  events: [Opened], commands: [Price, Sell], keyOf: () => "one",
+  decide: {
+    Price: (_, c) => c.price < 0 || c.price > 500 ? new InvalidPrice() : [new Priced({ price: c.price })],
+    Sell: (s, c) => {
+      const sold = Math.max(0, c.buyers - Math.floor(s.price / 25))
+      return [new Sold({ weather: c.weather, buyers: c.buyers, sold, profit: sold * (s.price - 25) })]
+    },
+  },
+  evolve: {
+    Opened: (s, e) => ({ ...s, cash: e.cash }),
+    Priced: (s, e) => ({ ...s, price: e.price }),
+    Sold: (s, e) => ({ ...s, cash: s.cash + e.profit, sales: s.sales + e.sold, weather: e.weather }),
+  },
+}) {}
+
+class Menu extends D.View("Menu", {
+  from: [Stand], key: Stand, state: balance, initial: empty, middleware: [Gate],
+  evolve: {
+    Opened: (s, e) => ({ ...s, cash: e.cash }),
+    Priced: (s, e) => ({ ...s, price: e.price }),
+    Sold: (s, e) => ({ ...s, cash: s.cash + e.profit, sales: s.sales + e.sold, weather: e.weather }),
+  },
+}) {}
+const parts = compose("Lemonade", { aggregates: [Stand], views: [Menu] })
+export class Seller extends D.Api("Seller", {
+  model: parts.model, commands: ["Price", "EndTurn"], views: ["Menu"], streams: [], queries: [],
+}) {}
+
+const Config = S.Struct({ footfall: S.Int })
+export const demand = Phase<typeof Config.Type>("Demand", ({ random, tick, config, write }) => {
+  const weather = random.pick(["weather", tick], ["rain", "sun", "heat"] as const)
+  const buyers = config.footfall + { rain: -6, sun: 0, heat: 8 }[weather]
+  return write("one", new Sell({ weather, buyers }))
+})
+const observe = Effect.gen(function* () {
+  const visible = Option.getOrThrow(yield* (yield* Menu).get(Stand.ref("one")))
+  return { visible, grader: { cash: visible.cash } }
+})
+export const definition = {
+  ...parts, version: "1", config: Config, unitMs: 86_400_000,
+  roles: { seller: Seller }, handlers: Menu.toLayer(Effect.succeed(() => Effect.void)),
+  phases: [demand], observe,
+  graders: [Score<Effect.Success<typeof observe>>("cash", s => s.grader.cash)],
+}
+export const Lemonade = World(definition)
+export const summer = (seed = 7) => Scenario(Lemonade, {
+  name: "summer", version: "1", seed, config: { footfall: 18 },
+  given: [{ aggregate: "Stand", id: "one", event: { _tag: "Opened", cash: 5000 } }],
+  budget: { ticks: 30, actionsPerTick: 4 }, brief: "Price lemonade for thirty days.",
+})
+export const seller = scripted("Yesterday's weather", Seller, seat => Effect.gen(function* () {
+  const menu = yield* seat.client.Menu.get("one")
+  yield* seat.client.Price({ price: menu?.weather === "heat" ? 175 : 125 })
+  yield* seat.endTurn
+}))
+```
+
+</details>
+
+The sample prints `{ world: 'Lemonade', days: 30, cashCents: 53100, events: 153, replay: 'matched' }`.
+
 ## Write a world
 
-1. Define aggregates and views with Domain. Tag each actor-visible command and view with `Gate`, implement view validation and specify all four API lists. Include `EndTurn`. Keep runner commands and grader views private.
+1. Define aggregates and views with Domain. Tag each actor-visible command and view with `Gate`, implement view validation and specify all four API lists. Include `EndTurn`. Keep runner commands private. List private read models in `graderViews` so a mistaken role grant fails at construction.
 2. Use `compose` to add Episode, Clock, the settlement stream, history projection and tick saga. Supply view and policy layers to `World`. A `Scenario` validates the seed, history, config, brief and limits. Starting events import once per fresh host.
 3. Define ordered phases. Read aggregates through Effect, draw from a stable seed path, then call `write` or `after` with a stable target. A delay is a positive number of simulated ticks. The runner applies due writes before the named phases. Each command commits separately. A process restart requires replay.
 4. Supply an observation with separate visible and grader state. Score the initial state at tick zero and every settled tick. Scripts see only role clients. A role is an application boundary for trusted in-process code. Run external harnesses separately.
 
 Replays submit the accepted actor commands and regenerate derived writes once. They retain stream, sequence, payload, command ID and correlation ID. Volatile telemetry and host timestamps are outside event equality. An empty delivery queue is insufficient for completion. The runner also checks saga status and the per-tick settlement marker.
+
+Use `story(plan)` from `@manzanita/terrarium/testing`. Spread `fixture.given` into a Domain Story for rule tests. Run `fixture.tick(n, actor)` to simulate n turns on a fresh host or `fixture.golden(actor)` to check JSON round-trip replay. An unhandled failure carries its stage, tick and partial bundle as a `RunFailure`. The runner emits the marker after draining reactions and checking the tick saga result.
 
 ## Check changes
 

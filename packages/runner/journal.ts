@@ -1,7 +1,7 @@
-import { DateTime, Effect, Schema as S } from "effect"
+import { DateTime, Effect } from "effect"
 import type { Control } from "@alchemy.run/domain/InMemory"
 import type { World, SeedEvent } from "../core/index.ts"
-import { json } from "../core/index.ts"
+import { json, startingFact } from "../core/index.ts"
 import type { Fact } from "./types.ts"
 
 // Project the public envelope. Delivery order across streams is not commit order.
@@ -33,14 +33,7 @@ export function journal(world: World, control: Control, tick: () => number) {
   function seed(given: readonly SeedEvent[]) {
     return Effect.gen(function* () {
       for (const [i, item] of given.entries()) {
-        const agg = world.model.aggregates.find(a => a.aggregateName === item.aggregate)
-        const raw = item.event
-        const tag = raw && typeof raw === "object" && "_tag" in raw && raw._tag
-        const type = agg?.definition.events.find(e => e.tag === tag)
-        if (!agg || !type || ["Clock", "Episode", "TickMarker"].includes(item.aggregate)) {
-          throw new Error(`Invalid starting fact ${i} for ${item.aggregate}`)
-        }
-        const event = S.decodeUnknownSync(type as unknown as S.Codec<unknown>)(raw)
+        const { agg, event } = startingFact(world, item, i)
         // Aggregate and event class are selected by the schema-checked scenario at runtime.
         const client = (yield* Effect.service(agg)) as {
           import(id: string, rows: { event: unknown, at: DateTime.Utc }[], options: { commandId: string }): Effect.Effect<unknown, unknown>

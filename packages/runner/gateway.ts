@@ -27,24 +27,18 @@ export function gateway(
   const { role, scenario } = episode
   const serial = Semaphore.makeUnsafe(1)
   const accepted = new Map<string, string>()
-  let tick = 0, remaining = 0, ended = true, client: unknown
-  let actor = episode.actor
-  let serialId = 0
-  const id = () => `action/${tick}/${role}/${++serialId}`
+  const generated = new Set<string>()
   const command = (name: string) => api.commands.find(c => c.tag === name)
-  const read = (op: string) => api.serves.some(e => e.kind === "View" && op === e.viewName + ".get")
+  const views = new Set(api.serves.flatMap(e => e.kind === "View" ? [e.viewName + ".get"] : []))
+  let tick = 0, remaining = 0, ended = true, playback = false
+  let actor = episode.actor
 
-  const layer = Layer.succeed(Gate, (next, { payload, rpc }) => serial.withPermits(1)(Effect.gen(function* () {
-    const op = rpc._tag
-    const data = payload as { commandId?: string, input?: unknown, key?: string }
-    const cmd = command(op)
-    const commandId = data.commandId
-    const input = json(cmd ? data.input ?? {} : data.key ?? null)
+  function begin(op: string, input: unknown, commandId?: string) {
     const at = performance.now()
     const entry: Attempt = {
-      kind: cmd ? "action" : "read", tick, step: trace.length + 1, role, actor,
-      operation: op, input, commandId, outcome: "pending", output: null,
-      startMs: at - start, durationMs: 0, eventCount: events.length,
+      kind: op.endsWith(".get") ? "read" : "action", tick, turn: tick, step: trace.length + 1, role, actor,
+      operation: op, input: json(input ?? null), commandId, outcome: "pending", output: null,
+      startMs: at - start, durationMs: 0, eventStart: events.length, eventCount: events.length,
     }
     trace.push(entry)
     const refuse = (reason: string) => {
@@ -53,13 +47,28 @@ export function gateway(
       entry.durationMs = performance.now() - at
       return Effect.fail(new SeatError({ reason }))
     }
-    if (ended) return yield* refuse("Turn has ended")
-    if (remaining <= 0) return yield* refuse("Action budget exhausted")
-    remaining--
-    if (!cmd && !read(op)) return yield* refuse("Operation outside role")
-    const signature = canonical([op, input])
+    const reason = ended ? "Turn has ended" : remaining <= 0 ? "Action budget exhausted" : undefined
+    if (!reason) remaining--
+    return { entry, refuse, reason, at }
+  }
+
+  // Both generated toolkits and direct clients terminate here. Input rejected by a
+  // decoder before this point uses reject() instead. Never log a single call twice.
+  const layer = Layer.succeed(Gate, (next, { payload, rpc }) => serial.withPermits(1)(Effect.gen(function* () {
+    const op = rpc._tag
+    const data = payload as { commandId?: string, input?: unknown, key?: string, consistency?: string, atLeast?: unknown }
+    const cmd = command(op)
+    const commandId = data.commandId
+    const { entry, refuse, reason, at } = begin(op, cmd ? data.input ?? {} : data.key, commandId)
+    if (reason) return yield* refuse(reason)
+    if (!cmd && !views.has(op)) return yield* refuse("Operation outside role")
+    // The manual host drains on each accepted call. An RPC waiting for a future view
+    // position would block that drain, and allows a model to wait for future ticks.
+    if (data.atLeast || data.consistency === "strong") return yield* refuse("Reads already include settled writes. Omit consistency and atLeast.")
+    const signature = canonical([op, entry.input])
     if (cmd) {
-      if (!commandId?.trim() || /^(?:seed|system|phase|due|oracle)\//.test(commandId)) {
+      if (typeof commandId !== "string" || !commandId.trim() || /^(?:seed|system|phase|due|oracle)\//.test(commandId) ||
+          (!playback && /^(?:action|implicit)\//.test(commandId) && !generated.has(commandId))) {
         return yield* refuse("A unique, non-reserved commandId is required")
       }
       if (accepted.has(commandId) && accepted.get(commandId) !== signature) {
@@ -75,17 +84,20 @@ export function gateway(
     if (Exit.isFailure(result)) {
       const failure = Cause.squash(result.cause)
       entry.outcome = typeof failure === "object" && failure && "_tag" in failure ? String(failure._tag) : "Error"
-      entry.output = json(failure)
+      entry.output = json(failure ?? null)
     } else {
       entry.outcome = "accepted"
       entry.output = json(result.value ?? null)
       if (cmd && commandId) {
         if (!accepted.has(commandId)) {
-          inputs.push({ tick, source: "actor", actor, role, commandId, command: op, input })
+          const implicit = commandId.startsWith("implicit/")
+          inputs.push({ tick, source: implicit ? "implicit" : "actor", actor: implicit ? undefined : actor,
+            role, commandId, command: op, input: entry.input })
+          if (implicit) { entry.kind = "system"; entry.actor = "runner" }
           accepted.set(commandId, signature)
           yield* drain
+          if (op === "EndTurn") ended = true
         } else entry.outcome = "duplicate"
-        if (op === "EndTurn") ended = true
       }
     }
     entry.durationMs = performance.now() - at
@@ -93,37 +105,65 @@ export function gateway(
     if (cmd) {
       const state = yield* observe()
       entry.observation = { visible: json(state.visible), grader: json(state.grader) }
-    }
+    } else entry.viewVersion = events.length
     return yield* result
   })))
 
-  function open(raw: unknown, turn: number, name: string): Seat {
+  function open(raw: unknown, turn: number, name: string, recorded = false): Seat {
     tick = turn
     actor = name
-    serialId = 0
+    playback = recorded
+    generated.clear()
+    let serialId = 0
     remaining = scenario.budget.actionsPerTick
     ended = false
-    client = raw
-    const send = (c: Operation, commandId?: string) => Effect.suspend(() => {
-      const { name, input } = unpack(c)
-      return invoke(raw, name, input, commandId ?? id())
-    })
-    // Scripted calls receive stable IDs too, even when using the generated typed client.
-    const typed = { ...raw as object }
-    for (const c of api.commands) {
-      Object.defineProperty(typed, c.tag, { value: (input: object = {}, options?: { commandId?: string }) =>
-        Effect.suspend(() => invoke(raw, c.tag, input, options?.commandId ?? id())) })
+    const reject = (op: string, input: unknown, message: string, commandId?: string) =>
+      serial.withPermits(1)(Effect.suspend(() => {
+        const { refuse, reason } = begin(op, input, commandId)
+        return refuse(reason ?? message)
+      }))
+    const check = (effect: Effect.Effect<unknown, unknown>) =>
+      Effect.suspend(() => tick !== turn ? Effect.fail(new SeatError({ reason: "Turn has expired" })) : effect)
+    const call = (op: string, input: unknown, commandId?: string) => {
+      // Allocate once per constructed effect. Retrying it reuses the same identity.
+      const id = commandId ?? `action/${turn}/${role}/${++serialId}`
+      if (commandId === undefined) generated.add(id)
+      if (!command(op)) return check(reject(op, input, "Unknown command " + op, id))
+      if (!playback && commandId && /^(?:action|implicit)\//.test(commandId)) {
+        return check(reject(op, input, "Reserved command ID", id))
+      }
+      return check(Effect.suspend(() => invoke(raw, op, input, id)))
     }
+    const send = (c: Operation, commandId?: string) => {
+      const { name, input } = unpack(c)
+      return call(name, input, commandId)
+    }
+    const read = (view: string, key: string) => {
+      const op = view + ".get"
+      if (!views.has(op)) return check(reject(op, key, "Unknown view " + view))
+      return check(Effect.suspend(() => (Reflect.get(raw as object, view) as Read).get(key)))
+    }
+    const client = Object.create(null)
+    for (const c of api.commands) {
+      client[c.tag] = (input: object = {}, options?: { commandId?: string }) => call(c.tag, input, options?.commandId)
+    }
+    for (const op of views) {
+      const view = op.slice(0, -4)
+      client[view] = Object.freeze({ get: (key: string) => read(view, key) })
+    }
+    let end: Effect.Effect<void, unknown> | undefined
     return Object.freeze({
-      api, client: typed, tick, role, brief: scenario.brief,
-      get ended() { return ended || remaining <= 0 },
-      get remaining() { return remaining },
-      endTurn: Effect.asVoid(send(new EndTurn())), send,
-      read(view: string, key: string) {
-        if (!read(view + ".get")) return Effect.fail(new SeatError({ reason: "Unknown view " + view }))
-        return (Reflect.get(client as object, view) as Read).get(key)
-      },
+      api, client: Object.freeze(client), tick, role, brief: scenario.brief, budget: scenario.budget,
+      get ended() { return tick !== turn || ended || remaining <= 0 },
+      get remaining() { return tick === turn ? remaining : 0 },
+      get endTurn() { return end ??= Effect.asVoid(send(new EndTurn())) },
+      send, read, reject,
     })
   }
-  return { layer, open, close: () => { ended = true } }
+  function finish(raw: unknown) {
+    const id = "implicit/" + tick + "/" + role
+    generated.add(id)
+    return invoke(raw, "EndTurn", {}, id)
+  }
+  return { layer, open, finish, close: () => { ended = true } }
 }

@@ -1,9 +1,9 @@
-import { Context, Effect, type Schema as S } from "effect"
-import type { RoleApi, ScenarioData, Operation, Work } from "../core/index.ts"
+import type { Effect, Schema as S } from "effect"
+import type { RoleApi, ScenarioData, Operation } from "../core/index.ts"
 
 export interface Input {
   tick: number
-  source: "actor" | "phase" | "control" | "scheduled" | "oracle"
+  source: "actor" | "implicit" | "phase" | "control" | "scheduled" | "oracle"
   commandId: string
   command: string
   input: S.Json
@@ -24,7 +24,8 @@ export interface Snapshot {
   eventCount: number
 }
 export interface Attempt {
-  kind: "read" | "action"
+  kind: "read" | "action" | "system"
+  turn: number
   tick: number
   role: string
   actor: string
@@ -36,7 +37,10 @@ export interface Attempt {
   outcome: string
   startMs: number
   durationMs: number
+  eventStart: number
   eventCount: number
+  /** Position in the ordered, fully applied event journal when read. */
+  viewVersion?: number
   observation?: { visible: S.Json, grader: S.Json }
 }
 export type Trace = Attempt
@@ -62,15 +66,25 @@ export interface Bundle {
   scores: { final: Scores, curve: { tick: number, values: Scores }[] }
 }
 
+type Surface<C> = {
+  readonly [K in keyof C]: C[K] extends { get: (key: infer Id, ...args: infer _Args) => infer R }
+    ? { get(key: Id): R }
+    : C[K] extends (input: infer I, ...args: infer _Args) => infer R
+      ? (input: I, options?: { commandId?: string }) => R
+      : never
+}
 export interface Seat<A extends RoleApi = RoleApi> {
   readonly api: A
-  readonly client: Effect.Success<A["clientInProcess"]>
+  readonly client: Surface<Effect.Success<A["clientInProcess"]>>
   readonly brief: string
   readonly role: string
   readonly tick: number
+  readonly budget: ScenarioData["budget"]
   readonly remaining: number
   readonly ended: boolean
   readonly endTurn: Effect.Effect<void, unknown>
+  /** An adapter failed to decode the request before RPC middleware could run. */
+  reject(operation: string, input: unknown, reason: string, commandId?: string): Effect.Effect<never, import("../core/clock.ts").SeatError>
   send(command: Operation, commandId?: string): Effect.Effect<unknown, unknown>
   read(view: string, key: string): Effect.Effect<unknown, unknown>
 }
@@ -80,17 +94,23 @@ export interface Actor {
   readonly role?: string
   /** Journal playback already includes every explicit turn boundary. */
   readonly recordedTurns?: boolean
-  readonly play: (seat: Seat) => Work
+  readonly play: (seat: Seat) => Effect.Effect<void, unknown>
 }
 export function scripted<A extends RoleApi>(name: string, api: A, play: (seat: Seat<A>) => Effect.Effect<void, unknown>): Actor {
   return { name, play(seat) {
     if (api !== seat.api) throw new Error("Scripted actor was given the wrong role")
-    // The server behind the issued client owns the host context. A policy
-    // written as a script receives the seat, not the runner's services.
-    return play(seat as Seat<A>).pipe(Effect.updateContext(() => Context.empty()))
+    return play(seat as Seat<A>)
   } }
 }
 
+export type FailureStage = "setup" | "actor" | "settle" | "score" | "finalize"
+export class RunFailure extends Error {
+  readonly _tag = "RunFailure"
+  constructor(readonly stage: FailureStage, readonly tick: number, readonly bundle: Bundle | undefined, cause: unknown) {
+    const reason = cause instanceof Error ? cause.message || cause.name : String(cause)
+    super(`Tick ${tick} ${stage} failed. ${reason}`, { cause })
+  }
+}
 export interface RunOptions {
   readonly id?: string
   readonly settleTimeoutMs?: number

@@ -2,17 +2,19 @@ import * as D from "@alchemy.run/domain"
 import type { ModelClass } from "@alchemy.run/domain/Model"
 import * as Memory from "@alchemy.run/domain/InMemory"
 import { streamOf } from "@alchemy.run/domain/Aggregate"
-import { Effect, Layer, Option, References } from "effect"
+import { Cause, Context, Effect, Exit, Layer, Option, References } from "effect"
 import { Activity } from "effect/workflow"
 import { Advance, Clock, Marker, Schedule, Settle, Settled, Start, Stop, Tick } from "../core/clock.ts"
-import { Random, frozen, json } from "../core/index.ts"
+import { Random, canonical, frozen, json } from "../core/index.ts"
 import type { Observation, Operation, PhaseContext, Plan } from "../core/index.ts"
 import { gateway, invoke, unpack } from "./gateway.ts"
 import { journal } from "./journal.ts"
+import { RunFailure, type FailureStage } from "./types.ts"
 import type { Actor, Bundle, Input, RunOptions, Scores } from "./types.ts"
 
 function execute({ world, data }: Plan, actor: Actor, options: RunOptions) {
   const start = performance.now()
+  let stage: FailureStage = "setup"
   const definition = world.prepare(data.config)
   const random = new Random(data.seed)
   const role = actor.role ?? Object.keys(world.roles)[0]
@@ -38,16 +40,36 @@ function execute({ world, data }: Plan, actor: Actor, options: RunOptions) {
   let client: unknown
   let observation: Effect.Effect<Observation>
   const gate = gateway(bundle, api, start, log.drain, () => observation)
-  const issued = new Set<string>()
+  const issued = new Map<string, string>()
+  const systemCommand = (op: string) => {
+    const cmd = system.commands.find(c => c.tag === op)
+    if (!cmd) throw new Error("Unknown or protected system command " + op)
+    return cmd
+  }
   const issue = (source: Input["source"], commandId: string, command: Operation) => {
     const { name, input } = unpack(command)
     return dispatch({ tick, source, commandId, command: name, input })
   }
   const dispatch = (record: Input) => Effect.gen(function* () {
-    if (issued.has(record.commandId)) throw new Error("Duplicate system operation " + record.commandId)
-    yield* invoke(client, record.command, record.input, record.commandId)
-    bundle.inputs.push(record)
-    issued.add(record.commandId)
+    const { command: op, input, commandId } = record
+    const cmd = systemCommand(op)
+    const signature = canonical([op, input])
+    if (issued.has(commandId)) {
+      if (issued.get(commandId) !== signature) throw new Error("Conflicting system operation " + commandId)
+      return
+    }
+    const at = performance.now()
+    const result = yield* Effect.exit(invoke(client, op, input, commandId))
+    if (Exit.isFailure(result)) {
+      const cause = Cause.squash(result.cause)
+      if (!cause || typeof cause !== "object" || !("_tag" in cause) ||
+          !cmd.rejects.some(type => cause instanceof type)) return yield* result
+      bundle.trace.push({ kind: "system", actor: "runner", role: "system", operation: op,
+        tick, turn: tick, step: bundle.trace.length + 1, input, commandId, output: json(cause),
+        outcome: String(cause._tag), startMs: at - start, durationMs: performance.now() - at,
+        eventStart: log.events.length, eventCount: log.events.length })
+    } else bundle.inputs.push(record)
+    issued.set(commandId, signature)
   })
   const phaseContext = (phase: string): PhaseContext<unknown> => {
     const label = (target: string, op: Operation) =>
@@ -57,6 +79,7 @@ function execute({ world, data }: Plan, actor: Actor, options: RunOptions) {
       write: (target, op) => issue("phase", "phase/" + label(target, op), op),
       after(n, target, op) {
         if (!Number.isSafeInteger(n) || n < 1) throw new Error("Delivery delay must be a positive tick count")
+        systemCommand(op._tag)
         const key = label(target, op)
         return issue("phase", "phase/schedule/" + key,
           new Schedule({ ...unpack(op), due: tick + n, commandId: "due/" + key }))
@@ -88,8 +111,6 @@ function execute({ world, data }: Plan, actor: Actor, options: RunOptions) {
       }
       yield* Activity.make({ name: "clock", execute:
         issue("control", "system/advance/" + key, new Advance()).pipe(Effect.orDie) })
-      yield* Activity.make({ name: "settled", execute:
-        issue("control", "system/settle/" + key, new Settle({ id: key })).pipe(Effect.orDie) })
     })
   }))
 
@@ -132,34 +153,69 @@ function execute({ world, data }: Plan, actor: Actor, options: RunOptions) {
       const status = yield* run.status
       if (status._tag !== "Completed") throw new Error(`Tick ${tick} did not settle (${status._tag})`)
       yield* run.result
+      // A later policy can enqueue another writer behind the saga's last
+      // activity. Seal from the controller only after all reactions drained.
+      yield* issue("control", "system/settle/" + key, new Settle({ id: key }))
+      yield* log.drain
       const ref = Marker.ref(key)
       const observed = yield* done.get(ref, { atLeast: { stream: streamOf(ref), version: 1 }, timeout })
       if (!Option.getOrElse(observed, () => false)) throw new Error("Missing tick marker " + key)
     }).pipe(Effect.timeout(timeout))
 
+    stage = "score"
     let reason = yield* measure
     while (!reason && tick < data.budget.ticks) {
       tick++
-      const seat = gate.open(raw, tick, actor.name)
-      yield* actor.play(seat)
-      if (!seat.ended && !actor.recordedTurns) yield* seat.endTurn
+      stage = "actor"
+      const seat = gate.open(raw, tick, actor.name, actor.recordedTurns)
+      yield* Effect.suspend(() => actor.play(seat)).pipe(
+        Effect.updateContext(() => Context.empty()),
+        Effect.timeout(data.budget.wallMs ?? 120_000),
+      )
+      if (!seat.ended && !actor.recordedTurns) yield* gate.finish(raw)
       gate.close()
+      stage = "settle"
       yield* advance
+      stage = "score"
       reason = yield* measure
     }
+    stage = "finalize"
     bundle.episode.reason = reason ?? "tick-limit"
     yield* issue("control", "system/stop", new Stop({ reason: bundle.episode.reason }))
     yield* log.drain
     bundle.episode.durationMs = performance.now() - start
-    return frozen(bundle)
+    return bundle
   })
 
   // All world-specific services live inside this scoped runtime.
-  return body.pipe(Effect.scoped, Effect.provide(layers, { local: true }),
+  const scoped = body.pipe(Effect.scoped, Effect.provide(layers, { local: true }),
     Effect.provideService(References.MinimumLogLevel, "Warn"),
     Effect.withTracerEnabled(false))
+  const timed = data.budget.wallMs ? scoped.pipe(Effect.timeoutOrElse({
+    duration: data.budget.wallMs,
+    orElse: () => Effect.sync(() => {
+      bundle.episode.status = "limited"
+      bundle.episode.reason = "wall-time"
+      bundle.episode.durationMs = performance.now() - start
+      return bundle
+    }),
+  })) : scoped
+  return timed.pipe(Effect.map(frozen), Effect.catchCause(cause => {
+    if (Cause.hasInterruptsOnly(cause)) return Effect.interrupt
+    gate.close()
+    bundle.episode.status = "failed"
+    bundle.episode.reason = stage + "-error"
+    bundle.episode.durationMs = performance.now() - start
+    return Effect.fail(new RunFailure(stage, tick, frozen(bundle), Cause.squash(cause)))
+  }))
 }
 
-export function run(plan: Plan, actor: Actor, options: RunOptions = {}): Effect.Effect<Bundle, unknown> {
-  return Effect.suspend(() => execute(plan, actor, options))
+export function run(plan: Plan, actor: Actor, options: RunOptions = {}): Effect.Effect<Bundle, RunFailure> {
+  return Effect.suspend(() => {
+    try {
+      return execute(plan, actor, options)
+    } catch (error) {
+      return Effect.fail(new RunFailure("setup", 0, undefined, error))
+    }
+  })
 }

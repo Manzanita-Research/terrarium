@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { Effect, Exit, Option, Schema } from "effect"
+import { Effect, Exit, Option, Schema, Layer } from "effect"
 import * as D from "@alchemy.run/domain"
 import {
   Clock, EndTurn, Phase, Scenario, ScenarioData, World, canonical, replay, run, scripted, verifyReplay,
@@ -34,6 +34,11 @@ test("a changed input points to the first divergent fact, IDs are significant", 
   const changed = structuredClone(bundle)
   changed.inputs.find(i => i.command === "Price")!.input = { price: 75 }
   await assert.rejects(play(replay(Lemonade, changed)), /Replay diverged at events\[2\]/)
+  for (const patch of [{ input: { price: -1 } }, { command: "Sell" }]) {
+    const invalid = structuredClone(bundle)
+    Object.assign(invalid.inputs.find(i => i.command === "Price")!, patch)
+    await assert.rejects(play(replay(Lemonade, invalid)), /Replay diverged at inputs\[1\]/)
+  }
   const cause = structuredClone(bundle)
   cause.events[0].envelope.at = 77
   verifyReplay(bundle, cause)
@@ -94,6 +99,9 @@ test("same IDs in simultaneous hosts keep independent balances", async () => {
   const [x, y] = await Promise.all([play(run(a, actor(0))), play(run(a, actor(125)))])
   assert.notEqual(x.scores.final.cash, y.scores.final.cash)
   assert.deepEqual(x.inputs.map(i => i.commandId), y.inputs.map(i => i.commandId))
+  for (const [price, actual] of [[0, x], [125, y]] as const) {
+    verifyReplay(await play(run(a, actor(price))), actual)
+  }
   await play(replay(Lemonade, y))
 })
 
@@ -101,6 +109,48 @@ test("schema and role configuration reject invalid worlds early", () => {
   assert.equal(canonical(Schema.decodeUnknownSync(ScenarioData)(easy().data)), canonical(easy().data))
   assert.throws(() => Scenario(Lemonade, { ...easy().data, config: { footfall: 1.2 } }))
   assert.throws(() => Scenario(Lemonade, { ...easy().data, budget: { ticks: 0, actionsPerTick: 2 } }))
+  for (const aggregate of ["Clock", "Missing", "Stand"]) {
+    assert.throws(() => Scenario(Lemonade, { ...easy().data, given: [
+      { aggregate, id: "one", event: { _tag: "Opened", cash: "not an integer" } },
+    ] }))
+  }
   const Leaky = D.Api("Leaky", { model: definition.model, commands: [EndTurn.tag, "Sell"], views: [], streams: [], queries: [] })
   assert.throws(() => World({ ...definition, roles: { seller: Leaky } }), /Unprotected/)
+})
+
+test("the testing kit shares scenario facts with Domain Story and the clock", async () => {
+  const { Story } = await import("@alchemy.run/domain/Story")
+  const { story } = await import("@manzanita/terrarium/testing")
+  const { Stand } = await import("../examples/lemonade/world.ts")
+  const fixture = story(easy(3))
+  const rules = Story.make(D.Model("Rules", { aggregates: [Stand] }), { layer: Layer.empty })
+  await play(rules(...fixture.given, Story.state(Stand.ref("one"),
+    { cash: 5000, price: 0, sales: 0, weather: "sun" })))
+  assert.equal((await play(fixture.tick(2))).episode.ticks, 2)
+  assert.equal((await play(fixture.golden(seller))).episode.ticks, 3)
+  assert.throws(() => fixture.tick(4))
+})
+
+test("a repeated client effect keeps its ID. Runner-authored turn ends are distinct", async () => {
+  const a = await play(run(easy(2), scripted("Retry twice", Seller, seat => Effect.gen(function* () {
+    const op = seat.client.Price({ price: 150 })
+    yield* op
+    yield* op
+    yield* Effect.flip(seat.client.Price({ price: 9 }, { commandId: "action/2/seller/1" }))
+  }))))
+  assert.equal(a.inputs.filter(i => i.source === "actor").length, 2)
+  assert.equal(a.inputs.filter(i => i.source === "implicit").length, 2)
+  assert.equal(a.events.filter(e => e.envelope.stream === "Stand/one" && e.envelope.commandId.startsWith("action/")).length, 2)
+  assert.deepEqual(a.trace.slice(0, 4).map(t => t.outcome), ["accepted", "duplicate", "SeatError", "accepted"])
+  await play(replay(Lemonade, a))
+})
+
+test("the README sample runs through the published paths and the embedded tutorial stays current", async () => {
+  const { readFileSync } = await import("node:fs")
+  const read = (path: string) => readFileSync(new URL("../" + path, import.meta.url), "utf8")
+  const [, example, tutorial] = read("README.md").split("\x60\x60\x60ts\n").map(s => s.split("\x60\x60\x60")[0])
+  assert.equal(tutorial, read("examples/lemonade/world.ts").replace("../../packages/index.ts", "@manzanita/terrarium"))
+  const { execFileSync } = await import("node:child_process")
+  const output = execFileSync(process.execPath, ["--import", "tsx", "--input-type=module", "-e", example], { encoding: "utf8" })
+  assert.match(output, /cash: \d+/)
 })
