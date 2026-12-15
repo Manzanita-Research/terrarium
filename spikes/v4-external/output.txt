@@ -1,0 +1,9 @@
+[02:26:19.145] INFO (#1): backfill run-pass view:Balance discover done=false subtrees=1 window=1 refused=0 in 2ms
+[02:26:19.153] INFO (#1): backfill run-pass view:Balance discover done=true subtrees=1 window=1 refused=0 in 0ms
+stores {
+  facts: [ { _tag: 'Posted', cents: 5 } ],
+  balance: { cents: 5 },
+  streams: 0
+}
+span Domain.external Rates.quote client { 'domain.system': 'Rates', 'domain.operation': 'quote' } in-memory exit { fee: 7 }
+metrics [{"id":"domain.external.calls","type":"Counter","description":"Calls to external systems","attributes":{"domain.system":"Rates","domain.operation":"quote","domain.outcome":"ok"},"state":{"count":1,"incremental":true}}]

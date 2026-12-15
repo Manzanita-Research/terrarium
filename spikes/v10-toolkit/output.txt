@@ -1,0 +1,42 @@
+effect/ai loaded, effect/unstable/ai ERR_MODULE_NOT_FOUND
+{
+  expose: [ 'Post', 'Balance.get' ],
+  tools: [ 'Role_Post_send', 'Role_Balance_get' ]
+}
+[02:34:07.963] INFO (#7): backfill run-pass view:Balance discover done=true subtrees=0 window=16 refused=0 in 1ms
+[
+  {
+    "name": "Role_Post_send",
+    "isFailure": false,
+    "result": {
+      "reply": {
+        "balance": 17
+      },
+      "stream": "Account/a",
+      "version": 1,
+      "commits": [
+        {
+          "stream": "Account/a",
+          "version": 1
+        }
+      ]
+    }
+  },
+  {
+    "name": "Role_Balance_get",
+    "isFailure": false,
+    "result": {
+      "value": {
+        "cents": 17
+      }
+    }
+  },
+  {
+    "name": "Role_Post_send",
+    "isFailure": true,
+    "result": {
+      "_tag": "InsufficientFunds",
+      "balance": 17
+    }
+  }
+]

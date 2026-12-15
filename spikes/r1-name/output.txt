@@ -1,0 +1,11 @@
+npm view terrarium => 2.1.1
+npm view @terrarium => EINVALIDTAGNAME
+npm view @terrarium/core => E404
+npm view @terrarium/actors => E404
+npm view @terrarium/runner => E404
+npm view @terrarium/testing => E404
+npm view @terrarium/dashboard => E404
+npm view @manzanita/terrarium => E404
+public search scope:terrarium => 0
+https://www.npmjs.com/~terrarium 403 Just a moment...
+https://www.npmjs.com/org/terrarium 403 Just a moment...

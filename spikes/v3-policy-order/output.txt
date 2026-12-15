@@ -1,0 +1,3 @@
+declared AB entry/completion { 'AB/AB': 200 }
+declared BA entry/completion { 'BA/BA': 200 }
+declared AB, manual last-ready-first BA/BA

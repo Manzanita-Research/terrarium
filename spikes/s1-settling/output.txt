@@ -1,0 +1,22 @@
+[02:22:49.699] INFO (#11): backfill run-pass view:Done discover done=true subtrees=0 window=16 refused=0 in 1ms
+default {
+  marker: true,
+  status: 'Completed',
+  atLeast: { stream: 'Marker/default', version: 1 },
+  idle: 'unexposed'
+}
+[02:22:49.726] INFO (#43): backfill run-pass view:Done discover done=true subtrees=0 window=16 refused=0 in 0ms
+manual {
+  marker: true,
+  status: 'Completed',
+  atLeast: { stream: 'Marker/manual', version: 1 },
+  idle: true
+}
+[02:22:49.730] INFO (#80): backfill run-pass view:Done discover done=true subtrees=0 window=16 refused=0 in 0ms
+before signal { idle: true, saga: 'Running', marker: false }
+paused {
+  marker: true,
+  status: 'Completed',
+  atLeast: { stream: 'Marker/paused', version: 1 },
+  idle: true
+}

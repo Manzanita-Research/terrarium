@@ -1,0 +1,10 @@
+[02:24:35.421] INFO (#4): backfill run-pass view:Balance discover done=true subtrees=0 window=16 refused=0 in 1ms
+[
+  { rpc: 'Post', id: 'ok', seat: 'test', outcome: 'accepted' },
+  {
+    rpc: 'Post',
+    id: 'bad',
+    seat: 'test',
+    outcome: 'InsufficientFunds'
+  }
+]

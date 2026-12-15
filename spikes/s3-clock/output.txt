@@ -1,0 +1,14 @@
+default {
+  effectMillis: 42000,
+  now: 1797330170530,
+  at: 1797330170530,
+  inWallClockRange: true
+}
+due { due: 15000, timerName: 'due', sameAsEventId: false }
+[host, decide.now, envelope.at, count] [
+  [ 10000, 10000, 10000, 1 ],
+  [ 14999, 10000, 10000, 1 ],
+  [ 15000, 15000, 15000, 2 ],
+  [ 15001, 15000, 15000, 2 ]
+]
+late drain { due: 16001, at: 17001, now: 17001 }

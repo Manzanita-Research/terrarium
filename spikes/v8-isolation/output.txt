@@ -1,0 +1,15 @@
+baseline { rssMiB: 169.8, heapMiB: 32.1 }
+all open { rssMiB: 171.1, heapMiB: 51.4 }
+all full { rssMiB: 337.3, heapMiB: 156.7 }
+{
+  hosts: 100,
+  complete: 100,
+  commands: 20000,
+  distinctFinalBalances: 100,
+  mismatches: 0,
+  ms: 3817.8,
+  sampledPeakHeapMiB: 229.7,
+  sampledPeakRssMiB: 338.8,
+  processMaxRssMiB: 338.8
+}
+after close and GC { rssMiB: 340.9, heapMiB: 38.5 }

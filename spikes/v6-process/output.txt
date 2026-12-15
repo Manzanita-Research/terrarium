@@ -1,0 +1,33 @@
+{
+  "first": {
+    "text": "balance 7"
+  },
+  "duplicate": {
+    "text": ""
+  },
+  "balance": 7,
+  "history": {
+    "items": [
+      {
+        "seq": 1,
+        "item": {
+          "type": "user",
+          "text": "7"
+        }
+      },
+      {
+        "seq": 2,
+        "item": {
+          "type": "assistant",
+          "text": "balance 7",
+          "toolCalls": []
+        }
+      }
+    ]
+  },
+  "status": {
+    "status": "idle",
+    "queued": []
+  },
+  "liveRead": "A session of ScriptedTeller lives in an instance of its own, where its live events stay. From outside it, read `status` and `history({ after })`."
+}

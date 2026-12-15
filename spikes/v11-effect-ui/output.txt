@@ -1,0 +1,1 @@
+PASS: DomainEffectUI.make(Teller), Post.make, Balance.watch, layer (strict, skipLibCheck=false)

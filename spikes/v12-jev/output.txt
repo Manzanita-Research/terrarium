@@ -1,0 +1,10 @@
+@effect/ai-typesafe 4.2.1 { effect: '^4.2.1', node: undefined }
+@typesafe-ai/sdk 0.7.0 { effect: undefined, node: '>=22' }
+200 https://effect.website/docs/v4/api/ai-typesafe found @effect/ai-typesafe, TypeSafeClient, TypeSafeDecisionModel
+200 https://effect.website/docs/v4/api/ai-typesafe/TypeSafeDecisionModel found jev-1.14.0
+200 https://raw.githubusercontent.com/Effect-TS/effect/main/packages/ai/typesafe/README.md found TypeSafeDecisionModel.model, jev-1.14.0, DecisionModel.decide
+200 https://docs.typesafe.ai/sdk/javascript.md found systemOne, answers, noul, choice, score
+200 https://openrouter.ai/docs/guides/community/jev.md found typesafe/jev-1.14, /api/v1/decisions
+200 https://openrouter.ai/docs/api/api-reference/decisions/submit-a-decisions-request.md found questions:, state:, answers:, cost:, input_tokens:
+200 https://typesafe.ai/pricing found $0.042, million input tokens, output tokens are free
+200 https://docs.typesafe.ai/cookbooks/consistency_choice_cookbook.md found fresh `uid`, 4.0%

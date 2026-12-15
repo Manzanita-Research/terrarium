@@ -1,0 +1,83 @@
+[02:29:44.712] INFO (#12): backfill run-pass view:Balance discover done=true subtrees=0 window=16 refused=0 in 2ms
+protocol 2025-11-25
+[
+  {
+    "name": "Role_Post_send",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "params": [
+      "commandId",
+      "input",
+      "consistency"
+    ]
+  },
+  {
+    "name": "Role_Balance_get",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "params": [
+      "key",
+      "atLeast",
+      "where"
+    ]
+  }
+]
+{
+  "write": {
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"reply\":{\"balance\":17},\"stream\":\"Account/a\",\"version\":1,\"commits\":[{\"stream\":\"Account/a\",\"version\":1}]}"
+      }
+    ],
+    "structuredContent": {
+      "reply": {
+        "balance": 17
+      },
+      "stream": "Account/a",
+      "version": 1,
+      "commits": [
+        {
+          "stream": "Account/a",
+          "version": 1
+        }
+      ]
+    },
+    "isError": false
+  },
+  "read": {
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"value\":{\"cents\":17}}"
+      }
+    ],
+    "structuredContent": {
+      "value": {
+        "cents": 17
+      }
+    },
+    "isError": false
+  },
+  "middleware": [
+    {
+      "rpc": "Post",
+      "id": "m1",
+      "seat": "write-test",
+      "outcome": "accepted"
+    },
+    {
+      "rpc": "Balance.get",
+      "seat": "read-test",
+      "outcome": "accepted"
+    }
+  ]
+}

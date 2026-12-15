@@ -1,0 +1,6 @@
+saga/manual fresh hosts in order 100/100
+saga/manual 1000 ticks, 8000 ordered events, 737.98 ms, 0.738 ms/tick
+clientInProcess fresh hosts in order 100/100
+clientInProcess 1000 ticks, 8000 ordered events, 610.98 ms, 0.611 ms/tick
+saga/result fresh hosts in order 100/100
+saga/result 1000 ticks, 8000 ordered events, 102327.84 ms, 102.328 ms/tick

@@ -1,0 +1,74 @@
+{
+  depth: 2,
+  instances: 2,
+  budget: 100000,
+  walks: { count: 200, length: 12, seed: 1 }
+}
+elapsed ms 1633.8
+Bank: 3 outcomes, 1 decision
+
+Proved: for every state and every input, after any number of commands
+  ✓ Account.Nonnegative
+  ✓ Account.UnderCap
+  ✓ Move.ConservesMoney
+
+Checked: in every sequence of up to 2 commands through Teller, with each event delivered twice, each reaction also run behind the others that wait
+10,462 sequences, 258 states
+  ✓ Bank.TotalCents
+
+Reached: a sequence of commands gets there
+  ✓ Bank.MoneyMoves
+      1. Move { from: "A", to: "B", cents: 1 }  → Sent, Received
+
+Sampled: 200 longer sequences, of up to 4 commands picked at random (seed 1)
+  ✓ none breaks a rule
+
+Run on the real model: 2 sequences the explorer found and 7 walks of commands picked at random, as stories
+  ✓ the model does what the explorer read in each
+
+Assumed
+  - whole numbers are exact: a number stays within ±2^53, and a bigint has no limit
+  - a duration an input holds is a whole number of milliseconds
+  - a list, a hash set or a hash map an input holds has up to 2 items more than its schema asks for
+  - an external system answers what its schema allows, and nothing else
+  - middleware lets every caller in: who sends a command is anyone its request context allows
+  - what a projection writes, and what a stream or a query gives, is not checked: only what a projection is given
+  - a decision's events commit on every instance it recorded on, or on none: how a platform commits them is not checked
+undone []
+{
+  depth: 3,
+  instances: 2,
+  budget: 100000,
+  walks: { count: 200, length: 12, seed: 1 }
+}
+elapsed ms 1593.6
+Bank: 3 outcomes, 1 decision
+
+Proved: for every state and every input, after any number of commands
+  ✓ Account.Nonnegative
+  ✓ Account.UnderCap
+  ✓ Move.ConservesMoney
+
+Checked: in every sequence of up to 3 commands through Teller, with each event delivered twice, each reaction also run behind the others that wait
+10,506 sequences, 264 states
+  ✓ Bank.TotalCents
+
+Reached: a sequence of commands gets there
+  ✓ Bank.MoneyMoves
+      1. Move { from: "A", to: "B", cents: 1 }  → Sent, Received
+
+Sampled: 200 longer sequences, of up to 4 commands picked at random (seed 1)
+  ✓ none breaks a rule
+
+Run on the real model: 2 sequences the explorer found and 7 walks of commands picked at random, as stories
+  ✓ the model does what the explorer read in each
+
+Assumed
+  - whole numbers are exact: a number stays within ±2^53, and a bigint has no limit
+  - a duration an input holds is a whole number of milliseconds
+  - a list, a hash set or a hash map an input holds has up to 2 items more than its schema asks for
+  - an external system answers what its schema allows, and nothing else
+  - middleware lets every caller in: who sends a command is anyone its request context allows
+  - what a projection writes, and what a stream or a query gives, is not checked: only what a projection is given
+  - a decision's events commit on every instance it recorded on, or on none: how a platform commits them is not checked
+undone []

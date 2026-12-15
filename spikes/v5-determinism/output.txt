@@ -1,0 +1,26 @@
+[02:26:48.746] INFO (#1): backfill run-pass view:Balance discover done=false subtrees=1 window=1 refused=0 in 2ms
+[02:26:48.750] INFO (#1): backfill run-pass view:Balance discover done=true subtrees=1 window=1 refused=0 in 0ms
+[02:26:48.757] INFO (#28): backfill run-pass view:Balance discover done=false subtrees=1 window=1 refused=0 in 0ms
+[02:26:48.758] INFO (#28): backfill run-pass view:Balance discover done=true subtrees=1 window=1 refused=0 in 0ms
+{
+  tracing: true,
+  matchingBusinessEvents: 6,
+  delta: { at: 6, traceId: 6, spanId: 6 }
+}
+command and cause [
+  [ 'first', 'first' ],
+  [ 'Account/a:1:Mirror:0', 'first' ],
+  [ 'second', 'second' ],
+  [ 'Account/a:2:Mirror:0', 'second' ],
+  [ 'third', 'third' ],
+  [ 'Account/b:1:Mirror:0', 'third' ]
+]
+[02:26:48.762] INFO (#55): backfill run-pass view:Balance discover done=false subtrees=1 window=1 refused=0 in 0ms
+[02:26:48.763] INFO (#55): backfill run-pass view:Balance discover done=true subtrees=1 window=1 refused=0 in 0ms
+[02:26:48.766] INFO (#82): backfill run-pass view:Balance discover done=false subtrees=1 window=1 refused=0 in 0ms
+[02:26:48.767] INFO (#82): backfill run-pass view:Balance discover done=true subtrees=1 window=1 refused=0 in 0ms
+{
+  tracing: false,
+  matchingBusinessEvents: 6,
+  delta: { at: 6, traceId: 0, spanId: 0 }
+}
