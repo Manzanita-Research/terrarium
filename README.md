@@ -179,6 +179,10 @@ In [Desk](examples/desk/README.md), the assistant promises a file on day 1, reso
 
 The [Durable Objects example](examples/durable/README.md) runs two Kiosks under local workerd, restarts the runtime three times and checks every result against the in-memory host. Run `node --import tsx examples/durable/demo.ts`. Both orders survive a retry and each delivery lands once.
 
+## Read one seat’s trajectory
+
+[Export a recording](examples/trajectory/README.md) with `./bin/terrarium.mjs export durable-almond --root fixtures/durable | python3 examples/trajectory/read.py`. This reads a saved five-day Kiosk episode. For a multi-actor run, select one role with `--role cobalt` or write separate files with `--out trajectories`. The export distinguishes available views from actual reads and includes the reward earned at settlement.
+
 ## Write a world
 
 1. Define aggregates and views with Domain. Tag each actor-visible command and view with `Gate`, implement view validation and specify all four API lists. Include `EndTurn`. Keep runner commands private. List private read models in `graderViews` so a mistaken role grant fails at construction.

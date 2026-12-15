@@ -41,6 +41,7 @@
     "./runner": "./packages/runner/index.ts",
     "./testing": "./packages/testing/index.ts",
     "./actors": "./packages/actors/index.ts",
+    "./trajectory": "./packages/trajectory/index.ts",
     "./store": "./packages/store/index.ts",
     "./mcp": "./packages/mcp/index.ts",
     "./process": "./packages/process/index.ts",

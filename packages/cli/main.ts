@@ -25,6 +25,7 @@ const usage = `Terrarium · local agent evaluation
   terrarium dash [--root runs] [--port 4618]
   terrarium replay ID [--native]
   terrarium report ID [--prices prices.json]
+  terrarium export ID [--role NAME] [--out DIR]
 
 Use --root runs for episode directories. --scenario reads a scenario JSON file.
 Budget overrides are --ticks N --actions N --tokens N --wall MS.
@@ -36,12 +37,19 @@ export async function main(args: string[], signal: AbortSignal) {
   if (args[0]==="serve") return (await import("./serve.ts")).serve(args.slice(1),signal)
   const { values: opts, positionals: [command, id, ...extra] } = parseArgs({ args, allowPositionals: true, options: {
     help: flag, world: str, actor: str, actors: str, scenario: str, scenarios:str, voices:str, seed: str, seeds: str, epochs: str,
-    root: str, models: str, native: flag, ticks: str, actions: str, tokens: str, wall: str, concurrency: str,
+    root: str, role: str, out: str, models: str, native: flag, ticks: str, actions: str, tokens: str, wall: str, concurrency: str,
     at: str, reseed: str, journal: flag, prices: str, supplier: str, quiet: flag, "retry-failed": flag,
   } })
   if (opts.help || !command) return console.log(usage)
   if (extra.length) throw new Error(usage)
   const root = opts.root ?? "runs"
+  if (command === "export") {
+    if (!id || Object.keys(opts).some(k => !["root", "role", "out"].includes(k))) throw new Error(usage)
+    const { exportBundle } = await import("./export.ts")
+    process.stdout.write(await exportBundle(root, id, opts.role, opts.out))
+    return
+  }
+  if (opts.role !== undefined || opts.out !== undefined) throw new Error("--role and --out apply to export only")
   const pool = new LocalModels(opts.models)
   try {
     if (command === "fork") {

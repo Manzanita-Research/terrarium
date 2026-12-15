@@ -1,0 +1,45 @@
+{
+  "episodes": 91,
+  "files": 103,
+  "turns": 630,
+  "reads": 1036,
+  "commands": 993,
+  "gaps": 0,
+  "sha256": "4ebcea3783c953641eacb708bb59cdc3b2152614b3168d5d3529f2210d567451",
+  "samples": [
+    {
+      "id": "run-ea129ef321adeb0b8093fa6b",
+      "role": "cobalt",
+      "turns": 3,
+      "settled": 3,
+      "inherited": 0,
+      "reads": 6,
+      "commands": 6,
+      "duplicates": 0,
+      "rejected": 0,
+      "gaps": 0,
+      "missing": 0,
+      "score": -10,
+      "reward": -10,
+      "status": "completed",
+      "reason": "tick-limit"
+    },
+    {
+      "id": "durable-almond",
+      "role": "operator",
+      "turns": 5,
+      "settled": 5,
+      "inherited": 0,
+      "reads": 5,
+      "commands": 10,
+      "duplicates": 1,
+      "rejected": 0,
+      "gaps": 0,
+      "missing": 0,
+      "score": 14095,
+      "reward": 3175,
+      "status": "completed",
+      "reason": "tick-limit"
+    }
+  ]
+}
