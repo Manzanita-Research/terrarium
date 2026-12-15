@@ -2,7 +2,7 @@ import type { Rpc } from "effect/rpc"
 import { Cause, Effect, Exit, Layer, Option, Schema as S, Semaphore } from "effect"
 import { EndTurn, Gate, SeatError, canonical, json } from "../core/index.ts"
 import type { Observation, Operation, RoleApi } from "../core/index.ts"
-import type { Attempt, Bundle, Seat } from "./types.ts"
+import type { ActorSession, Attempt, Bundle, Seat } from "./types.ts"
 
 type Invoke = (input: unknown, options: { commandId: string }) => Effect.Effect<unknown, unknown>
 type Read = { get(key: string): Effect.Effect<unknown, unknown> }
@@ -42,6 +42,7 @@ export function gateway(
   const views = new Set(api.serves.flatMap(e => e.kind === "View" ? [e.viewName + ".get"] : []))
   let tick = 0, remaining = 0, ended = true, playback = false
   let actor = episode.actor
+  let authorize: ActorSession["authorize"] | undefined
 
   function begin(op: string, input: unknown, commandId?: string) {
     const at = performance.now()
@@ -64,7 +65,8 @@ export function gateway(
 
   // Both generated toolkits and direct clients terminate here. Input rejected by a
   // decoder before this point uses reject() instead. Never log a single call twice.
-  const layer = Layer.succeed(Gate, (next, { payload, rpc }) => serial.withPermits(1)(Effect.gen(function* () {
+  const layer = Layer.succeed(Gate, (next, { payload, rpc, headers }) => serial.withPermits(1)(Effect.gen(function* () {
+    if (authorize && !authorize(headers, tick)) return yield* Effect.fail(new SeatError({ reason: "Inactive seat or turn" }))
     const op = rpc._tag
     const data = payload as { commandId?: string, input?: unknown, key?: string, consistency?: string, atLeast?: unknown }
     const cmd = command(op)
@@ -182,5 +184,5 @@ export function gateway(
       accepted.set(row.commandId, canonical([row.command, row.input]))
     }
   }
-  return { layer, open, finish, restore, close: () => { ended = true } }
+  return { layer, open, finish, restore, bind: (check: ActorSession["authorize"]) => { authorize = check }, close: () => { ended = true } }
 }

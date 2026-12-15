@@ -297,7 +297,17 @@ function execute({ world, data }: Plan, actor: Actor, options: RunOptions, resto
     const tail = Effect.gen(function* () {
       stage = "actor"
       const live = actor.create?.() ?? actor
-      while (!reason && tick < (replayLimit ?? data.budget.ticks)) yield* play(live)
+      const session = live.connect && !reason && tick < (replayLimit ?? data.budget.ticks) ? yield* live.connect({
+        api, role, brief: data.brief, budget: data.budget,
+        report(info, annotate) {
+          bundle.episode.harness = info
+          annotate?.(bundle.trace)
+        },
+      }) : undefined
+      if (session) gate.bind(session.authorize)
+      const operator = session ? { ...live, play: session.play } : live
+      while (!reason && tick < (replayLimit ?? data.budget.ticks)) yield* play(operator)
+      if (session) yield* session.finish(reason ?? "tick-limit")
     })
     const budget = restore?.link.remaining.wallMs
     yield* (budget && !actor.recordedEnd ? tail.pipe(Effect.timeoutOrElse({

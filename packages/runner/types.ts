@@ -114,6 +114,7 @@ export interface Bundle {
     epoch: number
     actorConfig: S.Json
     oracleConfig?: S.Json
+    harness?: HarnessReport
     parent?: Parent
     seeds?: SeedChange[]
     checkpoints?: Checkpoint[]
@@ -161,11 +162,47 @@ export interface Seat<A extends RoleApi = RoleApi> {
   read(view: string, key: string): Effect.Effect<unknown, unknown>
 }
 
+export interface HarnessReport {
+  name: string
+  version?: string
+  mode: "spawn" | "attach"
+  protocol: { offered: string[], negotiated?: string, requested?: string }
+  tools: string[]
+  allowed?: string[]
+  disabledBuiltins?: boolean
+  model?: string
+  status?: string
+  calls?: number
+  usage?: Usage[]
+  totalUsd?: number
+  malformed?: number
+  denials?: { tool: string, id?: string }[]
+  forwarded?: number
+  unlinked?: number
+  exitCode?: number
+}
+
+/** A trusted transport adapter. Its client only receives a connection and the public brief. */
+export interface ActorSession {
+  readonly authorize: (headers: Readonly<Record<string, string>>, tick: number) => boolean
+  readonly play: Actor["play"]
+  readonly finish: (reason: string) => Effect.Effect<void, unknown>
+}
+export interface SessionHost {
+  api: RoleApi
+  role: string
+  budget: ScenarioData["budget"]
+  brief: string
+  /** Adapter-only publication. Never send the control journal to the client. */
+  report: (report: HarnessReport, annotate?: (trace: Trace[]) => void) => void
+}
+
 export interface Actor {
   readonly name: string
   readonly config?: S.Json
   /** Fork fresh per-episode state for actors that keep chat history. */
   readonly create?: () => Actor
+  readonly connect?: (host: SessionHost) => Effect.Effect<ActorSession, unknown, unknown>
   /** A shared device can serialize whole episodes before their clocks begin. */
   readonly exclusiveResource?: object
   readonly role?: string
