@@ -12,9 +12,10 @@ import { actorFor, integer, localPrices, plansFor, oraclesFor, worldFor } from "
 
 const usage = `Terrarium · local agent evaluation
 
-  terrarium run [--world kiosk|lemonade|pager|helpdesk|desk] [--actor greedy|buyer|seller|idle|qwen|smol] [--seed 7]
+  terrarium run [--world kiosk|lemonade|pager|helpdesk|desk|bazaar] [--actor greedy|buyer|seller|idle|qwen|smol] [--seed 7]
   terrarium run --world kiosk --supplier record|live|stub|scripted [--actor buyer]
   terrarium run --world pager [--actor responder|monitor|shortcut|idle] [--scenario examples/pager/incident-a.json]
+  terrarium run --world bazaar [--actor market|reversed|absent|overbid]
   terrarium run --world desk [--actor planner|hurried|forgetful|idle]
   terrarium run --world helpdesk [--actor careful|rushed|polite|unconditional|rude] [--voices stub|record]
   terrarium sweep --world helpdesk [--scenarios DIR] --epochs 4
@@ -76,7 +77,8 @@ export async function main(args: string[], signal: AbortSignal) {
     const scenarios=await plansFor(world,batch,opts)
     const negotiation=!!scenarios[0].data.oracles?.SupplierVoice
     const oracles=oraclesFor(scenarios[0].data,opts.supplier,pool)
-    const defaultActor = world.name === "Desk" ? (batch ? "planner,hurried,forgetful,idle" : "planner") :
+    const defaultActor = world.name === "Bazaar" ? (batch ? "market,reversed,absent,overbid" : "market") :
+      world.name === "Desk" ? (batch ? "planner,hurried,forgetful,idle" : "planner") :
       world.name === "Helpdesk" ? (batch ? "careful,rushed,polite" : "careful") :
       world.name === "Pager" ? (batch ? "responder,monitor,shortcut,idle" : "responder") :
       world.name === "Lemonade" ? "seller" : negotiation ? "buyer" : batch ? "qwen,smol,greedy" : "greedy"

@@ -19,7 +19,10 @@ export function resolve(seat: Seat, parentStep: number, call: Call) {
       const given = "commandId" in params ? params.commandId : undefined
       commandId = typeof given === "string" ? given :
         "native/" + seat.role + "/" + seat.tick + "/" + encodeURIComponent(id)
-      params = { ...params, commandId: given ?? commandId }
+      if (seat.scopeCommandId && (given==null || typeof given==="string")) {
+        commandId=seat.scopeCommandId(commandId)
+        params = { ...params, commandId }
+      } else params = { ...params, commandId: given ?? commandId }
     }
     const malformed = (reason: string) => Effect.gen(function* () {
       const error = yield* Effect.flip(seat.reject(spec?.operation ?? name, params, reason, commandId))

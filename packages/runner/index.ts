@@ -1,5 +1,6 @@
 export * from "./types.ts"
 export * from "./run.ts"
+export { simultaneous } from "./seats.ts"
 export * from "./replay.ts"
 export * from "./metrics.ts"
 export * from "./reliability.ts"

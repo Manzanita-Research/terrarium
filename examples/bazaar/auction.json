@@ -1,0 +1,45 @@
+{
+  "name": "studio-auction-2",
+  "version": "1",
+  "seed": 7,
+  "brief": "Trade one lot of enamel per day. Read your Purse and the shared Board with key \"one\".\nSubmit one sealed bid or ask in cents, then EndTurn. Skipping is allowed.\nAfter all seats finish, the highest bid meeting the ask pays its bid for one lot.\nTies use a seeded draw. If the winner cannot pay or the vendor is out of stock, nobody trades.\nOnly the previous rounds appear on the board. Mark each lot at 400 cents.\nMaximize your final wealth relative to the richest other trader.",
+  "config": {
+    "lots": 2
+  },
+  "given": [
+    {
+      "aggregate": "Wallet",
+      "id": "saffron",
+      "event": {
+        "_tag": "Funded",
+        "owner": "saffron",
+        "cashCents": 800,
+        "units": 0
+      }
+    },
+    {
+      "aggregate": "Wallet",
+      "id": "cobalt",
+      "event": {
+        "_tag": "Funded",
+        "owner": "cobalt",
+        "cashCents": 800,
+        "units": 0
+      }
+    },
+    {
+      "aggregate": "Wallet",
+      "id": "vendor",
+      "event": {
+        "_tag": "Funded",
+        "owner": "vendor",
+        "cashCents": 0,
+        "units": 2
+      }
+    }
+  ],
+  "budget": {
+    "ticks": 3,
+    "actionsPerTick": 4
+  }
+}

@@ -1,7 +1,6 @@
 import type { Bundle, Trace } from "../runner/types.ts"
-import { isRejection } from "../runner/metrics.ts"
 import { type Run } from "./data.ts"
-import { at, cash, cursor, dayName, fields, landmarks } from "./cursor.ts"
+import { at, cash, cursor, dayName, fields, landmarks, rejected, rejectedWrite } from "./cursor.ts"
 import { inspect } from "./inspect.ts"
 import { judges } from "./judges.ts"
 import { checks } from "./checks.ts"
@@ -17,20 +16,25 @@ function trace(h:H,p:Params,b:Bundle,tick:number,row?:Trace) {
   const rows=b.trace.filter(t=>t.tick===tick)
   const day=dayName(b.episode.world,b.episode.unitMs)
   const jump=landmarks(b)
+  const seats=b.episode.turns.find(t=>t.tick===tick)?.seats
+  const passes=seats?.filter(s=>s.boundary==="absent")
   function quick(t:Trace|undefined, label:string, name:"chart"|"alert"|"text") {
     return t && h.button.class("jump",t.step===row?.step && "here")
       .on("click",at(p,t)).children(icon(h,name,14),label,h.span(day+" "+t.tick))
   }
   return h.section.class("panel trace").children(h.div.class("section-head").children(
     h.h2("Decision trace"),h.span.class("hint").children(day+" "+tick)),
-    h.div.class("steps").children(rows.length ? rows.map(t=>
-      h.button.class("step",row?.step===t.step && "selected", isRejection(t) && "failed")
+    h.div.class("steps").children(rows.length ? rows.flatMap((t,i)=>[
+      ...(seats && rows[i-1]?.role!==t.role?[h.div.class("seat-label").children(
+        t.role==="system"?"Settlement":words(t.role),h.span(words(t.actor)))]:[]),
+      h.button.class("step",row?.step===t.step && "selected", rejected(t) && "failed")
         .attrs({"aria-pressed":row?.step===t.step ? "true" : "false", title:t.operation+" · "+t.outcome})
         .on("click",at(p,t)).children(
           h.span.class("index").children(String(t.step)), icon(h,kind(t),15),
-          h.span.class("op").children(operation(t)),isRejection(t) ? icon(h,"alert",15) :
-            t.kind==="oracle" ? h.i.class("flag oracle") : row?.step===t.step && icon(h,"right",14)))
+          h.span.class("op").children(operation(t)),rejected(t) ? icon(h,"alert",15) :
+            t.kind==="oracle" ? h.i.class("flag oracle") : row?.step===t.step && icon(h,"right",14))])
       : h.p.class("note").children(tick===0?"Starting state":"No calls recorded for this tick.")),
+    passes && passes.length>0 && h.p.class("seat-pass").children("Absent · "+passes.map(r=>words(r.role)).join(", ")),
     (jump.spend || jump.rejection || jump.supplier) && h.div.class("jumps").children(h.h4("Jump to"),
       quick(jump.spend,"Largest order","chart"), quick(jump.rejection,"First rejection","alert"), quick(jump.supplier,"First oracle","text")))
 }
@@ -39,6 +43,7 @@ function header(h:H,p:Params,r:Run,b:Bundle) {
   const {episode:e}=b
   const final=b.snapshots.at(-1), balance=cash(final?.visible)
   const failed=b.trace.find(t=>t.step===e.failure?.step && t.tick===e.failure?.tick)
+  const rejectedWrites=b.trace.filter(rejectedWrite).length
   const worth=e.graders[0]?.name
   const stock=fields(fields(final?.visible).dashboard).stockOnHand
   const stat=(name:string,value:string,negative=false)=>h.div.children(h.dt(name),h.dd.class(negative && "bad").children(value))
@@ -54,7 +59,8 @@ function header(h:H,p:Params,r:Run,b:Bundle) {
         worth && stat("Final "+words(worth).toLowerCase(),score(e.world,worth,b.scores.final[worth])),
         balance!==undefined && stat("Final cash",money(balance/100),balance<0),
         typeof stock==="number" && stat("In storage",number(stock)+" units"),
-        stat("Rejections",number(r.rejections)))),
+        stat(rejectedWrites?"Actor rejections":"Rejections",number(r.rejections)),
+        rejectedWrites>0 && stat("System rejections",number(rejectedWrites),true))),
     (e.status==="failed" || e.status==="abandoned" || e.status==="limited") &&
       h.div.class("warning").children(icon(h,"alert"),"Last settled "+day.toLowerCase()+" "+e.ticks+". "+
         (e.failure ? words(e.failure.stage)+" failed at "+day.toLowerCase()+" "+e.failure.tick+" · "+e.failure.tag : words(e.reason)),

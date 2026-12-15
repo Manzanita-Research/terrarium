@@ -25,6 +25,7 @@ export function recorded(bundle: Bundle): Actor {
     recording: bundle, recordedEnd: bundle.episode, recordedWorld: bundle.trace,
     play: seat => Effect.gen(function* () {
       for (const input of byTick.get(seat.tick) ?? []) {
+        if(bundle.episode.turnMode==="simultaneous" && input.role!==seat.role) continue
         yield* invoke(seat.client, input.command, input.input, input.commandId).pipe(
           Effect.catchCause(cause => Effect.die(new Error(
             `Replay diverged at inputs[${bundle.inputs.indexOf(input)}] (${input.command}, ${input.commandId}): ${String(cause)}`))),

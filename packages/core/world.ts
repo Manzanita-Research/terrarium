@@ -34,6 +34,8 @@ export interface Grader<T> {
   readonly kind: "score" | "check" | "judge"
   readonly oracle?: AnyOracle
   readonly higherIsBetter: boolean
+  /** Restrict credit for a score to a single role in a multi-seat world. */
+  readonly role?:string
   readonly evaluate: (state: T) => number | boolean | undefined
 }
 export function Score<T>(name: string, read: (state: T) => number, higherIsBetter = true): Grader<T> {
@@ -50,7 +52,11 @@ export function Judge<T>(oracle: AnyOracle, read: (state:T) => number | undefine
 }
 
 export type Parts = { model: D.Model.Any, History: ReturnType<typeof compose>["History"] }
+export type TurnMode="solo"|"simultaneous"
 export interface Definition<C, T extends Observation> extends Parts {
+  /** Simultaneous worlds expose visible state keyed by role and keep submissions
+   * sealed in domain state until the runner has collected every seat. */
+  readonly turnMode?:TurnMode
   readonly version: string
   readonly config: S.Codec<C, unknown>
   /** Cross-check the decoded configuration against the other validated scenario fields. */
@@ -73,6 +79,7 @@ export interface Definition<C, T extends Observation> extends Parts {
 
 // Erase the private state and config only after their consumers have been checked together.
 export interface World extends Parts {
+  readonly turnMode:TurnMode
   readonly name: string
   readonly version: string
   readonly oracles: readonly AnyOracle[]
@@ -108,6 +115,9 @@ export function World<C, T extends Observation>(spec: Definition<C, T>): World {
   if (!Number.isSafeInteger(spec.unitMs) || spec.unitMs <= 0) throw new Error("Invalid clock unit")
   if (!Object.keys(spec.roles).length) throw new Error("World needs a role")
   unique("role", Object.keys(spec.roles))
+  for(const g of spec.graders) if(g.role!==undefined && !Object.hasOwn(spec.roles,g.role)) {
+    throw new Error("Unknown grader role "+g.role)
+  }
   for (const api of Object.values(spec.roles)) {
     validateRole(spec.model, api)
     for (const view of spec.graderViews ?? []) {
@@ -116,7 +126,7 @@ export function World<C, T extends Observation>(spec: Definition<C, T>): World {
     }
   }
   return {
-    name: spec.model.modelName, version: spec.version, model: spec.model, History: spec.History,
+    name: spec.model.modelName, turnMode:spec.turnMode??"solo", version: spec.version, model: spec.model, History: spec.History,
     checkpointable: spec.checkpointable ?? false, scenarioVersions: spec.scenarioVersions,
     roles: spec.roles, oracles: spec.oracles ?? [], handlers: spec.handlers, observe: spec.observe,
     unitMs: spec.unitMs, startMs: spec.startMs ?? 0,

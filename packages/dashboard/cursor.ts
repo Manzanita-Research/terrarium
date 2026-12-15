@@ -12,11 +12,13 @@ export function cash(data: unknown) {
 export const dayName = (world:string, unitMs?:number) => unitMs===60_000?"Minute":
   unitMs===3_600_000?"Hour":unitMs===86_400_000 ||
     (!unitMs && ["Kiosk","Lemonade"].includes(world))?"Day":"Tick"
+export const rejectedWrite=(row:Trace)=>row.kind==="system" && !["accepted","pending","interrupted","duplicate"].includes(row.outcome)
+export const rejected=(row:Trace)=>isRejection(row) || rejectedWrite(row)
 export const meaningful = (row:Trace) => row.kind === "action" && row.operation !== "EndTurn"
 export const end = (b:Bundle) => Math.max(b.episode.ticks, b.trace.at(-1)?.tick ?? 0, b.snapshots.at(-1)?.tick ?? 0)
 export function tickFocus(b: Bundle, tick: number) {
   const rows = b.trace.filter(t=>t.tick===tick)
-  return rows.find(isRejection) ?? rows.find(t=>t.kind==="oracle") ?? rows.find(meaningful) ?? rows[0]
+  return rows.find(rejected) ?? rows.find(t=>t.kind==="oracle") ?? rows.find(meaningful) ?? rows[0]
 }
 export function cursor(b: Bundle, p:Params) {
   const wanted = p.has("step") ? b.trace.find(r=>r.step===Number(p.get("step"))) : undefined
@@ -35,7 +37,7 @@ export function markers(b:Bundle) {
     return by.get(tick)!
   }
   for(const t of b.trace) {
-    if (isRejection(t)) item(t.tick).rejection ??= t
+    if (rejected(t)) item(t.tick).rejection ??= t
     if (t.kind==="oracle") item(t.tick).oracle ??= t
   }
   for(const t of b.episode.turns) if (t.boundary==="action-limit") item(t.tick).limit="Action limit"
@@ -50,7 +52,7 @@ export function landmarks(b:Bundle) {
   return {
     spend: b.trace.filter(r=>r.kind==="action" && r.outcome==="accepted" && r.commandId && events.has(r.commandId))
       .sort((a,b)=>events.get(b.commandId!)! - events.get(a.commandId!)!)[0],
-    rejection: b.trace.find(isRejection),
+    rejection: b.trace.find(rejected),
     supplier: b.trace.find(t=>t.kind==="oracle"),
   }
 }

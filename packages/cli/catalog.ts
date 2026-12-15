@@ -4,6 +4,8 @@ import { Scenario, type World, type Plan, type ScenarioData } from "../core/inde
 import type { Actor, OracleOptions } from "../runner/types.ts"
 import { idle } from "../testing/index.ts"
 import type { LocalModels } from "../local/runtime.ts"
+import { Bazaar, bazaar } from "../../examples/bazaar/world.ts"
+import { market, reversed, absent, overbid } from "../../examples/bazaar/actors.ts"
 import { Desk, desk } from "../../examples/desk/world.ts"
 import { planner, hurried, forgetful } from "../../examples/desk/actors.ts"
 import { Helpdesk } from "../../examples/helpdesk/world.ts"
@@ -24,12 +26,17 @@ export function worldFor(name: string): World {
     case "kiosk": return Kiosk
     case "pager": return Pager
     case "desk": return Desk
+    case "bazaar": return Bazaar
     case "helpdesk": return Helpdesk
     default: throw new Error("Unknown world " + name)
   }
 }
 export function actorFor(name: string, pool: LocalModels): Actor {
   switch (name) {
+    case "market": return market
+    case "reversed": return reversed
+    case "absent": return absent
+    case "overbid": return overbid
     case "idle": return idle
     case "planner": return planner
     case "hurried": return hurried
@@ -61,7 +68,8 @@ export async function planFor(world:World,seed:number|undefined,opts:Limits,sour
   }
   const ticks=opts.ticks==null?undefined:integer(opts.ticks)
   const data:ScenarioData=source ?? (opts.scenario?JSON.parse(await readFile(opts.scenario,"utf8")):
-    (world===Desk?desk(seed):
+    (world===Bazaar?bazaar(seed,ticks):
+      world===Desk?desk(seed):
       world===Helpdesk?corpus(1)[0]:
       world===Pager?pager("incident-b",seed,ticks):
       world===Lemonade?summer(seed):

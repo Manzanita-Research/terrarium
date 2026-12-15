@@ -2,24 +2,23 @@ import * as D from "@alchemy.run/domain"
 import type { ModelClass } from "@alchemy.run/domain/Model"
 import * as Memory from "@alchemy.run/domain/InMemory"
 import { streamOf } from "@alchemy.run/domain/Aggregate"
-import { Cause, Context, Effect, Exit, Layer, Option, References } from "effect"
+import { Cause, Effect, Exit, Layer, Option, References } from "effect"
 import { Activity } from "effect/workflow"
 import { Advance, Clock, Marker, Schedule, Settle, Settled, Start, Stop, Tick } from "../core/clock.ts"
 import { Random, canonical, frozen, json, type World } from "../core/index.ts"
 import type { Observation, Operation, PhaseContext, Plan } from "../core/index.ts"
-import { gateway, invoke, unpack } from "./gateway.ts"
-import { actorLog, buildToolkit } from "./adapter.ts"
+import { invoke, unpack } from "./gateway.ts"
+import { actorLog } from "./adapter.ts"
 import { oracles, oracleConfig } from "./oracles.ts"
+import { roleState, seating, WallLimit } from "./seats.ts"
 import { journal } from "./journal.ts"
 import { RunFailure, type FailureStage } from "./types.ts"
-import type { Actor, Bundle, Input, RunOptions, Scores, Seat } from "./types.ts"
+import type { Actor, Bundle, Input, RunOptions, Scores } from "./types.ts"
 import { recorded } from "./recording.ts"
 import { checkpoint, digest, importPrefix, join, oracleOptions, prepare, seedAt, type ForkOptions, type Restore } from "./prefix.ts"
 export type { ForkOptions } from "./prefix.ts"
 
 const worlds = new WeakMap<Bundle, World>()
-
-class WallLimit extends Error {}
 
 function execute({ world, data }: Plan, actor: Actor, options: RunOptions, restore?: Restore) {
   let restoring = !!restore
@@ -27,7 +26,6 @@ function execute({ world, data }: Plan, actor: Actor, options: RunOptions, resto
   const every = options.checkpointEvery ?? 25
   if (!Number.isSafeInteger(every) || every < 0) throw new Error("Invalid checkpoint interval")
   const seeds = restore?.seeds ?? []
-  let history: Seat["history"]
   const start = performance.now()
   let stage: FailureStage = "setup"
   const definition = world.prepare(data.config)
@@ -41,13 +39,14 @@ function execute({ world, data }: Plan, actor: Actor, options: RunOptions, resto
   const profile = oracleConfig(data, options.oracles)
   const bundle: Bundle = {
     episode: {
+      ...world.turnMode==="simultaneous" && {turnMode:"simultaneous" as const},
       schema: 1, id: options.id ?? crypto.randomUUID(), world: world.name, version: world.version,
       unitMs: world.unitMs, scenario: data, scenarioDigest: digest(data),
       ...restore && { parent: restore.link, seeds },
       actor: actor.name, role, epoch: options.epoch ?? 1, turns: [],
       ...profile && { oracleConfig: profile },
       actorConfig: json(actor.config ?? { type: "scripted", name: actor.name }), status: "completed", reason: "tick-limit", ticks: 0, durationMs: 0,
-      graders: world.graders.map(({ name, kind, higherIsBetter }) => ({ name, kind, higherIsBetter })),
+      graders: world.graders.map(({ name, kind, higherIsBetter, role }) => ({ name, kind, higherIsBetter, ...role && {role} })),
     },
     inputs: [], events: log.events, trace: [], snapshots: [], scores: { final: {}, curve: [] },
   }
@@ -64,7 +63,7 @@ function execute({ world, data }: Plan, actor: Actor, options: RunOptions, resto
   const tokens = data.budget.tokens
   const turns = actorLog(bundle, start, options.responseCache,
     tokens && restore ? tokens - (restore.link.remaining.tokens ?? tokens) : 0)
-  const gate = gateway(bundle, api, start, log.drain, () => observation)
+  const seats = seating(world,bundle,actor,start,turns,log.drain,()=>observation)
   const issued = new Map<string, string>()
   const systemCommand = (op: string) => {
     const cmd = system.commands.find(c => c.tag === op)
@@ -142,12 +141,11 @@ function execute({ world, data }: Plan, actor: Actor, options: RunOptions, resto
 
   const model = world.model as ModelClass<string, unknown, never>
   const layers = model.layer(Layer.mergeAll(world.handlers, log.layer, driver)).pipe(
-    Layer.provideMerge(Layer.mergeAll(host.layer, gate.layer, exchange.layer)),
+    Layer.provideMerge(Layer.mergeAll(host.layer, seats.layer, exchange.layer)),
   )
   const body = Effect.gen(function* () {
     client = yield* system.clientInProcess
-    const raw = yield* api.clientInProcess
-    const toolkit = yield* buildToolkit(api)
+    yield* seats.setup
     const saga = yield* Tick
     const done = yield* Settled
     const environment = yield* Effect.context<unknown>()
@@ -160,7 +158,7 @@ function execute({ world, data }: Plan, actor: Actor, options: RunOptions, resto
       yield* log.restore(facts)
       const state = yield* clock.get("clock")
       if (state.tick !== tick || canonical(state.pending) !== canonical(cp.pending)) throw new Error("Clock differs")
-      gate.restore(bundle.inputs)
+      seats.restore()
       exchange.restore(tick)
       for (const row of bundle.inputs) if (row.source !== "actor" && row.source !== "implicit") {
         issued.set(row.commandId, canonical([row.command, row.input]))
@@ -186,7 +184,9 @@ function execute({ world, data }: Plan, actor: Actor, options: RunOptions, resto
         scores[grader.name] = value
       }
       bundle.snapshots.push({ tick, scores, eventCount: log.events.length,
-        visible: json(state.visible), grader: json(state.grader) })
+        ...world.turnMode==="simultaneous" && {byRole:Object.fromEntries(Object.keys(world.roles).map(key=>
+          [key,json(roleState(world,state,key).visible)]))},
+        visible: json(roleState(world,state,role).visible), grader: json(state.grader) })
       bundle.scores.curve.push({ tick, values: scores })
       bundle.scores.final = scores
       bundle.episode.ticks = tick
@@ -230,38 +230,18 @@ function execute({ world, data }: Plan, actor: Actor, options: RunOptions, resto
       tick++
       stage = "actor"
       const name = operator.recordedTurns ? operator.recording?.episode.turns[tick - 1]?.actor ?? operator.name : operator.name
-      const seat = gate.open(raw, tick, name, toolkit, operator.recordedTurns, history)
-      turns.attach(seat)
       const mark = performance.now()
       const turn: Bundle["episode"]["turns"][number] = {
         tick, actor: name, role, startMs: mark - start, durationMs: 0, settleMs: 0,
         actions: 0, boundary: "partial",
       }
       bundle.episode.turns.push(turn)
-      yield* Effect.suspend(() => operator.play(seat)).pipe(
-        Effect.annotateSpans({ "terrarium.tick": tick, "terrarium.actor": name,
-          "terrarium.episode": bundle.episode.id }),
-        Effect.withSpan("terrarium.turn"),
-        Effect.updateContext(() => Context.empty()),
-        Effect.timeoutOrElse({ duration: data.budget.wallMs ?? 120_000,
-          orElse: () => Effect.fail(new WallLimit()) }),
-        Effect.ensuring(Effect.sync(() => {
-          turn.durationMs = performance.now() - mark
-          turn.actions = data.budget.actionsPerTick - seat.remaining
-        })),
-      )
+      yield* seats.play(operator,turn)
       if (turns.abandoned()) {
         bundle.episode.status = "abandoned"
         reason = turns.abandoned()
-        turn.boundary = "abandoned"
-        gate.close()
         return
       }
-      if (!seat.ended && !operator.recordedTurns) {
-        yield* gate.finish(raw)
-        turn.boundary = "implicit"
-      } else turn.boundary = bundle.inputs.at(-1)?.command === "EndTurn" ? "explicit" : "action-limit"
-      gate.close()
       stage = "settle"
       const settleStart = performance.now()
       yield* advance.pipe(Effect.annotateSpans({ "terrarium.tick": tick }))
@@ -291,25 +271,16 @@ function execute({ world, data }: Plan, actor: Actor, options: RunOptions, resto
     if (restore && prefix) {
       while (!reason && tick < restore.link.tick) yield* play(prefix)
       if (reason || tick !== restore.link.tick) throw new Error("Parent reached a terminal state before handoff")
-      history = join(bundle, restore)
+      join(bundle, restore)
       restoring = false
     }
     const replayLimit = actor.recordedEnd?.reason === "wall-time" ? actor.recordedEnd.ticks : undefined
     const tail = Effect.gen(function* () {
       stage = "actor"
-      const live = actor.create?.() ?? actor
-      const session = live.connect && !reason && tick < (replayLimit ?? data.budget.ticks) ? yield* live.connect({
-        api, role, brief: data.brief, budget: data.budget,
-        progress: () => ({ tick, step: bundle.trace.length, elapsed: performance.now() - start, eventCount: bundle.events.length }),
-        report(info, annotate) {
-          bundle.episode.harness = info
-          annotate?.(bundle.trace)
-        },
-      }) : undefined
-      if (session) gate.bind(session.authorize)
-      const operator = session ? { ...live, play: session.play } : live
-      while (!reason && tick < (replayLimit ?? data.budget.ticks)) yield* play(operator)
-      if (session) yield* session.finish(reason ?? "tick-limit")
+      const last=replayLimit??data.budget.ticks
+      if(!reason && tick<last) yield* seats.connect()
+      while (!reason && tick < last) yield* play(actor)
+      yield* seats.finish(reason ?? "tick-limit")
     })
     const budget = restore?.link.remaining.wallMs
     yield* (budget && !actor.recordedEnd ? tail.pipe(Effect.timeoutOrElse({
@@ -346,7 +317,7 @@ function execute({ world, data }: Plan, actor: Actor, options: RunOptions, resto
   })) : scoped
   return timed.pipe(Effect.map(frozen), Effect.catchCause(cause => {
     if (Cause.hasInterruptsOnly(cause)) return Effect.interrupt
-    gate.close()
+    seats.close()
     if (restoring) stage = "restore"
     if (!restoring && Cause.squash(cause) instanceof WallLimit) {
       bundle.episode.status = "limited"

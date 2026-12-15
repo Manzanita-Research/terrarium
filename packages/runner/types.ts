@@ -18,6 +18,8 @@ export interface Fact {
 }
 export type Scores = Record<string, number | boolean>
 export interface Snapshot {
+  /** For simultaneous turns. The main visible field stays on the primary role. */
+  byRole?:Record<string,S.Json>
   tick: number
   visible: S.Json
   grader: S.Json
@@ -74,7 +76,17 @@ export interface Trace {
   reused?: boolean
 }
 export type Attempt = Trace
+export interface SeatTurn {
+  opening?:{eventCount:number,visible:S.Json,grader:S.Json}
+  role:string
+  actor:string
+  startMs:number
+  durationMs:number
+  actions:number
+  boundary:Turn["boundary"]|"absent"
+}
 export interface Turn {
+  seats?: SeatTurn[]
   tick: number
   actor: string
   role: string
@@ -120,10 +132,12 @@ export interface Bundle {
     actorConfig: S.Json
     oracleConfig?: S.Json
     harness?: HarnessReport
+    byRoleHarness?:Record<string,HarnessReport>
     parent?: Parent
     seeds?: SeedChange[]
     checkpoints?: Checkpoint[]
     scenarioDigest?: string
+    turnMode?: "simultaneous"
     turns: Turn[]
     actor: string
     role: string
@@ -132,7 +146,7 @@ export interface Bundle {
     ticks: number
     durationMs: number
     failure?: { stage: FailureStage, tick: number, tag: string, step?: number }
-    graders: { name: string, kind: string, higherIsBetter: boolean }[]
+    graders: { name: string, kind: string, higherIsBetter: boolean, role?: string }[]
   }
   inputs: Input[]
   events: Fact[]
@@ -150,6 +164,7 @@ type Surface<C> = {
 }
 export interface Seat<A extends RoleApi = RoleApi> {
   readonly api: A
+  readonly scopeCommandId?: (id:string)=>string
   readonly client: Surface<Effect.Success<A["clientInProcess"]>>
   readonly toolkit: Effect.Effect<Toolkit.WithHandler<Record<string, Tool.Any>>>
   /** Public, settled observations preceding a change of operator. No transcripts or graders. */
@@ -208,6 +223,8 @@ export interface SessionHost {
 }
 
 export interface Actor {
+  /** A sealed round seats these roles in the declared order before one settlement. */
+  readonly roster?:Readonly<Record<string,Actor|null>>
   readonly name: string
   readonly config?: S.Json
   /** Fork fresh per-episode state for actors that keep chat history. */

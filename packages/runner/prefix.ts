@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto"
-import { Scenario, canonical, frozen, json, type World } from "../core/index.ts"
+import { Scenario, canonical, json, type World } from "../core/index.ts"
 import type { Actor, Bundle, Checkpoint, Parent, RunOptions, SeedChange } from "./types.ts"
 import { checkEqual, domain } from "./recording.ts"
 
@@ -96,7 +96,8 @@ export function prepare(world: World, source: Bundle, options: ForkOptions) {
     }
     if (row.outcome === "accepted" && (row.kind === "action" || (row.kind === "system" && row.commandId?.startsWith("implicit/")))) {
       const input = inputs.get(row.commandId!)
-      if (!input || input.tick !== row.tick || input.command !== row.operation || canonical(input.input) !== canonical(row.input)) {
+      if (!input || input.tick !== row.tick || input.command !== row.operation || canonical(input.input) !== canonical(row.input) ||
+          (e.turnMode==="simultaneous" && (input.role!==row.role || input.source==="actor" && input.actor!==row.actor))) {
         throw new Error("Parent action disagrees with journal at step " + row.step)
       }
       inputs.delete(input.commandId)
@@ -155,5 +156,4 @@ export function join(target: Bundle, restore: Restore) {
   target.trace.length = 0
   for (const { pendingAtEnd, ...row } of original.trace) target.trace.push({ ...row, inherited: true })
   target.episode.turns = original.turns
-  return frozen(original.snapshots.map(({ tick, visible }) => ({ tick, visible })))
 }

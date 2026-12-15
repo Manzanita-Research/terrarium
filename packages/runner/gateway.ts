@@ -22,10 +22,13 @@ export function unpack({ _tag, ...data }: Operation) {
 
 export function gateway(
   bundle: Bundle, api: RoleApi, start: number,
-  drain: Effect.Effect<void>, observe: () => Effect.Effect<Observation>,
+  drain: Effect.Effect<void>, observe: () => Effect.Effect<Observation>, role=bundle.episode.role,
 ) {
   const { episode, trace, inputs, events } = bundle
-  const { role, scenario } = episode
+  const { scenario } = episode
+  const scoped=episode.turnMode==="simultaneous"
+  const namespace="seat/"+encodeURIComponent(role)+"/"
+  const scopeCommandId=(id:string)=>id.trim()?namespace+id:id
   const serial = Semaphore.makeUnsafe(1)
   const accepted = new Map<string, string>()
   const generated = new Set<string>()
@@ -83,6 +86,10 @@ export function gateway(
           (!playback && /^(?:action|implicit)\//.test(commandId) && !generated.has(commandId))) {
         return yield* refuse("A unique, non-reserved commandId is required")
       }
+      if (scoped && !generated.has(commandId) && !commandId.startsWith(namespace) &&
+          !(playback && (commandId.startsWith("action/"+tick+"/"+role+"/") || commandId==="implicit/"+tick+"/"+role))) {
+        return yield* refuse("Command ID belongs to another seat")
+      }
       if (accepted.has(commandId) && accepted.get(commandId) !== signature) {
         return yield* refuse("Command ID reused for a different input")
       }
@@ -138,7 +145,7 @@ export function gateway(
       Effect.suspend(() => tick !== turn ? Effect.fail(new SeatError({ reason: "Turn has expired" })) : effect)
     const call = (op: string, input: unknown, commandId?: string) => {
       // Allocate once per constructed effect. Retrying it reuses the same identity.
-      const id = commandId ?? `action/${turn}/${role}/${++serialId}`
+      const id = (commandId && scoped && !playback && typeof commandId==="string"?scopeCommandId(commandId):commandId) ?? `action/${turn}/${role}/${++serialId}`
       if (commandId === undefined) generated.add(id)
       if (!command(op)) return check(reject(op, input, "Unknown command " + op, id))
       if (!playback && commandId && /^(?:action|implicit)\//.test(commandId)) {
@@ -167,7 +174,7 @@ export function gateway(
     }
     let end: Effect.Effect<void, unknown> | undefined
     return Object.freeze({
-      api, toolkit, history, client: Object.freeze(client), tick, role, brief: scenario.brief, budget: scenario.budget,
+      api, toolkit, history, ...scoped && {scopeCommandId}, client: Object.freeze(client), tick, role, brief: scenario.brief, budget: scenario.budget,
       get ended() { return tick !== turn || ended || remaining <= 0 },
       get remaining() { return tick === turn ? remaining : 0 },
       get endTurn() { return end ??= Effect.asVoid(send(new EndTurn())) },
@@ -181,7 +188,7 @@ export function gateway(
   }
   function restore(rows: Bundle["inputs"]) {
     for (const row of rows) if (row.source === "actor" || row.source === "implicit") {
-      accepted.set(row.commandId, canonical([row.command, row.input]))
+      if(!scoped || row.role===role) accepted.set(row.commandId, canonical([row.command, row.input]))
     }
   }
   return { layer, open, finish, restore, bind: (check: ActorSession["authorize"]) => { authorize = check }, close: () => { ended = true } }

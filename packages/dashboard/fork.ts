@@ -5,6 +5,7 @@ import { dayName } from "./cursor.ts"
 import { duration, icon, number, set, shortId, type Params, type H } from "./ui.ts"
 
 const labels: Record<string,string> = {
+  market:"Market", reversed:"Reversed", absent:"Absent", overbid:"Overbid",
   planner:"Planner", hurried:"Hurried", forgetful:"Forgetful",
   careful:"Careful", rushed:"Rushed", polite:"Polite", unconditional:"Unconditional", rude:"Rude",
   monitor:"Monitor health",responder:"Trace dependencies", shortcut:"Follow the alert",
@@ -41,9 +42,9 @@ export function forkBar(h:H, p:Params, b:Bundle, tick:number) {
       .children(
         h.div.class("fork-header").children(h.h2("Continue after "+name),
           h.button.class("square").attrs({type:"button","aria-label":"Close fork"}).on("click",close).children(icon(h,"close",15))),
-        h.p("The new run starts on "+day+" "+(tick+1)+". It keeps the settled history and pending work. The replacement actor starts with fresh context."),
+        h.p("The new run starts on "+day+" "+(tick+1)+". It keeps the settled history and pending work. "+(e.turnMode?"Each new actor receives its own settled history.":"The replacement actor starts with fresh context.")),
         h.div.class("fork-fields").children(
-          h.label.children("Replacement actor",h.select.attr("name","actor")
+          h.label.children(e.turnMode?"Replacement roster":"Replacement actor",h.select.attr("name","actor")
             .children(actors.map(a=>h.option.attr("value",a).children(labels[a]??a)))),
           h.label.children("Future seed",h.input.attrs({type:"number",step:"1",placeholder:"Keep "+seed,name:"reseed"})),
           e.scenario.oracles?.SupplierVoice && h.label.children("Supplier",h.select.attr("name","supplier").children(

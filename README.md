@@ -171,6 +171,10 @@ The [MCP guide](packages/mcp/README.md) walks through a live headless Claude Cod
 
 In [Desk](examples/desk/README.md), the assistant promises a file on day 1, resolves a scheduling conflict on day 12 and sends the file on day 19. Run `node --import tsx examples/desk/demo.ts` or inspect `./bin/terrarium.mjs dash --root fixtures/desk`. The day-11 takeover recovers two missed meetings and keeps all five commitments.
 
+## Trade with other actors
+
+[Bazaar](examples/bazaar/README.md) seats two buyers and a seller. Each submits a private price, then a Domain Decision exchanges one lot for cash. Run `node --import tsx examples/bazaar/demo.ts` for the scripted rosters, optional AI.Process character, fork and offline replay. In `./bin/terrarium.mjs dash --root fixtures/bazaar`, open Market at step 31 to compare Cobalt’s sealed offer with the later settlement.
+
 ## Write a world
 
 1. Define aggregates and views with Domain. Tag each actor-visible command and view with `Gate`, implement view validation and specify all four API lists. Include `EndTurn`. Keep runner commands private. List private read models in `graderViews` so a mistaken role grant fails at construction.

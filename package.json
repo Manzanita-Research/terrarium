@@ -41,6 +41,7 @@
     "./actors": "./packages/actors/index.ts",
     "./store": "./packages/store/index.ts",
     "./mcp": "./packages/mcp/index.ts",
+    "./process": "./packages/process/index.ts",
     "./judgment": "./packages/judgment/index.ts"
   },
   "bin": {

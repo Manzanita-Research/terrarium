@@ -37,14 +37,18 @@ export function actorLog(bundle: Bundle, start: number, cache?: ResponseCache, t
   let abandoned: string | undefined
   const { trace, events } = bundle
   const remaining = () => Math.max(0, (bundle.episode.scenario.budget.tokens ?? Infinity) - tokens)
-  function attach(seat: Seat) {
+  function attach(seat: Seat,name=bundle.episode.actor,index=0,count=1) {
     const { tick, role } = seat
     const hooks = {
-      remaining, cache,
+      remaining,
+      cache: cache && count>1 ? {
+        read:(tick:number,step:number)=>cache.read(tick,step*count+index),
+        write:(tick:number,step:number,value:Parameters<ResponseCache["write"]>[2])=>cache.write(tick,step*count+index,value),
+      } : cache,
       abandon: (reason: string) => { abandoned = reason },
       begin(kind: Trace["kind"], operation: string, input: unknown): Trace {
         const row: Trace = {
-          actor: bundle.episode.actor, role, tick, turn: tick, kind, operation,
+          actor: name, role, tick, turn: tick, kind, operation,
           step: trace.length + 1, input: json(input), output: null, outcome: "pending",
           startMs: performance.now() - start, durationMs: 0,
           eventCount: events.length, eventStart: events.length,

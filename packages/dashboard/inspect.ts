@@ -52,16 +52,26 @@ function knowledge(trace: Trace[], row: Trace): ReadAt[] {
   return reads
 }
 
-function stateAt({ trace, snapshots }: Bundle, row: Trace, after: boolean): AtState | undefined {
+export function forSeat(point:Snapshot|undefined,role:string):Snapshot|undefined {
+  if(!point?.byRole) return point
+  const {byRole,...rest}=point
+  return {...rest,visible:Object.hasOwn(byRole,role)?byRole[role]:null}
+}
+
+function stateAt({ trace, snapshots, episode }: Bundle, row: Trace, after: boolean): AtState | undefined {
   const count = after ? row.eventCount : row.eventStart
   const step = trace.findLast(t => t.tick === row.tick && (after ? t.step <= row.step : t.step < row.step) &&
-    t.observation && t.eventCount <= count)
+    (!episode.turnMode || row.role===t.role) && t.observation && t.eventCount <= count)
   if (step?.observation && (step.eventCount === count || row.kind === "read")) {
     return { ...step.observation, tick: step.tick, eventCount: step.eventCount,
       precision: step.eventCount === count ? "step" : "tick" }
   }
+  const opening=episode.turns.find(t=>t.tick===row.tick)?.seats?.find(s=>s.role===row.role)?.opening
+  if(opening && opening.eventCount<=count) {
+    return {...opening,tick:row.tick,precision:opening.eventCount===count?"step":"tick"}
+  }
   // A close happens after the turn, even if there were no more commits.
-  const settled = snapshots.findLast(s => s.tick < row.tick && s.eventCount <= count)
+  const settled = forSeat(snapshots.findLast(s => s.tick < row.tick && s.eventCount <= count),row.role)
   if (!settled) return
   const { visible, grader, eventCount, tick } = settled
   return { visible, grader, eventCount, tick, precision: "tick" }
@@ -167,8 +177,8 @@ export function inspect(bundle: Bundle, step: number): Inspection | undefined {
     currentReads: reads.filter(r => r.row.turn === row.turn),
     priorReads: reads.filter(r => r.row.turn < row.turn),
     before: stateAt(bundle, row, false), after: stateAt(bundle, row, true),
-    previous: snapshots.find(s => s.tick === row.tick - 1 && s.eventCount <= row.eventStart),
-    close: snapshots.find(s => s.tick === row.tick),
+    previous: forSeat(snapshots.find(s => s.tick === row.tick - 1 && s.eventCount <= row.eventStart),row.role),
+    close: forSeat(snapshots.find(s => s.tick === row.tick),row.role),
     ...effects(bundle, row), model,
     text: row.kind === "oracle" ? assistantText(row) : model && assistantText(model),
   }

@@ -89,7 +89,7 @@ function paths(a: unknown, b: unknown) {
 }
 
 const command = ({ operation, input, outcome }: Trace) => ({ operation, input, outcome })
-const state = ({ visible, grader }: Snapshot) => ({ visible, grader })
+const state = ({ visible, grader, byRole }: Snapshot) => ({ visible, grader, ...byRole && {byRole} })
 
 function actionDifference(tick: number, a: Trace[] = [], b: Trace[] = []): Difference | undefined {
   for (let index = 0; index < Math.max(a.length, b.length); index++) {

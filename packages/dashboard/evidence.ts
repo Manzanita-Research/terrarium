@@ -10,11 +10,12 @@ const signed=(v:number) => (v>0?"+":"")+money(v/100)
 const eventName=(fact:Fact) => String(fields(fact.event)._tag ?? fact.envelope.stream)
 const summary=(v:unknown) => Array.isArray(v) || Object.keys(fields(v)).length!==1 ? JSON.stringify(v) :
   Object.entries(fields(v)).map(([k,value])=>k+" = "+val(k,value)).join(", ")
-export function diff(h:H,before:unknown,after:unknown) {
+export function diff(h:H,before:unknown,after:unknown,world="") {
+  const value=(name:string,v:unknown)=>display(world)?.change?.(name,v)??val(name,v)
   const rows=changes(before,after)
   return rows.length ? h.div.class("diff").children(rows.map(({path,before,after})=>
     h.div.children(h.span.class("diff-name").attr("title",path).children(words(path.replace(/^dashboard\./,""))),
-      h.span.class("was").children(val(path,before)), icon(h,"arrow",14), h.strong(val(path,after)))))
+      h.span.class("was").children(value(path,before)), icon(h,"arrow",14), h.strong(value(path,after)))))
     : h.p.class("note").children("No changes recorded.")
 }
 function facts(h:H,p:Params,values:Fact[],group:string,day:string) {
@@ -45,7 +46,9 @@ function oracle(h:H,p:Params,t:Trace,day:string) {
     t.provider !== undefined && more(h,p,"wire"+t.step,"Original exchange",t.provider))
 }
 function settlement(h:H,p:Params,b:Bundle,info:Inspection) {
-  const {row,previous,close}=info, name=b.episode.graders[0]?.name
+  const {row,previous,close}=info
+  const grade=b.episode.graders.find(g=>g.role===row.role)??b.episode.graders[0]
+  const name=grade?.name
   if (!close) return h.p.class("note").children("This tick did not settle.")
   const today=b.events.slice(previous?.eventCount ?? 0,close.eventCount)
   const sold=fields(today.find(f=>eventName(f)==="Sold")?.event)
@@ -53,11 +56,12 @@ function settlement(h:H,p:Params,b:Bundle,info:Inspection) {
   const from=previous?.scores[name], to=close.scores[name]
   const delta=typeof from==="number" && typeof to==="number" ? to-from : undefined
   const now=cash(close.visible)
-  const improves=(delta??0) * (b.episode.graders[0]?.higherIsBetter===false?-1:1)
-  return h.div.class("settlement",improves<0 && b.episode.graders[0]?.higherIsBetter===false && "loss").children(
+  const improves=(delta??0) * (grade?.higherIsBetter===false?-1:1)
+  return h.div.class("settlement",improves<0 && grade?.higherIsBetter===false && "loss").children(
     h.div.class("subhead").children(h.h4(dayName(b.episode.world,b.episode.unitMs)+" "+row.tick+" close"),
       delta!==undefined && h.strong.class(improves<0?"bad":improves>0?"good":"").children(
         (delta>0?"+":"")+score(b.episode.world,name,delta)+" "+words(name).toLowerCase())),
+    display(b.episode.world)?.settlement?.(h,close.visible??b.snapshots.find(s=>s.tick===row.tick)?.visible),
     typeof sold.revenueCents==="number" && typeof fee.feeCents==="number" && now!==undefined &&
       h.p.children("Sales ", h.strong(signed(sold.revenueCents))," · Fee ",h.strong(signed(-fee.feeCents)),
         " · Cash ",h.strong(money(now/100))),
@@ -92,6 +96,8 @@ export function evidence(h:H,p:Params,b:Bundle,info:Inspection) {
   const unit=fields(spending).standardUnitCents
   const units=fields(row.input).units
   return h.div.class("inset evidence").children(
+    b.episode.turnMode && h.p.class("seat-context").children(
+      row.role==="system"?"Settlement":words(row.role)+" · "+words(row.actor)),
     h.div.class("tool-name").children(h.h3(operation(row)),h.span.class("status",!accepted && "rejected")
       .children(icon(h,accepted?"check":"alert",14),row.outcome==="accepted"?"Accepted":row.outcome)),
     (read || row.kind==="action") && h.div.class("tool-input").children(h.span(traceType),h.code(input)),
@@ -102,7 +108,7 @@ export function evidence(h:H,p:Params,b:Bundle,info:Inspection) {
       typeof units==="number" && fields(row.input).quoteId===undefined &&
       h.p.class("bad").children("The order needed "+money(units*unit/100)+". Cash available was "+money(balance/100)+"."),
     row.kind==="oracle" && oracle(h,p,row,day),
-    row.kind==="action" && accepted && before && after && exact && diff(h,before.visible,after.visible),
+    row.kind==="action" && accepted && before && after && exact && diff(h,before.visible,after.visible,b.episode.world),
     row.kind==="action" && accepted && !exact &&
       h.p.class("note").children("Tick-level approximation only. No step-level change available."),
     (read || row.kind==="harness" || row.kind==="summary" || row.kind==="system") &&
