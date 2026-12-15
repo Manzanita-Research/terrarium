@@ -14,6 +14,7 @@ export function choices(world: string) {
     case "Desk": return ["planner","hurried","forgetful","idle"]
     case "Helpdesk": return ["careful","rushed","polite","unconditional","rude","idle"]
     case "Pager": return ["responder","monitor","shortcut","idle"]
+    case "DykeBench": return ["disciplined", "schemer", "gouger", "doormat", "idle"]
     case "Lemonade": return ["seller", "idle"]
     default: return []
   }
