@@ -1,6 +1,7 @@
 import type * as D from "@alchemy.run/domain"
 import type { Effect, Layer } from "effect"
 import { Schema as S } from "effect"
+import type { AnyOracle } from "./oracle.ts"
 import type { Random } from "./random.ts"
 import { ScenarioData, frozen, json, type SeedEvent } from "./scenario.ts"
 import { validateRole, type RoleApi, type compose } from "./model.ts"
@@ -11,6 +12,7 @@ export interface PhaseContext<C> {
   readonly tick: number
   readonly config: C
   readonly random: Random
+  readonly oracleEnabled: (name: string) => boolean
   /** Run a private command, uniquely named by this phase and a target key. */
   write(target: string, command: Operation): Work
   after(ticks: number, target: string, command: Operation): Work
@@ -46,6 +48,7 @@ export interface Definition<C, T extends Observation> extends Parts {
   readonly config: S.Codec<C, unknown>
   readonly roles: Readonly<Record<string, RoleApi>>
   /** Private read models can never be added to a role, even if they also use Gate. */
+  readonly oracles?: readonly AnyOracle[]
   readonly graderViews?: readonly D.View.Any[]
   readonly handlers: Layer.Layer<never, unknown, unknown>
   readonly unitMs: number
@@ -60,6 +63,7 @@ export interface Definition<C, T extends Observation> extends Parts {
 export interface World extends Parts {
   readonly name: string
   readonly version: string
+  readonly oracles: readonly AnyOracle[]
   readonly roles: Definition<unknown, Observation>["roles"]
   readonly handlers: Definition<unknown, Observation>["handlers"]
   readonly unitMs: number
@@ -81,6 +85,7 @@ function unique(kind: string, names: string[]) {
 
 export function World<C, T extends Observation>(spec: Definition<C, T>): World {
   unique("phase", spec.phases.map(p => p.name))
+  unique("oracle", (spec.oracles ?? []).map(o => o.name))
   unique("grader", spec.graders.map(g => g.name))
   if (!Number.isSafeInteger(spec.unitMs) || spec.unitMs <= 0) throw new Error("Invalid clock unit")
   if (!Object.keys(spec.roles).length) throw new Error("World needs a role")
@@ -94,7 +99,7 @@ export function World<C, T extends Observation>(spec: Definition<C, T>): World {
   }
   return {
     name: spec.model.modelName, version: spec.version, model: spec.model, History: spec.History,
-    roles: spec.roles, handlers: spec.handlers, observe: spec.observe,
+    roles: spec.roles, oracles: spec.oracles ?? [], handlers: spec.handlers, observe: spec.observe,
     unitMs: spec.unitMs, startMs: spec.startMs ?? 0,
     graders: spec.graders as readonly Grader<Observation>[],
     prepare(raw) {
@@ -111,6 +116,11 @@ export interface Plan { readonly world: World, readonly data: ScenarioData }
 export function Scenario(world: World, fields: ScenarioData): Plan {
   const data = frozen(S.decodeUnknownSync(ScenarioData)(json(fields)))
   world.prepare(data.config)
+  for (const [name, profile] of Object.entries(data.oracles ?? {})) {
+    if (!world.oracles.some(o => o.name === name && o.version === profile.version)) {
+      throw new Error("Unknown oracle or version " + name + "@" + profile.version)
+    }
+  }
   data.given.forEach((item, i) => startingFact(world, item, i))
   return { world, data }
 }

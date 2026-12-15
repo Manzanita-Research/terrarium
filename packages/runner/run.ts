@@ -81,6 +81,7 @@ function execute({ world, data }: Plan, actor: Actor, options: RunOptions) {
       [tick, phase, encodeURIComponent(target), op._tag].join("/")
     return {
       tick, config: definition.config, random,
+      oracleEnabled: name => Object.hasOwn(data.oracles ?? {}, name),
       write: (target, op) => issue("phase", "phase/" + label(target, op), op),
       after(n, target, op) {
         if (!Number.isSafeInteger(n) || n < 1) throw new Error("Delivery delay must be a positive tick count")

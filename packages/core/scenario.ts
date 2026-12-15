@@ -8,9 +8,14 @@ export const Budget = S.Struct({
 export const SeedEvent = S.Struct({
   aggregate: nonempty, id: nonempty, event: S.Json, at: S.optional(S.Int),
 })
+export const Profile = S.Struct({
+  model: S.NonEmptyString, version: S.NonEmptyString, prompt: S.String, settings: S.Json,
+})
+export type Profile = typeof Profile.Type
 export const ScenarioData = S.Struct({
   name: nonempty, version: nonempty, seed: S.Int, brief: S.String, config: S.Json,
   given: S.Array(SeedEvent), budget: Budget,
+  oracles: S.optionalKey(S.Record(nonempty, Profile)),
 })
 export type ScenarioData = typeof ScenarioData.Type
 export type Budget = typeof Budget.Type
