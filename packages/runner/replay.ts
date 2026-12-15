@@ -25,7 +25,7 @@ export function replay(world: World, bundle: Bundle) {
     if (world.name !== bundle.episode.world || world.version !== bundle.episode.version) {
       throw new Error("Replay requires the original world version")
     }
-    if (["failed", "abandoned"].includes(bundle.episode.status)) {
+    if (["failed", "abandoned", "suspended"].includes(bundle.episode.status)) {
       throw new Error("Partial episode has no settled terminal state. Inspect the last complete tick instead.")
     }
     const fresh = yield* run(Scenario(world, bundle.episode.scenario), recorded(bundle), { epoch: bundle.episode.epoch })

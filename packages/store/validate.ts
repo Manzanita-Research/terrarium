@@ -20,6 +20,7 @@ const scores = (v: Bundle["scores"]["final"]) =>
 
 export function metadata(e: Bundle["episode"], id: string) {
   schema(e?.schema)
+  check(e.status!=="suspended","Finish a durable episode before publishing it")
   const s = e.scenario
   check(e.id === id && strings(e.world, e.version, e.actor, e.role, e.reason) &&
     ["completed", "limited", "abandoned", "failed"].includes(e.status) &&

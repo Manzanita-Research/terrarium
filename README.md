@@ -1,6 +1,6 @@
 # Terrarium
 
-Terrarium runs short, inspectable agent experiments in TypeScript. A world is an Alchemy Domain model with a clock, role APIs, seeded choices and graders. Every run gets a fresh in-memory host. A replay checks the ordered domain events and the score at each tick.
+Terrarium runs short, inspectable agent experiments in TypeScript. A world is an Alchemy Domain model with a clock, role APIs, seeded choices and graders. The default runner gives each episode a fresh in-memory host. A replay checks the ordered domain events and the score at each tick.
 
 ## Run Lemonade
 
@@ -175,11 +175,15 @@ In [Desk](examples/desk/README.md), the assistant promises a file on day 1, reso
 
 [Bazaar](examples/bazaar/README.md) seats two buyers and a seller. Each submits a private price, then a Domain Decision exchanges one lot for cash. Run `node --import tsx examples/bazaar/demo.ts` for the scripted rosters, optional AI.Process character, fork and offline replay. In `./bin/terrarium.mjs dash --root fixtures/bazaar`, open Market at step 31 to compare Cobalt’s sealed offer with the later settlement.
 
+## Recover a pending delivery
+
+The [Durable Objects example](examples/durable/README.md) runs two Kiosks under local workerd, restarts the runtime three times and checks every result against the in-memory host. Run `node --import tsx examples/durable/demo.ts`. Both orders survive a retry and each delivery lands once.
+
 ## Write a world
 
 1. Define aggregates and views with Domain. Tag each actor-visible command and view with `Gate`, implement view validation and specify all four API lists. Include `EndTurn`. Keep runner commands private. List private read models in `graderViews` so a mistaken role grant fails at construction.
 2. Use `compose` to add Episode, Clock, the settlement stream, history projection and tick saga. Supply view and policy layers to `World`. A `Scenario` validates the seed, history, config, brief and limits. Starting events import once per fresh host.
-3. Define ordered phases. Read aggregates through Effect, draw from a stable seed path, then call `write` or `after` with a stable target. A delay is a positive number of simulated ticks. The runner applies due writes before the named phases. Each command commits separately. A process restart requires replay.
+3. Define ordered phases. Read aggregates through Effect, draw from a stable seed path, then call `write` or `after` with a stable target. A delay is a positive number of simulated ticks. The runner applies due writes before the named phases. The in-memory host commits commands separately and uses replay after a restart.
 4. Supply an observation with separate visible and grader state. Score the initial state at tick zero and every settled tick. Scripts see only role clients. A role is an application boundary for trusted in-process code. Run external harnesses separately.
 
 Replays submit the accepted actor commands and regenerate derived writes once. They retain stream, sequence, payload, command ID and correlation ID. Volatile telemetry and host timestamps are outside event equality. An empty delivery queue is insufficient for completion. The runner also checks saga status and the per-tick settlement marker.

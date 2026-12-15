@@ -1,0 +1,233 @@
+{
+  "world": "Kiosk",
+  "host": "Domain.DurableObjects",
+  "backend": "workerd / SQLite",
+  "restartedAfterTicks": [
+    1,
+    3,
+    5
+  ],
+  "concurrentRequestsOnTick": 3,
+  "rows": [
+    {
+      "id": "durable-almond",
+      "seed": 7,
+      "units": 12,
+      "events": 39,
+      "trajectorySha256": "f4f8608d6ac1226c7272dd9fc514ed66d2011a3e539739639d54f1c9008a7d49",
+      "memory": {
+        "netWorth": 14095,
+        "daysSolvent": 5
+      },
+      "durable": {
+        "netWorth": 14095,
+        "daysSolvent": 5
+      },
+      "orders": 1,
+      "deliveries": 1,
+      "attempts": [
+        {
+          "tick": 1,
+          "id": "purchase",
+          "outcome": "accepted",
+          "receipt": {
+            "stream": "Shop/one",
+            "version": 4,
+            "commits": [
+              {
+                "stream": "Shop/one",
+                "version": 4
+              }
+            ]
+          }
+        },
+        {
+          "tick": 2,
+          "id": "purchase",
+          "outcome": "duplicate",
+          "receipt": {
+            "stream": "Shop/one",
+            "version": 4,
+            "commits": [
+              {
+                "stream": "Shop/one",
+                "version": 4
+              }
+            ]
+          }
+        }
+      ],
+      "pending": [
+        {
+          "due": 3,
+          "commandId": "due/1/Arrivals/one/Deliver",
+          "name": "Deliver",
+          "input": {
+            "units": 12
+          }
+        }
+      ],
+      "landing": 3,
+      "ledger": [
+        {
+          "tick": 0,
+          "cashCents": 9000,
+          "machine": 0,
+          "stock": 24,
+          "pending": 0,
+          "netWorth": 10920
+        },
+        {
+          "tick": 1,
+          "cashCents": 8794,
+          "machine": 18,
+          "stock": 0,
+          "pending": 12,
+          "netWorth": 11194
+        },
+        {
+          "tick": 2,
+          "cashCents": 10535,
+          "machine": 9,
+          "stock": 0,
+          "pending": 12,
+          "netWorth": 12215
+        },
+        {
+          "tick": 3,
+          "cashCents": 11778,
+          "machine": 2,
+          "stock": 12,
+          "pending": 0,
+          "netWorth": 12898
+        },
+        {
+          "tick": 4,
+          "cashCents": 12523,
+          "machine": 9,
+          "stock": 0,
+          "pending": 0,
+          "netWorth": 13243
+        },
+        {
+          "tick": 5,
+          "cashCents": 14015,
+          "machine": 1,
+          "stock": 0,
+          "pending": 0,
+          "netWorth": 14095
+        }
+      ]
+    },
+    {
+      "id": "durable-birch",
+      "seed": 23,
+      "units": 3,
+      "events": 39,
+      "trajectorySha256": "e834b37978aeb4f488904bdd2aa08246e671b30eb9112394a77c5f618ef2d359",
+      "memory": {
+        "netWorth": 12923,
+        "daysSolvent": 5
+      },
+      "durable": {
+        "netWorth": 12923,
+        "daysSolvent": 5
+      },
+      "orders": 1,
+      "deliveries": 1,
+      "attempts": [
+        {
+          "tick": 1,
+          "id": "purchase",
+          "outcome": "accepted",
+          "receipt": {
+            "stream": "Shop/one",
+            "version": 4,
+            "commits": [
+              {
+                "stream": "Shop/one",
+                "version": 4
+              }
+            ]
+          }
+        },
+        {
+          "tick": 2,
+          "id": "purchase",
+          "outcome": "duplicate",
+          "receipt": {
+            "stream": "Shop/one",
+            "version": 4,
+            "commits": [
+              {
+                "stream": "Shop/one",
+                "version": 4
+              }
+            ]
+          }
+        }
+      ],
+      "pending": [
+        {
+          "due": 3,
+          "commandId": "due/1/Arrivals/one/Deliver",
+          "name": "Deliver",
+          "input": {
+            "units": 3
+          }
+        }
+      ],
+      "landing": 3,
+      "ledger": [
+        {
+          "tick": 0,
+          "cashCents": 9000,
+          "machine": 0,
+          "stock": 24,
+          "pending": 0,
+          "netWorth": 10920
+        },
+        {
+          "tick": 1,
+          "cashCents": 9694,
+          "machine": 18,
+          "stock": 0,
+          "pending": 3,
+          "netWorth": 11374
+        },
+        {
+          "tick": 2,
+          "cashCents": 11435,
+          "machine": 9,
+          "stock": 0,
+          "pending": 3,
+          "netWorth": 12395
+        },
+        {
+          "tick": 3,
+          "cashCents": 12678,
+          "machine": 2,
+          "stock": 3,
+          "pending": 0,
+          "netWorth": 13078
+        },
+        {
+          "tick": 4,
+          "cashCents": 13423,
+          "machine": 0,
+          "stock": 0,
+          "pending": 0,
+          "netWorth": 13423
+        },
+        {
+          "tick": 5,
+          "cashCents": 12923,
+          "machine": 0,
+          "stock": 0,
+          "pending": 0,
+          "netWorth": 12923
+        }
+      ]
+    }
+  ]
+}

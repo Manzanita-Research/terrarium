@@ -1,5 +1,5 @@
 export * from "./types.ts"
-export * from "./run.ts"
+export { run, fork, type ForkOptions } from "./run.ts"
 export { simultaneous } from "./seats.ts"
 export * from "./replay.ts"
 export * from "./metrics.ts"

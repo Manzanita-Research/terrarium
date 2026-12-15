@@ -141,7 +141,7 @@ export interface Bundle {
     turns: Turn[]
     actor: string
     role: string
-    status: "completed" | "limited" | "abandoned" | "failed"
+    status: "completed" | "limited" | "abandoned" | "failed" | "suspended"
     reason: string
     ticks: number
     durationMs: number

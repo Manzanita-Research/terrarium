@@ -20,20 +20,39 @@ export type { ForkOptions } from "./prefix.ts"
 
 const worlds = new WeakMap<Bundle, World>()
 
-function execute({ world, data }: Plan, actor: Actor, options: RunOptions, restore?: Restore) {
+interface Segment {
+  layer:ReturnType<typeof Memory.make>["layer"]
+  control:{drain:Effect.Effect<void>}
+  previous?:Bundle
+}
+/** Drive one settled tick on an existing single-writer Domain host. The host
+ * owns the atomic commit of the controller bundle AND the underlying objects.
+ * A segment never restarts from the inputs journal. */
+export function runSegment(plan:Plan,actor:Actor,id:string,segment:Segment) {
+  return Effect.suspend(()=>{
+    if(plan.world.turnMode!=="solo" || !plan.world.checkpointable || actor.create || actor.connect ||
+      actor.recordedTurns || actor.roster || Object.keys(plan.data.oracles??{}).length) {
+      return Effect.fail(new RunFailure("setup",0,undefined,"Segments require a stateless solo script and simulation-clock work"))
+    }
+    return execute(plan,actor,{id,checkpointEvery:1},undefined,segment)
+  })
+}
+
+function execute({ world, data }: Plan, actor: Actor, options: RunOptions, restore?: Restore, segment?:Segment) {
   let restoring = !!restore
   const prefix = restore && recorded(restore.source)
   const every = options.checkpointEvery ?? 25
   if (!Number.isSafeInteger(every) || every < 0) throw new Error("Invalid checkpoint interval")
   const seeds = restore?.seeds ?? []
-  const start = performance.now()
+  const previous=segment?.previous
+  const start = performance.now()-(previous?.episode.durationMs??0)
   let stage: FailureStage = "setup"
   const definition = world.prepare(data.config)
   const role = restore?.source.episode.role ?? actor.role ?? Object.keys(world.roles)[0]
   const api = world.roles[role]
   if (!api || !Object.hasOwn(world.roles, role)) throw new Error("Unknown role " + role)
   let tick = 0
-  const host = Memory.make({ manual: true, now: () => world.startMs + tick * world.unitMs })
+  const host = segment ?? Memory.make({ manual: true, now: () => world.startMs + tick * world.unitMs })
   const log = journal(world, host.control, () => tick)
   const timeout = options.settleTimeoutMs ?? 5000
   const profile = oracleConfig(data, options.oracles)
@@ -49,6 +68,24 @@ function execute({ world, data }: Plan, actor: Actor, options: RunOptions, resto
       graders: world.graders.map(({ name, kind, higherIsBetter, role }) => ({ name, kind, higherIsBetter, ...role && {role} })),
     },
     inputs: [], events: log.events, trace: [], snapshots: [], scores: { final: {}, curve: [] },
+  }
+  if(previous) {
+    const old=previous.episode
+    if(old.id!==options.id || old.world!==world.name || old.version!==world.version ||
+        old.scenarioDigest!==bundle.episode.scenarioDigest || old.actor!==actor.name || old.role!==role ||
+        canonical(old.actorConfig)!==canonical(bundle.episode.actorConfig) ||
+        old.reason!=="awaiting-next-tick" || old.status!=="suspended" || old.ticks>=data.budget.ticks) {
+      throw Error("Segment identity or revision differs")
+    }
+    tick=old.ticks
+    const saved=structuredClone(previous)
+    bundle.inputs=saved.inputs
+    bundle.episode.turns=saved.episode.turns
+    bundle.episode.checkpoints=saved.episode.checkpoints
+    bundle.events.push(...saved.events)
+    bundle.trace=saved.trace
+    bundle.snapshots=saved.snapshots.slice(0,-1)
+    bundle.scores.curve=saved.scores.curve.slice(0,-1)
   }
   const system = D.Api("Runner", {
     model: world.model, commands: world.model.commands.filter(c => !c.middleware.length).map(c => c.tag),
@@ -92,7 +129,10 @@ function execute({ world, data }: Plan, actor: Actor, options: RunOptions, resto
         tick, turn: tick, step: bundle.trace.length + 1, input, commandId, output: json(cause),
         outcome: String(cause._tag), startMs: at - start, durationMs: performance.now() - at,
         eventStart: log.events.length, eventCount: log.events.length })
-    } else bundle.inputs.push(record)
+    } else {
+      bundle.inputs.push(record)
+      if(segment) yield* log.drain
+    }
     issued.set(commandId, signature)
   })
   const phaseContext = (phase: string): PhaseContext<unknown> => {
@@ -151,7 +191,15 @@ function execute({ world, data }: Plan, actor: Actor, options: RunOptions, resto
     const environment = yield* Effect.context<unknown>()
     observation = world.observe.pipe(Effect.provide(environment), Effect.orDie)
     const clock = yield* Clock
-    if (restore?.checkpoint) {
+    if (previous) {
+      const state=yield* clock.get("clock")
+      const cp=previous.episode.checkpoints?.at(-1)
+      if(!cp || cp.tick!==tick || cp.digest!==checkpoint(previous,tick,state.pending).digest ||
+          canonical(cp.pending)!==canonical(state.pending) || state.tick!==tick) {
+        throw Error("Saved Domain clock and controller checkpoint differ")
+      }
+      seats.restore()
+    } else if (restore?.checkpoint) {
       const cp = restore.checkpoint
       tick = cp.tick
       const facts = importPrefix(bundle, restore.source, tick)
@@ -195,10 +243,13 @@ function execute({ world, data }: Plan, actor: Actor, options: RunOptions, resto
     const advance = Effect.gen(function* () {
       const key = String(tick)
       const run = yield* saga.start(key, {})
+      // A durable tick finishes in this RPC. The manual memory driver,
+      // in contrast, requires a drain to start the workflow.
+      if(segment) yield* run.result
       yield* log.drain
       const status = yield* run.status
       if (status._tag !== "Completed") throw new Error(`Tick ${tick} did not settle (${status._tag})`)
-      yield* run.result
+      if(!segment) yield* run.result
     }).pipe(Effect.timeout(timeout))
     const arrivals = Effect.gen(function* () {
       const answers = yield* exchange.resolve
@@ -226,6 +277,9 @@ function execute({ world, data }: Plan, actor: Actor, options: RunOptions, resto
     exchange.settled()
     stage = "score"
     let reason = yield* measure
+    if(previous && canonical(bundle.snapshots.at(-1))!==canonical(previous.snapshots.at(-1))) {
+      throw Error("Restored Domain views differ from the last settlement")
+    }
     const play = (operator: Actor) => Effect.gen(function* () {
       tick++
       stage = "actor"
@@ -277,7 +331,7 @@ function execute({ world, data }: Plan, actor: Actor, options: RunOptions, resto
     const replayLimit = actor.recordedEnd?.reason === "wall-time" ? actor.recordedEnd.ticks : undefined
     const tail = Effect.gen(function* () {
       stage = "actor"
-      const last=replayLimit??data.budget.ticks
+      const last=segment?tick+1:replayLimit??data.budget.ticks
       if(!reason && tick<last) yield* seats.connect()
       while (!reason && tick < last) yield* play(actor)
       yield* seats.finish(reason ?? "tick-limit")
@@ -286,6 +340,12 @@ function execute({ world, data }: Plan, actor: Actor, options: RunOptions, resto
     yield* (budget && !actor.recordedEnd ? tail.pipe(Effect.timeoutOrElse({
       duration: budget, orElse: () => Effect.fail(new WallLimit()),
     })) : tail)
+    if(segment && tick<data.budget.ticks && !reason) {
+      bundle.episode.status="suspended"
+      bundle.episode.reason="awaiting-next-tick"
+      bundle.episode.durationMs=performance.now()-start
+      return bundle
+    }
     if (replayLimit !== undefined) {
       // Only settled work is verifiable after an interrupted turn. Never synthesize
       // an EpisodeStopped event that the original host did not commit.
@@ -312,7 +372,7 @@ function execute({ world, data }: Plan, actor: Actor, options: RunOptions, resto
     Effect.provideService(References.MinimumLogLevel, "Warn"),
     Effect.annotateSpans({ "terrarium.episode": bundle.episode.id, "terrarium.actor": actor.name }))
   const timed = data.budget.wallMs && !actor.recordedEnd && !restore ? scoped.pipe(Effect.timeoutOrElse({
-    duration: data.budget.wallMs,
+    duration: Math.max(0,data.budget.wallMs-(previous?.episode.durationMs??0)),
     orElse: () => Effect.fail(new WallLimit()),
   })) : scoped
   return timed.pipe(Effect.map(frozen), Effect.catchCause(cause => {

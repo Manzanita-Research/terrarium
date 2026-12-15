@@ -5,7 +5,8 @@ import { canonical, json, startingFact } from "../core/index.ts"
 import type { Fact } from "./types.ts"
 
 // Project the public envelope. Delivery order across streams is not commit order.
-export function journal(world: World, control: Control, tick: () => number) {
+export type JournalControl=Pick<Control,"drain"|"failures"|"deaths"|"commits"> | {drain:Effect.Effect<void>}
+export function journal(world: World, control: JournalControl, tick: () => number) {
   const events: Fact[] = []
   const pending = new Map<string, Fact>()
   const key = (stream: string, seq: number) => JSON.stringify([stream, seq])
@@ -19,6 +20,16 @@ export function journal(world: World, control: Control, tick: () => number) {
   })))
   const drain = Effect.gen(function* () {
     yield* control.drain
+    // A durable segment drains its projection after each individual command.
+    // The narrow single-writer host admits one stream per command.
+    if (!("commits" in control)) {
+      if(new Set(Array.from(pending.values(),r=>r.envelope.stream)).size>1) {
+        throw Error("A durable command crossed streams without commit order evidence")
+      }
+      events.push(...pending.values())
+      pending.clear()
+      return
+    }
     if (control.failures.length) return yield* Effect.die(control.failures[0])
     if (control.deaths.length) return yield* Effect.die(control.deaths[0].defect)
     while (cursor < control.commits.length) {
@@ -45,7 +56,8 @@ export function journal(world: World, control: Control, tick: () => number) {
           commandId: "seed/" + i, expectedVersion,
         })
         versions.set(stream, expectedVersion + 1)
-        yield* drain
+        if("commits" in control) yield* drain
+        else yield* control.drain
         if (pending.size !== 1) throw new Error("Expected one projected seed event at " + i)
         events.push(...pending.values())
         pending.clear()
