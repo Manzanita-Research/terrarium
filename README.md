@@ -141,7 +141,7 @@ The [supplier example](examples/kiosk/NEGOTIATION.md) includes a local Qwen reco
 ./bin/terrarium.mjs run --world kiosk --supplier record
 ```
 
-For typed probability, choice and ordered rating questions, see [Judgment](packages/judgment/README.md). Run `node --import tsx examples/judgment/run.ts` for a stubbed ticket triage. The direct Jev adapter is optional.
+To add a new counterparty, follow [recording a world interaction](packages/runner/ORACLES.md). For typed probability, choice and ordered rating questions, see [Judgment](packages/judgment/README.md). Run `node --import tsx examples/judgment/run.ts` for a stubbed ticket triage. The direct Jev adapter is optional.
 
 ## Write a world
 

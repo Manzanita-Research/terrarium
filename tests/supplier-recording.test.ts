@@ -89,3 +89,31 @@ test("successive emails see earlier public correspondence, with no dashboard or 
   assert.doesNotMatch(JSON.stringify(inputs), /Keep this|cashCents|demand|stockOnHand|grader/)
   await Effect.runPromise(replay(Kiosk, result))
 })
+
+test("two emails in one turn bind their own thread snapshots, request IDs and arrivals", async () => {
+  const actor = scripted("bulk orders", Operator, seat => Effect.gen(function* () {
+    if (seat.tick === 1) {
+      yield* seat.client.EmailSupplier({ message: "first", units: 9 })
+      yield* seat.client.EmailSupplier({ message: "second", units: 11 })
+    }
+    yield* seat.endTurn
+  }))
+  const b = await Effect.runPromise(run(negotiation(1, 3), actor, {
+    oracles: { providers: { SupplierVoice: supplierStub } },
+  }))
+  const rows = b.trace.filter(t => t.kind === "oracle")
+  assert.equal(rows.length, 2)
+  const replies = b.events.filter(e => (e.event as { _tag: string })._tag === "SupplierReplied")
+  assert.equal(replies.length, 2)
+  for (const [n, row] of rows.entries()) {
+    const envelope = b.events.find(e => e.envelope.commandId === row.source?.commandId)!.envelope
+    assert.equal(row.source?.seq, envelope.seq)
+    const input = (row.input as { input: { thread: { message: string }[], request: { message: string } } }).input
+    assert.deepEqual(input.thread.map(t => t.message), n === 0 ? [] : ["first"])
+    assert.equal(input.request.message, n === 0 ? "first" : "second")
+    assert.equal(replies[n].tick, 2)
+    assert.equal(replies[n].envelope.commandId, row.requestId)
+    assert.equal((replies[n].event as { quoteId: number }).quoteId, n + 1)
+  }
+  await Effect.runPromise(replay(Kiosk, b))
+})
