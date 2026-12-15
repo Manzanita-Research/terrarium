@@ -71,7 +71,9 @@ export function claudeCode(opts: ClaudeOptions) {
         "Keep calling tools until the last " +
         unit +
         " ends. " +
-        (opts.opening ?? 'Begin by calling mcp__terrarium__Operator_Dashboard_get with exactly {"key":"one"}.')
+        (opts.opening ?? (local
+          ? 'Begin by calling mcp__terrarium__Operator_Dashboard_get with exactly {"key":"one"}.'
+          : 'Begin by reading the available views (e.g. Dashboard, Ledger, Inbox) with {"key":"one"}.'))
       const systemPrompt =
         opts.systemPrompt ??
         (local

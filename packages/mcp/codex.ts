@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs"
 import { homedir } from "node:os"
 import { join } from "node:path"
 import { external, type Options } from "./session.ts"
@@ -13,15 +14,25 @@ export interface CodexOptions extends Options {
   systemPrompt?: string
 }
 
+function defaultCodexModel(codexHome: string): string {
+  try {
+    const raw = readFileSync(join(codexHome, "config.toml"), "utf8")
+    const match = raw.match(/^\s*model\s*=\s*"([^"]+)"/m)
+    return match?.[1] ?? "codex-default"
+  } catch {
+    return "codex-default"
+  }
+}
+
 /** Run the authenticated local Codex CLI against a Terrarium Streamable HTTP MCP seat. */
 export function codexExec(opts: CodexOptions = {}) {
-  const label = opts.model ? "Codex · " + opts.model : "Codex"
-  const name = opts.name ?? label
   const codexHome = process.env.CODEX_HOME ?? join(homedir(), ".codex")
+  const detectedModel = opts.model ?? defaultCodexModel(codexHome)
+  const name = opts.name ?? "Codex · " + detectedModel
   return external({
     ...opts,
     name,
-    model: opts.model ?? "codex-default",
+    model: detectedModel,
     finishMs: opts.finishMs ?? 15_000,
     mode: "spawn",
     launch: child(async c => {
@@ -55,7 +66,7 @@ export function codexExec(opts: CodexOptions = {}) {
       ]
       return {
         command: opts.command ?? "codex",
-        model: opts.model ?? "codex-default",
+        model: detectedModel,
         transcript: "codex" as const,
         home: homedir(),
         allowed: [...c.tools],

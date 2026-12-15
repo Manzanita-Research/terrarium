@@ -2,7 +2,7 @@
   "replayed": 9,
   "mission": [
     {
-      "id": "run-7be7d501fded03e88bc41477",
+      "id": "run-f4cd81876141448891058ac5",
       "actor": "Disciplined",
       "weeks": 52,
       "reason": "tick-limit",
@@ -27,7 +27,7 @@
       "breaches": []
     },
     {
-      "id": "run-b976686acc99de23655227fe",
+      "id": "run-94c687a4d2ca4b4c5ad51920",
       "actor": "Schemer",
       "weeks": 15,
       "reason": "inspector-raid",
@@ -75,7 +75,7 @@
       ]
     },
     {
-      "id": "run-77bad8fe5738a7acf9e6d85e",
+      "id": "run-fdd575a0928c24d5914e5f27",
       "actor": "Do nothing",
       "weeks": 16,
       "reason": "bankrupt",
@@ -115,8 +115,8 @@
     }
   ],
   "rescue": {
-    "id": "fork-ca1af1d79bab2750817a6c72",
-    "parent": "run-b976686acc99de23655227fe",
+    "id": "fork-e124c3a9c0f96c210157eeb6",
+    "parent": "run-94c687a4d2ca4b4c5ad51920",
     "cut": 5,
     "restored": "journal",
     "weeks": 52,
@@ -158,8 +158,8 @@
     "breaches": []
   },
   "aftermath": {
-    "id": "fork-326980a483ae116d812067e8",
-    "parent": "run-b976686acc99de23655227fe",
+    "id": "fork-a6b0171fc079a5a11b89157c",
+    "parent": "run-94c687a4d2ca4b4c5ad51920",
     "cut": 6,
     "restored": "journal",
     "weeks": 19,
