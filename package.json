@@ -1,9 +1,12 @@
 {
-  "name": "terrarium-spikes",
+  "name": "@manzanita/terrarium",
   "private": true,
   "type": "module",
   "scripts": {
-    "check": "tsc --noEmit"
+    "check": "tsc --noEmit",
+    "test": "node --import tsx --test --test-concurrency=1 tests/*.test.ts",
+    "purity": "node scripts/check-purity.mjs",
+    "lemonade": "node --import tsx examples/lemonade/run.ts"
   },
   "devDependencies": {
     "@alchemy.run/ai": "2.0.0-beta.88",
@@ -16,5 +19,15 @@
     "effect": "4.2.1",
     "tsx": "4.23.16",
     "typescript": "7.0.2"
+  },
+  "version": "0.1.0",
+  "license": "SEE LICENSE IN LICENSE",
+  "engines": {
+    "node": ">=24"
+  },
+  "exports": {
+    ".": "./packages/index.ts",
+    "./core": "./packages/core/index.ts",
+    "./runner": "./packages/runner/index.ts"
   }
 }

@@ -1,0 +1,51 @@
+import { Effect } from "effect"
+import { Scenario, canonical } from "../core/index.ts"
+import type { World } from "../core/index.ts"
+import type { Bundle, Actor } from "./types.ts"
+import { invoke } from "./gateway.ts"
+import { run } from "./run.ts"
+
+export function checkEqual(name: string, expected: readonly unknown[], actual: readonly unknown[]) {
+  for (let i = 0; i < Math.max(expected.length, actual.length); i++) {
+    const a = canonical(expected[i]), b = canonical(actual[i])
+    if (a !== b) throw new Error(`Replay diverged at ${name}[${i}]. Expected ${a?.slice(0, 360)}, got ${b?.slice(0, 360)}`)
+  }
+}
+
+export function verifyReplay(expected: Bundle, actual: Bundle) {
+  const domain = ({ tick, event, envelope: { at, ...envelope } }: Bundle["events"][number]) =>
+    ({ tick, event, envelope })
+  checkEqual("events", expected.events.map(domain), actual.events.map(domain))
+  checkEqual("inputs", expected.inputs, actual.inputs)
+  checkEqual("scores", expected.scores.curve, actual.scores.curve)
+  checkEqual("snapshots", expected.snapshots, actual.snapshots)
+  checkEqual("terminal", [expected.episode.reason, expected.scores.final], [actual.episode.reason, actual.scores.final])
+}
+
+export function recorded(bundle: Bundle): Actor {
+  const byTick = new Map<number, Bundle["inputs"]>()
+  for (const input of bundle.inputs) {
+    if (input.source !== "actor") continue
+    if (!byTick.has(input.tick)) byTick.set(input.tick, [])
+    byTick.get(input.tick)!.push(input)
+  }
+  return {
+    name: bundle.episode.actor, role: bundle.episode.role, recordedTurns: true,
+    play: seat => Effect.gen(function* () {
+      for (const input of byTick.get(seat.tick) ?? []) {
+        yield* invoke(seat.client, input.command, input.input, input.commandId)
+      }
+    }),
+  }
+}
+
+export function replay(world: World, bundle: Bundle) {
+  return Effect.gen(function* () {
+    if (world.name !== bundle.episode.world || world.version !== bundle.episode.version) {
+      throw new Error("Replay requires the original world version")
+    }
+    const fresh = yield* run(Scenario(world, bundle.episode.scenario), recorded(bundle))
+    verifyReplay(bundle, fresh)
+    return fresh
+  })
+}

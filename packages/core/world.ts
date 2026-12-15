@@ -1,0 +1,106 @@
+import type * as D from "@alchemy.run/domain"
+import type { Effect, Layer } from "effect"
+import { Schema as S } from "effect"
+import type { Random } from "./random.ts"
+import { ScenarioData, frozen, json } from "./scenario.ts"
+import { validateRole, type RoleApi, type compose } from "./model.ts"
+
+export type Operation = { readonly _tag: string }
+export type Work<A = void> = Effect.Effect<A, unknown, unknown>
+export interface PhaseContext<C> {
+  readonly tick: number
+  readonly config: C
+  readonly random: Random
+  /** Run a private command, uniquely named by this phase and a target key. */
+  write(target: string, command: Operation): Work
+  after(ticks: number, target: string, command: Operation): Work
+}
+export interface Phase<C> {
+  name: string
+  run(ctx: PhaseContext<C>): Work
+}
+export function Phase<C>(name: string, run: Phase<C>["run"]): Phase<C> {
+  return { name, run }
+}
+
+export interface Observation {
+  readonly visible: unknown
+  readonly grader: unknown
+}
+export interface Grader<T> {
+  readonly name: string
+  readonly kind: "score" | "check"
+  readonly higherIsBetter: boolean
+  readonly evaluate: (state: T) => number | boolean
+}
+export function Score<T>(name: string, read: (state: T) => number, higherIsBetter = true): Grader<T> {
+  return { name, kind: "score", higherIsBetter, evaluate: read }
+}
+export function Check<T>(name: string, read: (state: T) => boolean): Grader<T> {
+  return { name, kind: "check", higherIsBetter: true, evaluate: read }
+}
+
+export type Parts = { model: D.Model.Any, History: ReturnType<typeof compose>["History"] }
+export interface Definition<C, T extends Observation> extends Parts {
+  readonly version: string
+  readonly config: S.Codec<C, unknown>
+  readonly roles: Readonly<Record<string, RoleApi>>
+  readonly handlers: Layer.Layer<never, unknown, unknown>
+  readonly unitMs: number
+  readonly startMs?: number
+  readonly phases: readonly Phase<C>[]
+  readonly observe: Work<T>
+  readonly graders: readonly Grader<T>[]
+  readonly stop?: (state: T, tick: number, config: C) => string | undefined
+}
+
+// Erase the private state and config only after their consumers have been checked together.
+export interface World extends Parts {
+  readonly name: string
+  readonly version: string
+  readonly roles: Definition<unknown, Observation>["roles"]
+  readonly handlers: Definition<unknown, Observation>["handlers"]
+  readonly unitMs: number
+  readonly startMs: number
+  readonly observe: Work<Observation>
+  readonly graders: readonly Grader<Observation>[]
+  prepare(config: unknown): {
+    readonly phases: readonly Phase<unknown>[]
+    readonly config: unknown
+    stop(state: Observation, tick: number): string | undefined
+  }
+}
+
+function unique(kind: string, names: string[]) {
+  if (new Set(names).size !== names.length || names.some(n => !n || n.includes("/"))) {
+    throw new Error("Expected unique nonempty " + kind + " names without /")
+  }
+}
+
+export function World<C, T extends Observation>(spec: Definition<C, T>): World {
+  unique("phase", spec.phases.map(p => p.name))
+  unique("grader", spec.graders.map(g => g.name))
+  if (!Number.isSafeInteger(spec.unitMs) || spec.unitMs <= 0) throw new Error("Invalid clock unit")
+  if (!Object.keys(spec.roles).length) throw new Error("World needs a role")
+  for (const api of Object.values(spec.roles)) validateRole(spec.model, api)
+  return {
+    name: spec.model.modelName, version: spec.version, model: spec.model, History: spec.History,
+    roles: spec.roles, handlers: spec.handlers, observe: spec.observe,
+    unitMs: spec.unitMs, startMs: spec.startMs ?? 0,
+    graders: spec.graders as readonly Grader<Observation>[],
+    prepare(raw) {
+      const config = frozen(S.decodeUnknownSync(spec.config)(raw))
+      return {
+        config, phases: spec.phases,
+        stop: (state, tick) => spec.stop?.(state as T, tick, config),
+      }
+    },
+  }
+}
+
+export interface Plan { readonly world: World, readonly data: ScenarioData }
+export function Scenario(world: World, fields: ScenarioData): Plan {
+  const data = frozen(S.decodeUnknownSync(ScenarioData)(json(fields)))
+  world.prepare(data.config)
+  return { world, data }
+}
