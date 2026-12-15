@@ -41,10 +41,10 @@ test("NDJSON preserves supplied timing, text, reasoning and disjoint model total
     messages: [{
       id: "m", model: "demo", timestamp: Date.UTC(2026, 0, 1), durationMs: 50,
       text: "Done.", reasoning: "Fixture note", calls: [],
-      usage: { ...actor, model: "demo", input: 12, cached: 5, output: 6 },
+      usage: { ...actor, model: "demo", input: 12, cacheWrite: 4, cached: 5, output: 6 },
     }],
     models: [
-      { ...actor, model: "demo", input: 12, cached: 5, output: 6, reportedUsd: 0.1 },
+      { ...actor, model: "demo", input: 12, cacheWrite: 4, cached: 5, output: 6, reportedUsd: 0.1 },
       { ...actor, model: "helper", input: 20, output: 2, reportedUsd: 0.02 },
     ],
     denials: [], malformed: 0,
@@ -78,7 +78,7 @@ test("unfinished streams keep explicit fragments and never guess partial argumen
   assert.deepEqual(partial.messages[0], {
     id: "m", model: "demo", text: "abcdef", reasoning: "Supplied",
     calls: [{ id: "a", tool: dashboard, input: null }],
-    usage: { ...actor, model: "demo", input: 12, cached: 5 },
+    usage: { ...actor, model: "demo", input: 12, cacheWrite: 4, cached: 5 },
   })
   const complete = transcript([...records, delta(2, { type: "input_json_delta", partial_json: '"one"}' })])
   assert.deepEqual(complete.messages[0].calls[0].input, { key: "one" })
@@ -189,4 +189,24 @@ test("growing snapshots and a repeated call ID remain single evidence, even with
   assert.deepEqual(t.models, [{ ...actor, model: "demo", input: 5, cached: 1, output: 0 }])
   assert.deepEqual(t.denials, [{ tool: dashboard }, { tool: refill, id: "b" }])
   assert.deepEqual(linkCalls(t, [attempt(2, "Dashboard.get", "one"), attempt(3, "Refill", { units: 1 })]), [])
+})
+
+test("a failed transport attempt cannot take the link of a later identical read",()=>{
+  const records=transcript([
+    assistant("first",use("lost",dashboard,{key:"one"})),
+    {type:"user",message:{content:[{type:"tool_result",tool_use_id:"lost",is_error:true,content:"Session ended"}]}},
+    assistant("second",use("made",dashboard,{key:"one"})),
+    {type:"user",message:{content:[{type:"tool_result",tool_use_id:"made",is_error:false,content:"OK"}]}},
+  ])
+  assert.deepEqual(linkCalls(records,[attempt(2,"Dashboard.get","one")]),[{message:1,call:0,step:2}])
+})
+
+test("a cache write can be repriced separately from the base input and cache reads",async()=>{
+  const {usage}=await import("../packages/runner/metrics.ts")
+  const u=transcript([start]).messages[0].usage!
+  const row={...attempt(1,"model",{}),usage:{...u,output:1}}
+  const spend=usage([row],"actor",{version:"fixture",usdPerMillion:{demo:{input:1,cacheWrite:3,cached:.1,output:8}}})
+  assert.equal(spend.input,12)
+  assert.equal(spend.cacheWrite,4)
+  assert.equal(spend.usd,(3+12+.5+8)/1e6)
 })

@@ -12,6 +12,8 @@ export interface Options {
   finishMs?: number
 }
 export interface Attach extends Options {
+  /** The post-initialize idle lease. Set zero to rely only on the wall clock. */
+  idleMs?:number
   /** Deliver the temporary settings directly to a client. Signal exit if it leaves early. */
   onReady: (connection: Connection, exit: () => void, signal: AbortSignal) => void | Promise<void>
 }
@@ -22,6 +24,7 @@ export interface Harness {
 }
 export type Launch = (connection: Connection, signal: AbortSignal, progress: SessionHost["progress"]) => Promise<Harness>
 interface Boot extends Options {
+  idleMs?:number
   mode: "attach" | "spawn"
   onReady?: Attach["onReady"]
   launch?: Launch
@@ -63,7 +66,8 @@ function connect(host:SessionHost, options:Boot) {
         return available.promise
       },
       disconnected() { if(options.mode==="attach") exit() },
-    },report)
+    },report,options.mode==="attach" ?
+      options.idleMs??Math.min(60_000,Math.ceil((host.budget.wallMs??120_000)*0.75)):undefined)
     const close=async()=>{
       if(closed) return
       closed=true
@@ -106,7 +110,7 @@ function connect(host:SessionHost, options:Boot) {
         options.onTerminal?.()
         stop()
         await http.drain()
-        report.status=reason
+        report.endReason=reason
         if(harness && !exited) {
           // Permit the client's final result to follow the last tool result.
           let timer:ReturnType<typeof setTimeout>|undefined

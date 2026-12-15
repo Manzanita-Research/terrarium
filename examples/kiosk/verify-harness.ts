@@ -76,7 +76,7 @@ export async function verifyHarness(root="fixtures/harness") {
     assert.equal(m.actor.usd,0)
     rows.push({id:e.id,harness:e.harness?.name??"Native",status:e.status,reason:e.reason,ticks:e.ticks,
       scores:bundle.scores.final,actions:m.actionsUsed,attempts:m.attempts,commands:m.commands,rejections:m.rejections,
-      durationMs:Math.round(m.durationMs),medianToolMs:m.callMs.median,medianWaitMs:m.betweenCallsMs.median,
+      durationMs:Math.round(m.durationMs),medianToolMs:m.callMs.median,medianTurnMs:m.turnMs.median,
       calls:m.actor.calls,input:m.actor.input,cached:m.actor.cached,output:m.actor.output,
       apiUsd:m.actor.usd,clientUsd:m.actor.reportedUsd,worldCalls:m.world.calls,
       events:bundle.events.length,journal:"matched",provider:bundle===a?"matched":"external"})

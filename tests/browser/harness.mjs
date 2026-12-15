@@ -21,6 +21,7 @@ check(comparison.includes("Final $95.80")&&comparison.includes("Final $94.20"),"
 check(comparison.includes("3 actor calls") && comparison.includes("25 actor calls"),"Calls count messages once")
 check(comparison.includes("Client estimate") && comparison.includes("$0.10") && comparison.includes("$0.00"),"Client estimate separate from local pricing")
 check(comparison.includes("1m 47s") && comparison.includes("4.3s") && comparison.match(/12 \/ 12/g)?.length===2,"Action budgets and elapsed time")
+check(comparison.includes("Turn median") && !comparison.includes("Wait median"),"Turn duration uses matching boundaries")
 check(comparison.includes("Insufficient funds") && comparison.includes("Seat error"),"Two types of rejection")
 const meta=await open(detail)
 check(meta.includes("MCP · 2025-11-25") && meta.includes("v2.1.347") && meta.includes("12 calls forwarded"),"Protocol, build and call count")

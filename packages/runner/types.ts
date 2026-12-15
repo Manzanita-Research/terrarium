@@ -31,6 +31,7 @@ export interface Usage {
   input?: number
   output?: number
   cached?: number
+  cacheWrite?: number
   reasoning?: number
   source: Provenance
   reportedUsd?: number
@@ -178,6 +179,7 @@ export interface HarnessReport {
   disabledBuiltins?: boolean
   model?: string
   status?: string
+  endReason?: string
   calls?: number
   usage?: Usage[]
   totalUsd?: number

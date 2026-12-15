@@ -14,6 +14,7 @@ import { saveBundle } from "../store/index.ts"
 const str={type:"string"} as const
 const usage=`terrarium serve [--world kiosk] [--seed N] [--ticks N] [--actions N] [--wall MS]
   --connection PATH                attach a client via a temporary settings file
+  --idle MS                        attach inactivity limit after initialize (0 disables)
   --spawn COMMAND [-- ARGS...]     run a harness with TERRARIUM_CONNECTION
   --claude qwen|smol               headless Claude Code with local GGUF weights
   --models DIR --root runs         weights and output directories
@@ -21,13 +22,15 @@ const usage=`terrarium serve [--world kiosk] [--seed N] [--ticks N] [--actions N
 
 export async function serve(args:string[],signal:AbortSignal) {
   const {values:opts,positionals}=parseArgs({args,allowPositionals:true,options:{
-    world:str,seed:str,ticks:str,actions:str,wall:str,root:str,models:str,supplier:str,scenario:str,connection:str,
+    world:str,seed:str,idle:str,ticks:str,actions:str,wall:str,root:str,models:str,supplier:str,scenario:str,connection:str,
     spawn:str,claude:str,help:{type:"boolean"},
   }})
   if(opts.help) return console.log(usage)
   if([opts.spawn,opts.claude,opts.connection].filter(x=>x!==undefined).length>1 ||
     (!opts.spawn && positionals.length)) throw new Error(usage)
   if(opts.supplier && !["scripted","stub"].includes(opts.supplier)) throw new Error("Use a scripted or stub supplier")
+  const idleMs=opts.idle===undefined?undefined:integer(opts.idle)
+  if(idleMs!==undefined && (idleMs<0 || opts.claude || opts.spawn)) throw new Error("Use --idle with attach and a nonnegative duration")
   const world=worldFor(opts.world??"kiosk")
   const plan=await planFor(world,opts.seed==null?undefined:integer(opts.seed),opts)
   const pool=new LocalModels(opts.models)
@@ -60,7 +63,7 @@ export async function serve(args:string[],signal:AbortSignal) {
         if(dir) return rm(dir,{recursive:true,force:true})
         if(content && await readFile(file,"utf8").catch(()=>undefined)===content) await unlink(file)
       }
-      actor=attach({onReady:async(c:Connection)=>{
+      actor=attach({idleMs,onReady:async(c:Connection)=>{
         const body=JSON.stringify(c)
         await writeFile(file,body,{mode:0o600,flag:"wx"})
         content=body

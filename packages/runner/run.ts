@@ -319,6 +319,7 @@ function execute({ world, data }: Plan, actor: Actor, options: RunOptions, resto
       // an EpisodeStopped event that the original host did not commit.
       bundle.episode.status = "limited"
       bundle.episode.reason = "wall-time"
+      if (bundle.episode.harness) bundle.episode.harness.endReason = "wall-time"
       bundle.episode.durationMs = performance.now() - start
       return bundle
     }
@@ -349,6 +350,7 @@ function execute({ world, data }: Plan, actor: Actor, options: RunOptions, resto
     if (!restoring && Cause.squash(cause) instanceof WallLimit) {
       bundle.episode.status = "limited"
       bundle.episode.reason = "wall-time"
+      if (bundle.episode.harness) bundle.episode.harness.endReason = "wall-time"
       bundle.episode.durationMs = performance.now() - start
       for (const t of bundle.trace) if (t.outcome === "pending") t.outcome = "interrupted"
       return Effect.succeed(frozen(bundle))

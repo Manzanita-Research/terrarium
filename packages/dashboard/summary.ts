@@ -32,7 +32,7 @@ export const inventory = (root: string) => scanBundles<Run>(root, ({ id, status,
     seed: parent?.seed ?? seed, epoch: e.epoch, grades: e.graders, budget: scenario.budget.ticks,
     ...(b && info && { reason: e.reason, ticks: e.ticks, durationMs: e.durationMs, scores: b.scores.final,
       actions: info.actionsUsed, attempts: info.attempts, medianLatency: info.callMs.median,
-      medianGap: info.betweenCallsMs.median, reportedUsd: info.actor.reportedUsd,
+      medianTurn: info.turnMs.median, reportedUsd: info.actor.reportedUsd,
       rejections: info.rejections, agent: spend(info.actor,e.harness ? 0 : missing("model")), worldSpend: spend(info.world,missing("oracle")) }),
   }
 })

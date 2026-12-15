@@ -42,4 +42,16 @@ test("serve runs the world separately, handles attach and spawn, and cleans priv
   assert.deepEqual(bundle.scores.final,spawned.scores)
   const privateValue=settings.headers["x-terrarium-seat"]
   assert.ok(!logs.includes(privateValue) && !JSON.stringify(bundle).includes(privateValue))
+
+  const departing=spawn(process.execPath,[...args,"--connection",file,"--idle","250"],{stdio:["ignore","pipe","pipe"]})
+  t.after(()=>{if(departing.exitCode===null)departing.kill("SIGTERM")})
+  const left=once(departing,"exit")
+  const [ready]=await once(departing.stderr,"data")
+  await exec(process.execPath,[harness,"depart"],{env:{TERRARIUM_CONNECTION:file}})
+  assert.equal((await left)[0],1)
+  const abandoned=await readBundle(root,JSON.parse(String(ready)).id)
+  assert.equal(abandoned.episode.reason,"client-exit")
+  assert.equal(abandoned.episode.status,"abandoned")
+  assert.equal(abandoned.episode.harness?.endReason,"client-exit")
+  await assert.rejects(stat(file))
 })

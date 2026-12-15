@@ -20,6 +20,7 @@ try {
   const {tools}=await client.listTools()
   assert.deepEqual(tools.map(t=>t.name).sort(),[...c.tools].sort())
   assert.equal(transport.protocolVersion,"2025-11-25")
+  if(mode==="depart") process.exit(0)
   const tag="mcp__terrarium__Operator_"
   const args={commandId:"refill",input:{units:6}}
   if(mode==="stream") {

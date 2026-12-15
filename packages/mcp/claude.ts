@@ -6,6 +6,8 @@ import { child } from "./child.ts"
 export interface ClaudeOptions extends Options {
   command?: string
   model: string
+  /** Optional opening instruction for a directed harness check. */
+  opening?: string
   /** A local, unauthenticated Anthropic Messages-compatible inference endpoint. */
   baseUrl: string
   /** Narrow the explicit allowlist, e.g. to exercise a denied call. */
@@ -31,8 +33,9 @@ export function claudeCode(opts: ClaudeOptions) {
       c.budget.actionsPerTick+" calls per day including reads and EndTurn. Complete "+c.budget.ticks+" days. "+
       'For every read, pass only {"key":"one"}. Omit atLeast, where and consistency. '+
       'For every command use {"commandId":"unique-id","input":{...}} with a new ID. '+
-      'End each day by calling mcp__terrarium__Operator_EndTurn_send with {"commandId":"end-1","input":{}} for day 1, then end-2, etc. '+
-      'Keep calling tools until the last day ends. Begin by calling mcp__terrarium__Operator_Dashboard_get with exactly {"key":"one"}.'
+      (opts.opening ? "" : 'End each day by calling mcp__terrarium__Operator_EndTurn_send with {"commandId":"end-1","input":{}} for day 1, then end-2, etc. ')+
+      'Keep calling tools until the last day ends. '+
+      (opts.opening??'Begin by calling mcp__terrarium__Operator_Dashboard_get with exactly {"key":"one"}.')
     return {
       observations:opts.observations,
       command:opts.command??"claude",model:opts.model,transcript:"claude-code",allowed,disabledBuiltins:true,

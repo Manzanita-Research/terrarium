@@ -65,7 +65,7 @@ function harness(h:H,b:Bundle,r:Run) {
     h.dl.children(metric("Budget used",number(r.actions)+" / "+number(e.ticks*e.scenario.budget.actionsPerTick)),
       metric("Attempts",number(r.attempts)),metric("Rejected",number(r.rejections)),metric("Elapsed",duration(r.durationMs)),
       metric("Actor tokens",r.agent?.tokens==null?"Unknown":number(r.agent.tokens)),
-      metric("Tool median",rate(r.medianLatency)),metric("Wait median",rate(r.medianGap)),
+      metric("Tool median",rate(r.medianLatency)),metric("Turn median",rate(r.medianTurn)),
       metric("Client estimate",r.reportedUsd!=null?cost(r.reportedUsd):"—")),
     h.p.children(external ? "MCP · "+(external.protocol.negotiated??"unconfirmed")+" · "+external.mode+
         (external.version?" · v"+external.version:"") : words(r.type)+" · "+e.role,
@@ -174,7 +174,7 @@ export function pair(h:H,p:Params,rows:Run[],a?:Bundle,b?:Bundle) {
     h.div.class("lanes").children(lane(h,p,a,pairRows[0],"left",tick,grade,showUsage,firstAction?.left),
       lane(h,p,b,pairRows[1],"right",tick,grade,showUsage,firstAction?.right)),
     showUsage && h.p.class("pair-note").children("Budget used includes reads and rejected requests within the limit. "+
-      "Attempts include requests made after the budget ran out. Wait measures the gap before each call, including the first in a turn. "+
+      "Attempts include requests made after the budget ran out. Turn time includes the actor and its tools, ending before world settlement. "+
       "Client estimates are reported separately from API rates."),
     difference(h,a,b,tick,[pairRows[0],pairRows[1]]))
 }

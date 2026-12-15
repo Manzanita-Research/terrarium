@@ -29,7 +29,7 @@ export interface Run {
   actions?: number
   attempts?: number
   medianLatency?: number | null
-  medianGap?: number | null
+  medianTurn?: number | null
   reportedUsd?: number | null
   grades?: Bundle["episode"]["graders"]
   scores?: Scores

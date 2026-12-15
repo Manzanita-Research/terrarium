@@ -1,6 +1,6 @@
 import type { Bundle, Provenance, Trace, Usage } from "./types.ts"
 
-export interface Price { input: number, output: number, cached?: number }
+export interface Price { input: number, output: number, cached?: number, cacheWrite?: number }
 export interface Prices { version: string, usdPerMillion: Readonly<Record<string, Price>> }
 
 export function distribution(values: readonly number[]) {
@@ -21,7 +21,9 @@ function dollars(u: Usage, prices?: Prices): number | null {
   const rate = table && Object.hasOwn(table, u.model) ? table[u.model] : undefined
   if (!rate || u.input == null || u.output == null) return u.reportedUsd ?? null
   const cache = Math.min(u.input, u.cached ?? 0)
-  return ((u.input - cache) * rate.input + cache * (rate.cached ?? rate.input) + u.output * rate.output) / 1e6
+  const writes = Math.min(u.input - cache, u.cacheWrite ?? 0)
+  return ((u.input - cache - writes) * rate.input + cache * (rate.cached ?? rate.input) +
+    writes * (rate.cacheWrite ?? rate.input) + u.output * rate.output) / 1e6
 }
 
 export function usage(rows: readonly Trace[], bucket: Usage["bucket"], prices?: Prices) {
@@ -45,7 +47,7 @@ function totals(calls: Usage[], prices?: Prices) {
         ? "estimated" : u.reportedUsd != null ? "reported" : "unknown"))
     return {
       calls: records.length, input: sum(u => u.input), output: sum(u => u.output),
-      cached: sum(u => u.cached), reasoning: sum(u => u.reasoning),
+      cached: sum(u => u.cached), cacheWrite: sum(u => u.cacheWrite), reasoning: sum(u => u.reasoning),
       usd: sum(u => dollars(u, prices)), reportedUsd: sum(u => u.reportedUsd),
       tokenSources: [...sources], costSources: [...costSources], priceVersion: prices?.version,
     }
@@ -72,7 +74,7 @@ function actorSpend(bundle: Bundle, prices?: Prices) {
   return {
     ...data,calls,callsKnown:h.calls!==undefined || rows.calls>0,
     input:known?data.input:null,output:known?data.output:null,
-    cached:known?data.cached:null,reasoning:known?data.reasoning:null,
+    cached:known?data.cached:null,cacheWrite:known?data.cacheWrite:null,reasoning:known?data.reasoning:null,
     reportedUsd:known||h.totalUsd!=null?reportedUsd:null,
     usd:known ? data.costSources.includes("estimated") ? data.usd : reportedUsd??data.usd : h.totalUsd??null,
     costSources:known ? data.costSources : h.totalUsd!=null ? ["reported" as const]:["unknown" as const],
@@ -97,6 +99,8 @@ export function metrics(bundle: Bundle, prices?: Prices) {
     callMs: distribution(attempts.map(t => t.durationMs)),
     thinkMs: distribution(bundle.trace.filter(t => t.kind === "model" && !t.inherited && t.timing!=="unknown").map(t => t.durationMs)),
     betweenCallsMs: distribution(gaps),
+    turnMs: distribution(bundle.episode.turns.filter(t=>t.tick>(bundle.episode.parent?.tick??0) &&
+      t.boundary!=="partial").map(t=>t.durationMs)),
     actor: actorSpend(bundle, prices), world: usage(bundle.trace, "world", prices),
   }
 }

@@ -1,0 +1,73 @@
+[
+  {
+    "id": "b2147ea7-9654-4727-ab18-ef7d11db39da",
+    "actor": "Qwen2.5-0.5B-Instruct-Q4_K_M",
+    "status": "completed",
+    "reason": "tick-limit",
+    "scores": {
+      "netWorth": 11435,
+      "daysSolvent": 1
+    },
+    "boundary": "action-limit",
+    "attempts": [
+      [
+        "Dashboard.get",
+        "one",
+        "accepted"
+      ],
+      [
+        "Refill",
+        {
+          "units": 10
+        },
+        "accepted"
+      ],
+      [
+        "SetPrice",
+        {
+          "priceCents": 225
+        },
+        "accepted"
+      ],
+      [
+        "EndTurn",
+        {},
+        "SeatError"
+      ]
+    ],
+    "messages": 1,
+    "input": 506,
+    "output": 16,
+    "apiUsd": 0
+  },
+  {
+    "id": "5bda721d-caa4-4865-8400-559b2d366908",
+    "actor": "Claude Code · Qwen2.5-0.5B-Instruct-Q4_K_M",
+    "status": "completed",
+    "reason": "tick-limit",
+    "scores": {
+      "netWorth": 11380,
+      "daysSolvent": 1
+    },
+    "boundary": "explicit",
+    "attempts": [
+      [
+        "Refill",
+        {
+          "units": 10
+        },
+        "accepted"
+      ],
+      [
+        "EndTurn",
+        {},
+        "accepted"
+      ]
+    ],
+    "unlinked": 0,
+    "messages": 4,
+    "input": 13627,
+    "output": 179,
+    "apiUsd": 0
+  }
+]

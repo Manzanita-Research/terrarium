@@ -11,7 +11,7 @@ The [Kiosk recordings](../../fixtures/harness) compare the same Qwen2.5 0.5B Q4_
 | Rejected attempts | 6 | 0 |
 | Time | 4.30 s | 107.65 s |
 | Median gateway tool time | 0.502 ms | 0.123 ms |
-| Median gap before a tool | 0.665 ms | 7.22 s |
+| Median time per turn | 1.07 s | 32.14 s |
 | Model calls | 3 | 25 |
 | Input including cache reads | 2,277 | 143,753 |
 | Cache reads | 1,228 | 133,625 |
@@ -20,7 +20,7 @@ The [Kiosk recordings](../../fixtures/harness) compare the same Qwen2.5 0.5B Q4_
 | Client USD estimate | Unavailable | $0.099797 |
 | World calls | 0 | 0 |
 
-**The first decision explains the gap.** The native loop refilled ten units and sold eight on day one. It also attempted unaffordable orders and tried to end each turn after exhausting its allowance. Claude Code used every action on Dashboard reads and made no sales. Its 25 generation requests include two short requests to finish the conversation after the last turn. Neither could affect the world. The client-reported dollar amount is an estimate for local CPU inference. No API bill was incurred. Time includes the client and its shutdown. Median gaps include the time to the first tool in each turn.
+**The first decision explains the gap.** The native loop refilled ten units and sold eight on day one. It also attempted unaffordable orders and tried to end each turn after exhausting its allowance. Claude Code used every action on Dashboard reads and made no sales. Its 25 generation requests include two short requests to finish the conversation after the last turn. Neither could affect the world. The client-reported dollar amount is an estimate for local CPU inference. No API bill was incurred. Time includes the client and its shutdown. Turn time covers the full actor turn including its model and tools, ending before settlement.
 
 ## Inspect the saved evidence
 
@@ -58,6 +58,12 @@ The launcher uses a temporary working directory, isolated home and config, a pla
 TERRARIUM_CONNECTION="$PWD/seat.json" node tests/fixtures/mcp-client.mjs
 ```
 
-The file is created exclusively with mode 0600 and removed on shutdown. Keep it private. An attach caller owns its process. A spawned child is owned by the adapter. The server binds to an ephemeral loopback port. Supply the returned headers on every HTTP request, initialize with 2025-11-25 and make one tool request at a time. A caller can supply `x-terrarium-turn` to reject stale calls. The server passes the current turn and seat to Gate. EndTurn and the last action wait for settlement. Commands should carry a stable, distinct `commandId` for retries. If omitted, the server uses the JSON-RPC ID within a turn.
+The file is created exclusively with mode 0600 and removed on shutdown. Keep it private. An attach caller owns its process. After initialization, the default idle lease is 60 s or three quarters of the wall budget, whichever is shorter. A client can send a ping while thinking. Use `--idle MS` to adjust the lease or `--idle 0` to rely on the wall limit alone. Before initialization only wall time applies. A spawned child is owned by the adapter. The server binds to an ephemeral loopback port. Supply the returned headers on every HTTP request, initialize with 2025-11-25 and make one tool request at a time. A caller can supply `x-terrarium-turn` to reject stale calls. The server passes the current turn and seat to Gate. EndTurn and the last action wait for settlement. Commands should carry a stable, distinct `commandId` for retries. If omitted, the server uses the JSON-RPC ID within a turn.
 
 The [importer](TRANSCRIPTS.md) joins tool messages to recorded gateway attempts, preserving supplied reasoning and marking unavailable timing and usage. Treat arbitrary model output as private until reviewed. `node --import tsx --test tests/{mcp,serve,transcript,harness-recording}.test.ts` covers the SDK, subprocesses, denial, partial output, strict offline replay and cleanup. Separately, `node --import tsx examples/kiosk/permissions.ts` runs the **real Claude Code client with scripted responses**. With Refill allowed, the next Dashboard read sees five units. With Refill withheld it sees zero, one denial and no forwarded write. This fixture measures permissions only.
+
+## Directed write check
+
+A second [opening shift](../../examples/kiosk/opening.ts) asked both clients to refill 10 units in a one-day scenario. Native refilled 10, set the price to 225 and exhausted its budget, finishing at $114.35. Claude Code sent Refill for 10 and an explicit EndTurn, finishing at $113.80. Both writes linked to live gateway commands and replay offline. This is a directed integration test. Two preliminary versions retaining the launcher's EndTurn example ended immediately. The captured run gave a concrete Refill example instead. This small model was sensitive to the example in its prompt.
+
+Run `node --import tsx examples/kiosk/opening.ts` to exercise installed local weights, or serve [the two saved episodes](../../fixtures/opening) separately. See the [one-day report](../../examples/kiosk/opening-results.json) and the separate [permission probe output](../../fixtures/harness/permissions.ndjson).

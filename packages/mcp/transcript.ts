@@ -49,8 +49,8 @@ function usage(u: Row, model = "unknown"): Usage | undefined {
   const reasoning = number(u.reasoning_tokens ?? u.reasoningTokens)
   const reportedUsd = number(u.costUSD ?? u.cost_usd)
   const input = base == null ? undefined : base + (created ?? 0) + (cached ?? 0)
-  if ([input, cached, output, reasoning, reportedUsd].every(x => x == null)) return
-  return { model, bucket: "actor", source: "reported", input, cached, output, reasoning, reportedUsd }
+  if ([input, cached, created, output, reasoning, reportedUsd].every(x => x == null)) return
+  return { model, bucket: "actor", source: "reported", input, cached, cacheWrite: created, output, reasoning, reportedUsd }
 }
 
 const privateKey = /^(?:.*headers?|.*authorization|.*cookie|.*apiKey|.*token|.*secret|.*password|xseat.*|xterrarium.*|signature|private)$/i
@@ -221,7 +221,7 @@ function canonical(value: unknown) {
 export function linkCalls(records: Transcript, attempts: readonly Trace[]): Array<{ message: number, call: number, step: number }> {
   const links: Array<{ message: number, call: number, step: number }> = []
   let next = 0
-  records.messages.forEach((m, message) => m.calls.forEach(({ tool, id, input }, call) => {
+  records.messages.forEach((m, message) => m.calls.forEach(({ tool, id, input, failed }, call) => {
     if (records.denials.some(d => d.id ? d.id === id : d.tool === tool)) return
     const match = /^mcp__terrarium__[^_]+_(.+)_(get|send)$/.exec(tool)
     if (!match || !object(input)) return
@@ -232,6 +232,9 @@ export function linkCalls(records: Transcript, attempts: readonly Trace[]): Arra
     for (let i = next; i < attempts.length; i++) {
       const a = attempts[i]
       if (a.inherited || a.kind !== (read ? "read" : "action") || a.operation !== operation) continue
+      // A failed HTTP call with the same arguments as a later success did
+      // not cause that success. Use explicit result evidence when available.
+      if (failed !== undefined && failed === ["accepted", "duplicate"].includes(a.outcome)) continue
       if (!read && input.commandId !== undefined && a.commandId !== input.commandId) continue
       if (canonical(a.input) !== args) continue
       links.push({ message, call, step: a.step })

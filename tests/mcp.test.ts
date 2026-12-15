@@ -179,3 +179,40 @@ test("a missing executable, explicit cancellation, timeout and a departing clien
   const abandoned=await play(attach({onReady:async(_,exit)=>{ await delay(20); exit() }}))
   assert.equal(abandoned.episode.status,"abandoned")
 })
+
+test("missing MCP session is a transport failure and does not use the only action",async()=>{
+  const b=await seated(1,async(client,_,c)=>{
+    const r=await fetch(c.url,{method:"POST",headers:{...c.headers,"content-type":"application/json",
+      "mcp-protocol-version":"2025-11-25",accept:"application/json, text/event-stream"},
+      body:JSON.stringify({jsonrpc:"2.0",id:91,method:"tools/call",params:{name:"Operator_Dashboard_get",arguments:{key:"one"}}})})
+    assert.equal(r.status,400)
+    assert.match(await r.text(),/MCP-Session-Id/)
+    assert.ok(!(await client.callTool({name:"Operator_EndTurn_send",arguments:{input:{}}})).isError)
+  },1)
+  assert.deepEqual(b.trace.map(t=>t.operation),["EndTurn"])
+  assert.equal(b.episode.turns[0].actions,1)
+  assert.equal(b.episode.harness?.endReason,"tick-limit")
+  assert.equal(b.episode.harness?.status,undefined)
+})
+
+test("an attach client disappearing without DELETE abandons the episode at its idle lease",async()=>{
+  const actor=attach({idleMs:100,onReady:async c=>{
+    const client=new Client({name:"depart",version:"1"})
+    await client.connect(new StreamableHTTPClientTransport(new URL(c.url),{requestInit:{headers:c.headers}}))
+    await client.listTools()
+    await client.close()
+  }})
+  const b=await play(actor,1,3,5000)
+  assert.equal(b.episode.reason,"client-exit")
+  assert.equal(b.episode.status,"abandoned")
+  assert.equal(b.episode.ticks,0)
+  assert.deepEqual(b.trace,[])
+})
+
+test("wrapper exit releases a descendant holding the output pipe", {skip:process.platform==="win32"}, async()=>{
+  const b=await play(spawn({command:process.execPath,args:["-e",
+    "require('node:child_process').spawn(process.execPath,['-e','setTimeout(()=>{},8000)'],{stdio:'inherit'}).unref()"]}),1,3,4000)
+  assert.equal(b.episode.status,"abandoned")
+  assert.equal(b.episode.reason,"client-exit")
+  assert.ok(b.episode.durationMs<3000)
+})

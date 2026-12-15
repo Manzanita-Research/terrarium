@@ -30,10 +30,27 @@ export function child(configure:(c:Connection,dir:string)=>Promise<Prepared>):La
       await writeFile(file,JSON.stringify(c),{mode:0o600,flag:"wx"})
       const cmd=await configure(c,dir)
       signal.throwIfAborted()
+      const group=process.platform!=="win32"
       const proc=start(cmd.command,[...cmd.args],{
+        detached:group,
         cwd:dir,stdio:["ignore","pipe","ignore"],shell:false,
         env:{PATH:process.env.PATH,HOME:dir,TMPDIR:dir,LANG:"en_US.UTF-8",...cmd.env,TERRARIUM_CONNECTION:file},
       })
+      // A launcher may exit before the child holding its stdout. This process
+      // group is created exclusively for the session and never contains the host.
+      function terminate(how:NodeJS.Signals) {
+        try {
+          if(group && proc.pid) process.kill(-proc.pid,how)
+          else if(proc.exitCode==null && proc.signalCode==null) proc.kill(how)
+        } catch (e) {
+          const code=(e as NodeJS.ErrnoException).code
+          if(code==="ESRCH") return
+          // Some hosts deny process-group signalling even after a successful
+          // SIGTERM. Retain the owned, single-process fallback on those hosts.
+          if(code!=="EPERM") throw e
+          if(proc.exitCode==null && proc.signalCode==null) proc.kill(how)
+        }
+      }
       const lines:string[]=[],arrivals:ReturnType<typeof progress>[]=[]
       let pending="",bytes=0,overflow=false
       function record(line:string) {
@@ -45,7 +62,7 @@ export function child(configure:(c:Connection,dir:string)=>Promise<Prepared>):La
       proc.stdout.on("data",(chunk:string)=>{
         if (!cmd.transcript || overflow) return
         bytes+=Buffer.byteLength(chunk)
-        if (bytes>32*1024*1024) { overflow=true; proc.kill("SIGTERM"); return }
+        if (bytes>32*1024*1024) { overflow=true; terminate("SIGTERM"); return }
         pending+=chunk
         let i
         while((i=pending.indexOf("\n"))>=0) {
@@ -53,17 +70,30 @@ export function child(configure:(c:Connection,dir:string)=>Promise<Prepared>):La
           pending=pending.slice(i+1)
         }
       })
-      const done=new Promise<number>(resolve=>proc.once("close",code=>{
-        record(pending)
-        resolve(code??-1)
-      }))
+      const done=new Promise<number>(resolve=>{
+        let drain:ReturnType<typeof setTimeout>|undefined
+        proc.once("exit",code=>{
+          // Stop a wrapper's subprocesses while still draining buffered output.
+          if(group) terminate("SIGTERM")
+          drain=setTimeout(()=>{
+            if(group) terminate("SIGKILL")
+            proc.stdout.destroy()
+            resolve(code??-1)
+          },500)
+        })
+        proc.once("close",code=>{
+          clearTimeout(drain)
+          record(pending)
+          resolve(code??-1)
+        })
+      })
       await once(proc,"spawn")
       return {
         done,
         async close(report,host) {
           try {
-            if(proc.exitCode==null && proc.signalCode==null) proc.kill("SIGTERM")
-            const timer=setTimeout(()=>proc.kill("SIGKILL"),1200)
+            if(proc.exitCode==null && proc.signalCode==null) terminate("SIGTERM")
+            const timer=setTimeout(()=>terminate("SIGKILL"),1200)
             try { report.exitCode=await done } finally { clearTimeout(timer) }
             report.allowed=cmd.allowed
             report.disabledBuiltins=cmd.disabledBuiltins

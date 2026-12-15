@@ -1,0 +1,9 @@
+{"tick":0,"source":"control","commandId":"system/start","command":"StartEpisode","input":{"scenario":"opening","seed":1,"ticks":1,"actionsPerTick":3}}
+{"tick":1,"source":"actor","actor":"Claude Code · Qwen2.5-0.5B-Instruct-Q4_K_M","role":"operator","commandId":"mcp/operator/1/2","command":"Refill","input":{"units":10}}
+{"tick":1,"source":"actor","actor":"Claude Code · Qwen2.5-0.5B-Instruct-Q4_K_M","role":"operator","commandId":"mcp/operator/1/3","command":"EndTurn","input":{}}
+{"tick":1,"source":"phase","commandId":"phase/1/Demand/one/Sell","command":"Sell","input":{"footfall":16}}
+{"tick":1,"source":"phase","commandId":"phase/1/Fees/one/ChargeFee","command":"ChargeFee","input":{}}
+{"tick":1,"source":"phase","commandId":"phase/1/Report/one/CloseDay","command":"CloseDay","input":{}}
+{"tick":1,"source":"control","commandId":"system/advance/1","command":"Advance","input":{}}
+{"tick":1,"source":"control","commandId":"system/settle/1","command":"Settle","input":{"id":"1"}}
+{"tick":1,"source":"control","commandId":"system/stop","command":"StopEpisode","input":{"reason":"tick-limit"}}

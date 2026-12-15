@@ -41,6 +41,13 @@ async function read(req:IncomingMessage) {
   return Buffer.concat(chunks).toString("utf8")
 }
 
+function invalidInput(bytes:string) {
+  try {
+    const {result}=JSON.parse(bytes)
+    return result?.isError===true && result._meta?.["website.effect/toolError"]?.kind==="invalidInput"
+  } catch { return false }
+}
+
 function fail(res: ServerResponse, code: number, message: string) {
   if (!res.headersSent) {
     res.writeHead(code,{"content-type":"application/json"})
@@ -50,7 +57,7 @@ function fail(res: ServerResponse, code: number, message: string) {
 
 /** Only the transport knows the temporary header. The generated tool handlers
  * forward it to Gate, where the runner independently checks the active turn. */
-export function listen(host:SessionHost, barrier:Barrier, report:HarnessReport) {
+export function listen(host:SessionHost, barrier:Barrier, report:HarnessReport, idleMs?:number) {
   return Effect.gen(function* () {
     const context=yield* Effect.context<unknown>()
     const {api,brief,role,budget}=host
@@ -67,6 +74,13 @@ export function listen(host:SessionHost, barrier:Barrier, report:HarnessReport) 
     // One HTTP exchange per tool. A held EndTurn response releases the client
     // only once the next role surface is ready, including the settlement barrier.
     let busy=false, checked=0
+    // The sessionful transport can return 405 to GET. A lease after successful
+    // negotiation lets an attach client depart without sending an HTTP DELETE.
+    let lease:ReturnType<typeof setTimeout>|undefined
+    const renew=()=>{
+      clearTimeout(lease)
+      if(idleMs && report.protocol.negotiated && !busy) lease=setTimeout(barrier.disconnected,idleMs)
+    }
     let flush: PromiseWithResolvers<void> | undefined
     const serve=async(req:IncomingMessage,res:ServerResponse)=>{
       if (req.url!=="/mcp") return fail(res,404,"No such endpoint")
@@ -87,7 +101,7 @@ export function listen(host:SessionHost, barrier:Barrier, report:HarnessReport) 
       }
       const call=item.method==="tools/call"
       if(call && busy) return fail(res,409,"Wait for the previous call to return")
-      if(call) { busy=true; flush=Promise.withResolvers() }
+      if(call) { busy=true; clearTimeout(lease); flush=Promise.withResolvers() }
       try {
         const seat=call?await barrier.enter():undefined
         const prior=checked
@@ -120,10 +134,12 @@ export function listen(host:SessionHost, barrier:Barrier, report:HarnessReport) 
         }
         const bytes=await reply.text()
         if (item.method==="initialize" && reply.ok && bytes.includes(protocol)) report.protocol.negotiated=protocol
+        if (reply.ok && method==="POST") renew()
         if (call && seat) {
-          // Decode failures happen before RPC middleware. Record one rejection and
-          // consume one action even for a call which never reached Domain.
-          if (prior===checked && !seat.ended && report.protocol.negotiated) {
+          // Only a tool-level input error consumes an action before Gate. A
+          // transport/session error has no simulated-world side effects.
+          const invalid=prior===checked && reply.ok && invalidInput(bytes)
+          if (invalid && !seat.ended && report.protocol.negotiated) {
             const name=item.params?.name??"unknown"
             const op=tools.find(t=>t.tool===name)
             const args=item.params?.arguments
@@ -131,8 +147,10 @@ export function listen(host:SessionHost, barrier:Barrier, report:HarnessReport) 
             await Effect.runPromise(Effect.ignore(seat.reject(op?.operation??name,
               op?.send?args?.input??null:args?.key??null,"Tool arguments did not decode",id)))
           }
-          const next=await barrier.leave(seat)
-          output[turnHeader]=next?String(next.tick):"terminal"
+          if(prior!==checked || invalid) {
+            const next=await barrier.leave(seat)
+            output[turnHeader]=next?String(next.tick):"terminal"
+          }
         }
         res.writeHead(reply.status,output)
         res.end(bytes)
@@ -141,11 +159,13 @@ export function listen(host:SessionHost, barrier:Barrier, report:HarnessReport) 
         if(call) {
           busy=false
           flush?.resolve()
+          renew()
         }
       }
     }
     const server=createServer((req,res)=>{serve(req,res).catch(()=>fail(res,400,"Invalid MCP request"))})
     yield* Effect.addFinalizer(()=>Effect.promise(async()=>{
+      clearTimeout(lease)
       const stopped=new Promise<void>(resolve=>server.close(()=>resolve()))
       server.closeAllConnections()
       await stopped

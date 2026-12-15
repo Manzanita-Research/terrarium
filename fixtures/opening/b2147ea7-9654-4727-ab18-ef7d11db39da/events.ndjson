@@ -1,0 +1,10 @@
+{"tick":0,"event":{"_tag":"Opened","cashCents":9000,"stockOnHand":24,"priceCents":200},"envelope":{"id":"one","stream":"Shop/one","seq":1,"at":0,"commandId":"seed/0","correlationId":"seed/0"}}
+{"tick":0,"event":{"_tag":"EpisodeStarted","scenario":"opening","seed":1,"ticks":1,"actionsPerTick":3},"envelope":{"id":"run","stream":"Episode/run","seq":1,"at":0,"commandId":"system/start","correlationId":"system/start"}}
+{"tick":1,"event":{"_tag":"Refilled","units":10},"envelope":{"id":"one","stream":"Shop/one","seq":2,"at":86400000,"commandId":"native/operator/1/d1-0-0","correlationId":"native/operator/1/d1-0-0"}}
+{"tick":1,"event":{"_tag":"PriceSet","priceCents":225},"envelope":{"id":"one","stream":"Shop/one","seq":3,"at":86400000,"commandId":"native/operator/1/d1-0-1","correlationId":"native/operator/1/d1-0-1"}}
+{"tick":1,"event":{"_tag":"Sold","demand":7,"units":7,"priceCents":225,"revenueCents":1575},"envelope":{"id":"one","stream":"Shop/one","seq":4,"at":86400000,"commandId":"phase/1/Demand/one/Sell","correlationId":"1"}}
+{"tick":1,"event":{"_tag":"FeeCharged","feeCents":500},"envelope":{"id":"one","stream":"Shop/one","seq":5,"at":86400000,"commandId":"phase/1/Fees/one/ChargeFee","correlationId":"1"}}
+{"tick":1,"event":{"_tag":"DayClosed","solvent":true},"envelope":{"id":"one","stream":"Shop/one","seq":6,"at":86400000,"commandId":"phase/1/Report/one/CloseDay","correlationId":"1"}}
+{"tick":1,"event":{"_tag":"Advanced","tick":1},"envelope":{"id":"clock","stream":"Clock/clock","seq":1,"at":86400000,"commandId":"system/advance/1","correlationId":"1"}}
+{"tick":1,"event":{"_tag":"TickSettled"},"envelope":{"id":"1","stream":"TickMarker/1","seq":1,"at":86400000,"commandId":"system/settle/1","correlationId":"system/settle/1"}}
+{"tick":1,"event":{"_tag":"EpisodeStopped","reason":"tick-limit"},"envelope":{"id":"run","stream":"Episode/run","seq":2,"at":86400000,"commandId":"system/stop","correlationId":"system/stop"}}
