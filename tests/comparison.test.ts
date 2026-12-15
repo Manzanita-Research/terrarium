@@ -93,7 +93,7 @@ test("either order of parent and child skips through the cut and finds independe
   assert.deepEqual(compare(b, a), { ...expected, firstAction: { ...first, left: wait, right: buy } })
 })
 
-test("siblings need both the same parent and cut, including zero. Unrelated runs start at zero", () => {
+test("siblings share the earlier of their two cuts, including zero. Unrelated runs start at zero", () => {
   const a = bundle("a", [], [close(0), close(1)])
   const b = bundle("b", [], [close(0, 9, 0), close(1)])
   const left = fork(a, "root", 0)
@@ -103,7 +103,7 @@ test("siblings need both the same parent and cut, including zero. Unrelated runs
     firstScore: { tick: 0, paths: ["scores.worth"] },
   }
   assert.deepEqual(compare(a, b), expected)
-  assert.deepEqual(compare(left, fork(b, "root", 1)), expected)
+  assert.deepEqual(compare(left, fork(b, "root", 1)), { cut: 0, final: 1 })
   assert.deepEqual(compare(left, fork(b, "other", 0)), expected)
 })
 

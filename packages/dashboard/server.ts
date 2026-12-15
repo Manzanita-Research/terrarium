@@ -68,7 +68,9 @@ export async function dashboard(root: string, port = 0, models?: string) {
       const url = new URL(req.url ?? "/", "http://localhost")
       if (req.method === "POST" && url.pathname === "/api/fork") {
         const origin = req.headers.origin
-        if (!origin || !["http://","https://"].some(scheme=>origin === scheme + req.headers.host)) {
+        const host = req.headers.host
+        const localPort = req.socket.localPort
+        if (!host || !["127.0.0.1:"+localPort, "localhost:"+localPort].includes(host) || origin !== "http://"+host) {
           return send(res, 403, "text/plain", "Open the dashboard to create a fork")
         }
         if (active) return send(res, 409, "text/plain", "A fork is already running")

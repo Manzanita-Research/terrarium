@@ -94,6 +94,8 @@ export interface Parent {
   scenarioVersion: string
   remaining: { ticks: number, tokens?: number, wallMs?: number }
   prefix: string
+  prefixCalls?: number
+  ancestors?: { id: string, tick: number }[]
   restored: "journal" | "checkpoint" | "fallback"
   checkpointTick?: number
 }

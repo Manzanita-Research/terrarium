@@ -67,9 +67,19 @@ export function prepare(world: World, source: Bundle, options: ForkOptions) {
   }
   if (reseed !== undefined && !Number.isSafeInteger(reseed)) throw new Error("Invalid reseed")
   const plan = Scenario(world, branch.data)
+  const { providers, mode, records } = options.oracles ?? {}
+  for (const name of Object.keys(branch.data.oracles ?? {})) {
+    if (mode === "replay") {
+      if (!records) throw new Error("Supply replay records for " + name)
+      continue
+    }
+    const provider = providers && Object.hasOwn(providers, name) ? providers[name] : undefined
+    if (typeof provider?.invoke !== "function") throw new Error("Missing provider for " + name)
+    if (mode && (mode === "stub") !== (provider.mode === "stub")) throw new Error("Provider mode differs for " + name)
+  }
   const changes = e.seeds ?? []
   for (const [i, c] of changes.entries()) if (!Number.isSafeInteger(c.seed) || !Number.isSafeInteger(c.after) ||
-      c.after < 0 || c.after >= e.ticks || c.after <= (changes[i - 1]?.after ?? -1)) throw new Error("Invalid seed history")
+      c.after < 0 || c.after > e.ticks || c.after <= (changes[i - 1]?.after ?? -1)) throw new Error("Invalid seed history")
   const seeds = changes.filter(c => c.after < tick)
   const priorSeed = seedAt(plan.data.seed, changes, tick + 1)
   const seed = reseed ?? priorSeed
@@ -96,6 +106,7 @@ export function prepare(world: World, source: Bundle, options: ForkOptions) {
   const link: Parent = { id: e.id, tick, actor: e.actor, priorSeed, seed,
     policy: reseed === undefined ? "keep" : "reseed", worldVersion: e.version, scenarioVersion: e.scenario.version,
     remaining: branch.remaining, prefix: fingerprint(source, tick), restored: "journal" }
+  if (e.parent) link.ancestors = [{ id: e.parent.id, tick: e.parent.tick }, ...e.parent.ancestors ?? []]
   const restore: Restore = { source, link, seeds }
   if (options.checkpoint !== false && world.checkpointable) {
     const list = e.checkpoints
@@ -137,6 +148,10 @@ export function join(target: Bundle, restore: Restore) {
   if (fingerprint(source, tick) !== prefix) throw new Error("Fork prefix checksum differs")
   // Keep the parent's actual evidence, including reads, rejected calls and causal step IDs.
   // The replacement actor gets public settled state only, through its original role.
+  // Measure before replacing reconstructed attempts with inherited evidence.
+  const newCalls = target.trace.filter(t => t.kind === "model" || (t.kind === "oracle" && t.mode !== "replay"))
+  if (newCalls.length) throw new Error("Unexpected inference during prefix restoration")
+  restore.link.prefixCalls = newCalls.length
   target.trace.length = 0
   for (const { pendingAtEnd, ...row } of original.trace) target.trace.push({ ...row, inherited: true })
   target.episode.turns = original.turns

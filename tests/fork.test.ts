@@ -8,6 +8,7 @@ import { tmpdir } from "node:os"
 import {
   fork, metrics, native, nativeReplay, replay, run, Scenario, scripted, verifyReplay, World, type Bundle,
 } from "../packages/index.ts"
+import { compare } from "../packages/dashboard/comparison.ts"
 import { readBundle, saveBundle } from "../packages/store/index.ts"
 import { Operator, Kiosk, kiosk, buyer, greedy, negotiation, definition } from "../examples/kiosk/world.ts"
 import { supplierStub, SupplierVoice } from "../examples/kiosk/supplier.ts"
@@ -23,7 +24,7 @@ test("a committed supplier answer and a paid delivery survive cuts before their 
   const before = structuredClone(parent)
   const fetch = t.mock.method(globalThis, "fetch", async () => { throw new Error("No providers") })
   for (const tick of [1, 3]) {
-    const b = await Effect.runPromise(fork(parent, { world: Kiosk, actor: buyer, ...at(tick) }))
+    const b = await Effect.runPromise(fork(parent, { world: Kiosk, actor: buyer, oracles: stub, ...at(tick) }))
     verifyReplay(parent, b)
     assert.equal(b.episode.parent?.restored, "journal")
     assert.deepEqual(rows(b, "SupplierReplied").map(row => row.tick), [2])
@@ -117,6 +118,10 @@ test("same-seed control, reseed, rewind and grandchild reproduce the correct ran
   const second = await Effect.runPromise(fork(first, { ...at(9), actor: greedy, reseed: 13 }))
   const rewind = await Effect.runPromise(fork(second, { ...at(5), actor: greedy }))
   const earlier = await Effect.runPromise(fork(second, { ...at(2), actor: greedy }))
+  assert.equal(compare(original,second).cut,5)
+  assert.equal(compare(second,earlier).cut,2)
+  assert.equal(compare(earlier,original).cut,2)
+  assert.equal(compare(rewind,first).cut,5)
   verifyReplay(first, rewind)
   verifyReplay(original, earlier)
   assert.equal(second.episode.parent?.id, first.episode.id)
@@ -133,8 +138,10 @@ test("bad bounds, versions, IDs, prefix, missing oracle or budget fail before cr
   const source = await fixture()
   let calls = 0
   const actor = { ...buyer, create() { calls++; return buyer } }
+  await assert.rejects(Effect.runPromise(fork(Kiosk,source,{actor,...at(1)})), /restore failed.*Missing provider/)
+  await assert.rejects(Effect.runPromise(fork(Kiosk,source,{actor,...at(1),oracles:{...stub,mode:"record"}})), /Provider mode/)
   const check = (parent: Bundle, tick = 3, id?: string) =>
-    assert.rejects(Effect.runPromise(fork(Kiosk, parent, { actor, ...at(tick), id })), /restore failed/)
+    assert.rejects(Effect.runPromise(fork(Kiosk, parent, { actor, ...at(tick), id, oracles:stub })), /restore failed/)
   for (const tick of [-1, 3.5, NaN, 10, 11]) await check(source, tick)
   await check(source, 3, source.episode.id)
   for (const edit of [
@@ -186,6 +193,7 @@ test("native operators start fresh, respect consumed tokens, and replay with no 
   requests.length = 0
   const result = await Effect.runPromise(fork(original, { ...at(2), actor: native({ id: "second", model: layer }) }))
   assert.equal(requests.length, 2)
+  assert.equal(result.episode.parent?.prefixCalls,0)
   assert.doesNotMatch(requests.join(""), /PRIVATE_PROMPT|Turn 2 /)
   assert.ok(result.trace.filter(r => r.tick <= 2).every(r => r.inherited))
   assert.equal(result.episode.reason, "token-limit")
@@ -233,5 +241,20 @@ test("measured seed 1, bankruptcy minus ten days, same prefix and offline handof
   assert.equal(metrics(playback).actor.calls,0)
   assert.equal(net.mock.callCount(),0)
   t.diagnostic(JSON.stringify({parent:parent.episode.id,id:child.episode.id,cut,eventsMatched:count,
-    prefixCalls:metrics({...child,trace:prefix}).actor.calls,actorCalls:requests.length,offlineFetches:net.mock.callCount()}))
+    inheritedSteps:prefix.length,firstNewTick:requests[0].tick,actorCalls:requests.length,offlineFetches:net.mock.callCount()}))
+})
+
+test("a reseeded child that exits immediately can rewind or take another seat", async () => {
+  const { adapter } = await import("../packages/runner/adapter.ts")
+  const actor=scripted("exit",Operator,seat=>Effect.sync(()=>adapter(seat).abandon("client-exit")))
+  const parent=await Effect.runPromise(run(kiosk(1,6),greedy))
+  const first=await Effect.runPromise(fork(parent,{...at(3),actor,reseed:4}))
+  assert.equal(first.episode.ticks,3)
+  assert.equal(first.episode.status,"abandoned")
+  for(const tick of [1,3]) {
+    const child=await Effect.runPromise(fork(first,{...at(tick),actor:greedy}))
+    assert.equal(child.episode.parent?.seed,tick===3?4:1)
+    assert.equal(child.episode.status,"completed")
+    await Effect.runPromise(replay(Kiosk,child))
+  }
 })

@@ -19,15 +19,31 @@ export interface Difference {
   paths: string[]
 }
 
-function parent(episode: Bundle["episode"]) {
-  return episode.parent
+function chain(e: Bundle["episode"], rows: readonly Run[]) {
+  const limits = new Map([[e.id, Infinity]])
+  const byId = new Map(rows.map(r => [r.id,r]))
+  let limit = Infinity
+  const remember = (id: string, tick: number) => {
+    limit = Math.min(limit,tick)
+    limits.set(id,limit)
+    return byId.get(id)
+  }
+  let row = byId.get(e.id)
+  if (e.parent) for (const link of [e.parent, ...e.parent.ancestors ?? []]) {
+    if (limits.has(link.id)) break
+    row = remember(link.id,link.tick)
+  }
+  while (row?.parent && row.cut !== undefined && !limits.has(row.parent)) row = remember(row.parent,row.cut)
+  return limits
 }
 
-function sharedCut(a: Bundle["episode"], b: Bundle["episode"]) {
-  const left = parent(a), right = parent(b)
-  if (left?.id === b.id) return left.tick
-  if (right?.id === a.id) return right.tick
-  if (left && right && left.id === right.id && left.tick === right.tick) return left.tick
+function sharedCut(a: Bundle["episode"], b: Bundle["episode"], rows: readonly Run[]) {
+  if (a.id === b.id) return
+  const right=chain(b,rows)
+  for (const [id,tick] of chain(a,rows)) {
+    const other=right.get(id)
+    if (other !== undefined) return Math.min(tick,other)
+  }
 }
 
 interface Tick {
@@ -84,8 +100,8 @@ function actionDifference(tick: number, a: Trace[] = [], b: Trace[] = []): Diffe
 }
 
 /** Compare recorded decisions and settlements independently, after any shared prefix. */
-export function compare(a: Bundle, b: Bundle): Comparison {
-  const cut = sharedCut(a.episode, b.episode)
+export function compare(a: Bundle, b: Bundle, rows: readonly Run[] = []): Comparison {
+  const cut = sharedCut(a.episode, b.episode, rows)
   const left = timeline(a), right = timeline(b)
   const result: Comparison = { final: Math.max(left.final, right.final) }
   if (cut !== undefined) result.cut = cut

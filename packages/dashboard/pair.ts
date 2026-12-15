@@ -131,7 +131,7 @@ export function pair(h:H,p:Params,rows:Run[],a?:Bundle,b?:Bundle) {
         sample && h.a.class("clear").attr("href","?run="+sample.episode.id).children("Open "+shortActor(sample.episode.actor)," ",icon(h,"arrow",14)),
         child && h.a.class("control").attr("href",pairUrl(sample!.episode.id,child.id)).children("Compare with "+name(child))))
   }
-  const diff=compare(a,b)
+  const diff=compare(a,b,rows)
   const {firstAction,firstState,firstScore,cut,final}=diff
   const tick=Math.max(0,Math.min(final,p.has("tick") && Number.isSafeInteger(Number(p.get("tick"))) ? Number(p.get("tick")) :
     firstAction?.tick??firstState?.tick??firstScore?.tick??cut??0))
