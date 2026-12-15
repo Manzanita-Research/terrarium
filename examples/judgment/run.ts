@@ -1,8 +1,12 @@
 import { Effect } from "effect"
-import { Triage, stub, ticket } from "./helpdesk.ts"
+import { replay, run } from "../../packages/index.ts"
+import { stub } from "./helpdesk.ts"
+import { plan, sender, TriageWorld } from "./world.ts"
 
-const request = { ...Triage.profile, name: Triage.name, id: "demo/T7", input: Triage.checkInput(ticket) }
-const reply = await Effect.runPromise(stub.invoke(request))
-const output = Triage.checkOutput(reply.output)
-const command = Triage.landing(request, output)
-console.log(JSON.stringify({ mode: stub.mode, output, command }, null, 2))
+const result = await Effect.runPromise(run(plan, sender, { oracles: { providers: { Triage: stub } } }))
+const copy = await Effect.runPromise(replay(TriageWorld, JSON.parse(JSON.stringify(result))))
+const decision = result.trace.find(t => t.kind === "oracle")!
+console.log(JSON.stringify({
+  mode: decision.mode, output: decision.output, command: result.inputs.find(i => i.source === "oracle"),
+  replay: "matched", graded: copy.snapshots.at(-1)?.grader,
+}, null, 2))

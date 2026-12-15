@@ -35,7 +35,8 @@
     "./runner": "./packages/runner/index.ts",
     "./testing": "./packages/testing/index.ts",
     "./actors": "./packages/actors/index.ts",
-    "./store": "./packages/store/index.ts"
+    "./store": "./packages/store/index.ts",
+    "./judgment": "./packages/judgment/index.ts"
   },
   "bin": {
     "terrarium": "./bin/terrarium.mjs"

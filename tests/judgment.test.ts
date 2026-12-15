@@ -122,3 +122,17 @@ test("reject extra view data and invalid recorded answers before landing", () =>
     assert.throws(() => Triage.checkOutput({ ...output, ...patch }), JSON.stringify(patch))
   }
 })
+
+test("the client mock passes through the full policy and offline replay lands one bounded assessment", async () => {
+  const { sent, provider } = fake(response)
+  const { plan, sender, TriageWorld } = await import("../examples/judgment/world.ts")
+  const { metrics, replay, run } = await import("../packages/index.ts")
+  const b = await Effect.runPromise(run(plan, sender, { oracles: { providers: { Triage: provider } } }))
+  assert.deepEqual(b.trace.find(t => t.kind === "oracle")?.provider, response)
+  assert.deepEqual(b.scores.curve.map(t => t.values.followUpBps), [0, 0, 7257])
+  assert.equal(metrics(b).world.input, 65)
+  const copy = await Effect.runPromise(replay(TriageWorld, JSON.parse(JSON.stringify(b))))
+  assert.equal(copy.inputs.filter(i => i.command === "Assess").length, 1)
+  assert.equal(metrics(copy).world.calls, 0)
+  assert.equal(sent.length, 1)
+})
