@@ -6,6 +6,7 @@
     "check": "tsc --noEmit",
     "test": "node --import tsx --test --test-concurrency=1 tests/*.test.ts",
     "purity": "node scripts/check-purity.mjs",
+    "verify": "node --import tsx examples/verify.ts",
     "lemonade": "node --import tsx examples/lemonade/run.ts",
     "terrarium": "node bin/terrarium.mjs",
     "models": "node scripts/models.mjs"

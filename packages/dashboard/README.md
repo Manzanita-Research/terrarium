@@ -59,6 +59,12 @@ Run `node --import tsx --test tests/dashboard.test.ts tests/inspect.test.ts` for
 bb browser-automation run "$SESSION" --script-file "$PWD/tests/browser/dashboard.mjs" --script-host "$HOST" --json
 ```
 
+To repeat every browser check with an existing bb local headless session, run the following from the repository root. Use a session on the same machine as the checkout. The [suite runner](../../tests/browser/run.ts) starts and stops one loopback server at a time on ports 4618 and 4619. It copies the recorded data to a temporary directory so even the write test leaves the originals untouched. It prints the results as JSON and leaves ownership of the browser session with the caller.
+
+```sh
+node --import tsx tests/browser/run.ts "$SESSION" "$HOST"
+```
+
 Screenshots contain fictional public examples. A different runs directory may contain private inputs, grading criteria and provider text. Treat access to the viewer like access to the corresponding files.
 
 ## Harness comparison

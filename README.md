@@ -200,7 +200,10 @@ Use `story(plan)` from `@manzanita/terrarium/testing`. Spread `fixture.given` in
 npm run check
 npm run purity
 npm test
+npm run verify
 ```
+
+`npm run verify` disables fetch, runs Lemonade, then replays [91 committed episodes](docs/recordings.json). It also runs six native episodes through the tool loop with recorded model responses. It requires no model weights, account or client. To check interrupted turns and exports as well, run `node --import tsx examples/trajectory/demo.ts` with Python 3 available.
 
 The syntax guard checks local `decide` and `evolve` handlers for direct wall-clock and random reads. Review imported helpers separately. See [FINDINGS.md](FINDINGS.md) for the original probes and [the handoff](Terrarium-handoff-spec.md) for design sketches.
 

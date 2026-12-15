@@ -1,0 +1,117 @@
+{
+  "lemonade": {
+    "days": 30,
+    "cashCents": 53100,
+    "events": 153
+  },
+  "recordings": {
+    "episodes": 91,
+    "branches": 5,
+    "native": 6,
+    "oracles": 103,
+    "ticks": 594,
+    "events": 4093,
+    "requests": 0
+  },
+  "groups": [
+    {
+      "group": "bazaar",
+      "episodes": 6,
+      "branches": 1,
+      "native": 0,
+      "oracles": 0,
+      "ticks": 18,
+      "events": 260
+    },
+    {
+      "group": "desk",
+      "episodes": 6,
+      "branches": 2,
+      "native": 0,
+      "oracles": 0,
+      "ticks": 168,
+      "events": 1273
+    },
+    {
+      "group": "dialogue",
+      "episodes": 1,
+      "branches": 0,
+      "native": 0,
+      "oracles": 2,
+      "ticks": 4,
+      "events": 26
+    },
+    {
+      "group": "durable",
+      "episodes": 2,
+      "branches": 0,
+      "native": 0,
+      "oracles": 0,
+      "ticks": 10,
+      "events": 78
+    },
+    {
+      "group": "harness",
+      "episodes": 2,
+      "branches": 0,
+      "native": 1,
+      "oracles": 0,
+      "ticks": 6,
+      "events": 43
+    },
+    {
+      "group": "helpdesk",
+      "episodes": 48,
+      "branches": 0,
+      "native": 0,
+      "oracles": 88,
+      "ticks": 176,
+      "events": 1136
+    },
+    {
+      "group": "opening",
+      "episodes": 2,
+      "branches": 0,
+      "native": 1,
+      "oracles": 0,
+      "ticks": 2,
+      "events": 20
+    },
+    {
+      "group": "pager",
+      "episodes": 13,
+      "branches": 1,
+      "native": 0,
+      "oracles": 0,
+      "ticks": 104,
+      "events": 494
+    },
+    {
+      "group": "pilot",
+      "episodes": 1,
+      "branches": 0,
+      "native": 1,
+      "oracles": 0,
+      "ticks": 19,
+      "events": 122
+    },
+    {
+      "group": "runs",
+      "episodes": 4,
+      "branches": 1,
+      "native": 3,
+      "oracles": 1,
+      "ticks": 63,
+      "events": 487
+    },
+    {
+      "group": "uneven",
+      "episodes": 6,
+      "branches": 0,
+      "native": 0,
+      "oracles": 12,
+      "ticks": 24,
+      "events": 154
+    }
+  ]
+}
