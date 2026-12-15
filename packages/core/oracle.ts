@@ -14,7 +14,7 @@ export interface OracleReply {
   readonly raw?: S.Json
   readonly usage?: {
     input?: number, output?: number, cached?: number, reasoning?: number,
-    reportedUsd?: number, source: "measured" | "reported" | "estimated"
+    reportedUsd?: number, source: "measured" | "reported" | "estimated" | "unknown"
   }
 }
 // A decoder can reject the response before invoke() returns. Record the
@@ -38,12 +38,14 @@ export type Port = Effect.Success<typeof OraclePort>
 const Submission = S.Struct(submission)
 export type Submission = typeof Submission.Type
 export interface Source { readonly stream: string, readonly seq: number, readonly commandId: string }
+export type OracleFailure = "timeout" | "provider-error" | "invalid-output"
 export interface AnyOracle {
   readonly name: string
   readonly version: string
   checkInput(data: unknown): S.Json
   checkOutput(data: unknown): S.Json
   landing(request: OracleRequest, output: S.Json): Operation
+  expire?: (request: OracleRequest, reason: OracleFailure) => Operation
 }
 
 export function Oracle<I, O>(name: string, spec: {
@@ -51,6 +53,8 @@ export function Oracle<I, O>(name: string, spec: {
   input: S.Codec<I, unknown>
   output: S.Codec<O, unknown>
   lands: (request: OracleRequest<I>, output: O) => Operation
+  /** Optional deterministic command when the provider exhausts the retry limit. */
+  expire?: (request: OracleRequest<I>, reason: OracleFailure) => Operation
 }) {
   if (!name || name.includes("/") || !spec.version) throw new Error("Invalid oracle name or version")
   const decodeInput = S.decodeUnknownSync(spec.input, { onExcessProperty: "error" })
@@ -61,6 +65,7 @@ export function Oracle<I, O>(name: string, spec: {
     checkInput: input => json(decodeInput(input)),
     checkOutput: output => json(decodeOutput(output)),
     landing: (r, output) => spec.lands(typed(r), decodeOutput(output)),
+    expire: spec.expire && ((r, reason) => spec.expire!(typed(r), reason)),
   }
   return {
     ...api,

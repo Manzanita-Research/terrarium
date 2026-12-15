@@ -84,8 +84,18 @@ export function oracles(world: World, bundle: Bundle, now: () => number, start: 
   function validate({ request, api }: Work, row: Trace, raw: unknown): Answer {
     const output = api.checkOutput(raw)
     row.output = output
-    row.landsAt = row.tick + 1
+    row.landsAt = now() + 1
     return { id: request.id, command: api.landing(request, output) }
+  }
+
+  function expire({ request, api }: Work, row: Trace): Answer {
+    const reason = row.outcome
+    if (!api.expire || !(reason === "timeout" || reason === "provider-error" || reason === "invalid-output")) {
+      throw error(request.id, reason + " after " + row.attempt + " attempt(s)")
+    }
+    row.expired = true
+    row.landsAt = now() + 1
+    return { id: request.id, command: api.expire(request, reason) }
   }
 
   function playback(work: Work) {
@@ -100,9 +110,16 @@ export function oracles(world: World, bundle: Bundle, now: () => number, start: 
       const row = begin(work, "replay", n + 1)
       row.output = part.output
       row.outcome = part.outcome
-      if (!["accepted", "playback"].includes(part.outcome)) continue
+      if (part.expired) {
+        if (n !== saved.length - 1 || part.landsAt !== now() + 1) throw error(id, "misplaced expiration")
+        return expire(work, row)
+      }
+      if (!["accepted", "playback"].includes(part.outcome)) {
+        if (!["timeout", "provider-error", "invalid-output"].includes(part.outcome)) throw error(id, "unknown attempt outcome")
+        continue
+      }
       if (n !== saved.length - 1) throw error(id, "duplicate recorded response")
-      if (!Object.hasOwn(part, "output") || part.landsAt !== work.tick + 1) throw error(id, "missing or mistimed output")
+      if (!Object.hasOwn(part, "output") || part.landsAt !== now() + 1) throw error(id, "missing or mistimed output")
       row.outcome = "playback"
       try { return validate(work, row, part.output) }
       catch { throw error(id, "invalid recorded output") }
@@ -133,7 +150,7 @@ export function oracles(world: World, bundle: Bundle, now: () => number, start: 
       }
       row.usage = { ...usage, bucket: "world", model: work.request.model }
     }
-    if (row.mode !== "stub") account({ source: "reported" })
+    if (row.mode !== "stub") account({ source: "unknown" })
     const result = yield* Effect.exit(Effect.suspend(() => provider.invoke(work.request)).pipe(
       Effect.provideService(RecordOracle, (raw, usage) => {
         if (row.mode === "record") row.provider = publicPayload(raw)
@@ -182,15 +199,19 @@ export function oracles(world: World, bundle: Bundle, now: () => number, start: 
       for (const [i, job] of jobs.entries()) {
         const reply = replies[i]
         if (reply) answers.push(reply)
-        else if (n > retries) throw error(job.work.request.id, job.row.outcome + " after " + n + " attempt(s)")
+        else if (n > retries) answers.push(expire(job.work, job.row))
         else batch.push(job.work)
       }
     }
     return answers.sort((a, b) => compare(a.id, b.id))
   })
+  function settled() {
+    const id = pending.keys().next().value
+    if (id) throw error(id, "request submitted after the oracle barrier")
+  }
   function check() {
     const unresolved = pending.keys().next().value ?? expected.keys().next().value
     if (unresolved) throw error(unresolved, "unresolved request at termination")
   }
-  return { layer, resolve, check }
+  return { layer, resolve, settled, check }
 }

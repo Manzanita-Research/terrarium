@@ -38,6 +38,7 @@ retry is a separate world call. Network failures have unknown usage. Failed
 answers never reach the domain command.
 
 Only `lands` receives `probabilityBps`, `probabilitiesBps` and optional `confidenceBps`.
-Each value rounds independently to the nearest basis point, so a distribution can
-sum to slightly more or less than 10,000. A score keeps its fractional zero-based
+Scalar probabilities round to the nearest basis point. For a distribution, the
+largest remainder method allocates exactly 10,000 points. Equal remainders break
+ties by label in ascending code-unit order. A score keeps its fractional zero-based
 `rating` and its most probable `label` (first level on ties).

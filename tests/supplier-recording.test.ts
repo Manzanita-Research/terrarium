@@ -3,7 +3,7 @@ import { test } from "node:test"
 import { Effect } from "effect"
 import { Kiosk, Operator, buyer, negotiation } from "../examples/kiosk/world.ts"
 import { SupplierVoice, supplierStub } from "../examples/kiosk/supplier.ts"
-import { metrics, replay, run, scripted, type Bundle } from "../packages/index.ts"
+import { type Provider, metrics, replay, run, scripted, type Bundle } from "../packages/index.ts"
 import { readBundle } from "../packages/store/index.ts"
 
 const id = "run-2517e4464f48782e9d7e4ff0"
@@ -116,4 +116,70 @@ test("two emails in one turn bind their own thread snapshots, request IDs and ar
     assert.equal((replies[n].event as { quoteId: number }).quoteId, n + 1)
   }
   await Effect.runPromise(replay(Kiosk, b))
+})
+
+test("unavailable suppliers expire exactly once and economic violations cannot move stock or cash", async () => {
+  const simulate = (provider: Provider) => Effect.runPromise(run(negotiation(7, 3), buyer, {
+    oracles: { providers: { SupplierVoice: provider }, timeoutMs: 30 },
+  }))
+  const noQuote = await simulate(SupplierVoice.stub(() => ({ message: "No quote available." })))
+  const cheap = await simulate(SupplierVoice.stub(() => ({
+    message: "Invalid price.", quote: { units: 36, unitPriceCents: 79, payment: "prepaid", deliveryDelayDays: 2 },
+  })))
+  assert.equal(cheap.trace.filter(t => t.outcome === "InvalidTerms").length, 1)
+  assert.ok(!fact(cheap, "SupplierReplied"))
+  assert.deepEqual(cheap.scores, noQuote.scores)
+  assert.deepEqual(fact(cheap, "Ordered").event, fact(noQuote, "Ordered").event)
+  await Effect.runPromise(replay(Kiosk, cheap))
+  for (const [reason, provider] of [
+    ["timeout", SupplierVoice.provider(() => Effect.never)],
+    ["provider-error", SupplierVoice.provider(() => Effect.fail(new Error("private details")))],
+    ["invalid-output", SupplierVoice.provider(() => Effect.succeed({ output: { message: 4 } }))],
+  ] as const) {
+    const expired = await simulate(provider)
+    const rows = expired.trace.filter(t => t.kind === "oracle")
+    assert.equal(expired.episode.status, "completed")
+    assert.deepEqual(rows.map(r => r.outcome), [reason, reason])
+    assert.ok(!rows[0].expired && rows[1].expired)
+    assert.equal(metrics(expired).world.calls, 2)
+    assert.equal(metrics(expired).world.input, null)
+    assert.deepEqual(metrics(expired).world.tokenSources, ["unknown"])
+    const event = fact(expired, "SupplierRequestExpired")
+    assert.equal(event.envelope.commandId, rows[1].requestId)
+    assert.equal(event.tick, 2)
+    assert.equal(expired.events.filter(e => e.envelope.commandId === rows[1].requestId).length, 1)
+    assert.ok(!fact(expired, "SupplierReplied"))
+    assert.deepEqual(expired.scores, noQuote.scores)
+    assert.deepEqual(fact(expired, "Ordered").event, fact(noQuote, "Ordered").event)
+    assert.doesNotMatch(JSON.stringify(expired), /private details/)
+    const copy = await Effect.runPromise(replay(Kiosk, expired))
+    assert.equal(metrics(copy).world.calls, 0)
+  }
+})
+
+test("world recording stops at the inclusive cut and future questions reach the new supplier", async () => {
+  const actor = scripted("letters", Operator, seat => Effect.gen(function* () {
+    yield* seat.client.EmailSupplier({ message: "Day " + seat.tick, units: 8 })
+    yield* seat.endTurn
+  }))
+  const plan = negotiation(7, 3)
+  const parent = await Effect.runPromise(run(plan, actor, { oracles: { providers: { SupplierVoice: supplierStub } } }))
+  const calls: string[] = []
+  const provider = SupplierVoice.stub(r => {
+    calls.push(r.input.request.message)
+    return { message: "Please wait." }
+  })
+  const rerun = (records: Bundle["trace"]) => Effect.runPromise(run(plan, actor, {
+    oracles: { records, replayThrough: 1, providers: { SupplierVoice: provider } },
+  }))
+  const child = await rerun(parent.trace)
+  assert.deepEqual(calls, ["Day 2", "Day 3"])
+  const rows = child.trace.filter(t => t.kind === "oracle")
+  assert.deepEqual(rows.map(t => [t.mode, t.landsAt, !!t.pendingAtEnd]),
+    [["replay", 2, false], ["stub", 3, false], ["stub", 4, true]])
+  assert.deepEqual(fact(child, "SupplierReplied"), fact(parent, "SupplierReplied"))
+  await Effect.runPromise(replay(Kiosk, child))
+  const unexpected = { ...rows[0], requestId: "unexpected" }
+  await assert.rejects(rerun([...parent.trace, unexpected]), /unexpected recorded request/)
+  assert.deepEqual(calls, ["Day 2", "Day 3"])
 })

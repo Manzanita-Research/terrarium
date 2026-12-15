@@ -188,6 +188,9 @@ function execute({ world, data }: Plan, actor: Actor, options: RunOptions) {
       if (!Option.getOrElse(observed, () => false)) throw new Error("Missing tick marker " + key)
     }).pipe(Effect.timeout(timeout))
 
+    stage = "oracle"
+    yield* arrivals
+    exchange.settled()
     stage = "score"
     let reason = yield* measure
     const replayLimit = actor.recordedEnd?.reason === "wall-time" ? actor.recordedEnd.ticks : undefined
@@ -233,6 +236,7 @@ function execute({ world, data }: Plan, actor: Actor, options: RunOptions) {
       yield* arrivals
       stage = "settle"
       yield* seal
+      exchange.settled()
       stage = "score"
       reason = yield* measure
       turn.settleMs = performance.now() - settleStart
@@ -255,6 +259,9 @@ function execute({ world, data }: Plan, actor: Actor, options: RunOptions) {
     }
     stage = "finalize"
     exchange.check()
+    for (const row of bundle.trace) {
+      if (row.kind === "oracle" && row.landsAt !== undefined && row.landsAt > tick) row.pendingAtEnd = true
+    }
     bundle.episode.reason = reason ?? "tick-limit"
     yield* issue("control", "system/stop", new Stop({ reason: bundle.episode.reason }))
     yield* log.drain

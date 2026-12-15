@@ -57,10 +57,24 @@ type RuleAnswer<Q> = Q extends Decision.Probability ? { readonly probabilityBps:
 export type RuleAnswers<Q extends Questions> = { readonly [K in keyof Q]: RuleAnswer<Q[K]> }
 
 const bps = (p: number) => Math.round(p * 10_000)
+/** Largest remainder with stable label ordering makes cumulative draws cover 0..9999. */
+export function basisPoints(probabilities: Readonly<Record<string, number>>): Record<string, number> {
+  const entries = Object.entries(probabilities)
+  const total = entries.reduce((sum, [, p]) => sum + p, 0)
+  if (!(total > 0) || !Number.isFinite(total) || entries.some(([, p]) => !Number.isFinite(p) || p < 0)) {
+    throw new RangeError("Expected a finite probability distribution")
+  }
+  const quotas = entries.map(([key, p]) => {
+    const exact = (p / total) * 10_000
+    return { key, floor: Math.floor(exact), fraction: exact % 1 }
+  }).sort((a, b) => b.fraction - a.fraction || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))
+  const missing = 10_000 - quotas.reduce((sum, q) => sum + q.floor, 0)
+  return Object.fromEntries(quotas.map((q, i) => [q.key, q.floor + Number(i < missing)]))
+}
 function forRules(answer: Decision.Answer<Question>): RuleAnswer<Question> {
   if ("probability" in answer) return { probabilityBps: bps(answer.probability) }
   return {
-    label: answer.label, probabilitiesBps: R.map(answer.probabilities, bps),
+    label: answer.label, probabilitiesBps: basisPoints(answer.probabilities),
     ...(answer.confidence === undefined ? {} : { confidenceBps: bps(answer.confidence) }),
     ...("rating" in answer ? { rating: answer.rating } : {}),
   }
@@ -108,7 +122,8 @@ export function jev<I, Q extends Questions, E>(
           const { input_tokens, output_tokens } = (body as { usage?: Record<string, unknown> } | null)?.usage ?? {}
           const count = (value: unknown) =>
             typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : undefined
-          capture(body, { source: "reported", input: count(input_tokens), output: count(output_tokens) })
+          const input = count(input_tokens), output = count(output_tokens)
+          capture(body, input == null && output == null ? undefined : { source: "reported", input, output })
         }))),
       Effect.provide(TypeSafeDecisionModel.model(model)),
       Effect.provide(client),

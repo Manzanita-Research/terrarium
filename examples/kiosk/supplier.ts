@@ -2,7 +2,7 @@ import * as D from "@alchemy.run/domain"
 import { Effect, Schema as S } from "effect"
 import { json, Oracle, OraclePort, type Provider } from "../../packages/core/index.ts"
 import { type LocalModels, type Request, weights } from "../../packages/local/runtime.ts"
-import { EmailSent, LandSupplierReply, request, Shop, supplierReply, supplierTerms } from "./shop.ts"
+import { EmailSent, ExpireSupplierRequest, LandSupplierReply, request, Shop, supplierReply, supplierTerms } from "./shop.ts"
 
 const letter = S.Struct({ ...request.fields, from: S.Literals(["buyer", "supplier"]) })
 const thread = S.Array(letter)
@@ -15,6 +15,7 @@ const input = S.Struct({
 
 export const SupplierVoice = Oracle("SupplierVoice", {
   version: "1", input, output: supplierReply,
+  expire: ({ id, input }, reason) => new ExpireSupplierRequest({ requestId: id, quoteId: input.request.quoteId, reason }),
   lands: ({ id, input }, reply) => new LandSupplierReply({
     requestId: id, shopId: input.shopId, supplierId: input.supplierId, quoteId: input.request.quoteId, ...reply,
   }),

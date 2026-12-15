@@ -6,7 +6,7 @@ import { Effect, Layer } from "effect"
 import { HttpClient, HttpClientResponse } from "effect/http"
 import { Assess, Triage, stub, ticket } from "../examples/judgment/helpdesk.ts"
 import { OraclePort, type Submission } from "../packages/core/oracle.ts"
-import { jev } from "../packages/judgment/index.ts"
+import { basisPoints, jev } from "../packages/judgment/index.ts"
 
 const request = { ...Triage.profile, name: Triage.name, id: "demo/T7", input: Triage.checkInput(ticket) }
 
@@ -155,4 +155,15 @@ test("a rejected Jev response keeps its bill and public JSON without landing a c
     assert.equal(metrics(b).world.calls, 2)
     assert.ok(!b.inputs.some(i => i.source === "oracle"))
   }
+})
+
+test("probability mass always totals 10,000 basis points with deterministic ties", () => {
+  for (const labels of [["a", "b", "c"], ["b", "c", "a"]]) {
+    assert.deepEqual(basisPoints(Object.fromEntries(labels.map(k => [k, 1/3]))), { a: 3334, b: 3333, c: 3333 })
+  }
+  for (let i = 1; i <= 99; i++) {
+    const parts = basisPoints({ yes: i / 111, no: 1 / 111, unknown: (110 - i) / 111 })
+    assert.equal(Object.values(parts).reduce((x, y) => x + y), 10_000)
+  }
+  assert.throws(() => basisPoints({}), /probability/)
 })

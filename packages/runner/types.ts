@@ -24,7 +24,7 @@ export interface Snapshot {
   scores: Scores
   eventCount: number
 }
-export type Provenance = "measured" | "reported" | "estimated"
+export type Provenance = "measured" | "reported" | "estimated" | "unknown"
 export interface Usage {
   bucket: "actor" | "world"
   model: string
@@ -65,6 +65,8 @@ export interface Trace {
   mode?: "live" | "stub" | "record" | "replay"
   attempt?: number
   landsAt?: number
+  expired?: boolean
+  pendingAtEnd?: boolean
   reused?: boolean
 }
 export type Attempt = Trace

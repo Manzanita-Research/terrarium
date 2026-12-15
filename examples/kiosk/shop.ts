@@ -34,6 +34,8 @@ export class EmailSent extends D.Event("EmailSent", { request }) {}
 export class SupplierReplied extends D.Event("SupplierReplied", {
   quoteId: S.Int, ...supplierReply.fields, firstToday: S.Boolean,
 }) {}
+const expired = { quoteId: S.Int, reason: S.Literals(["timeout", "provider-error", "invalid-output"]) }
+class SupplierRequestExpired extends D.Event("SupplierRequestExpired", { ...expired, firstToday: S.Boolean }) {}
 class RepliesReceived extends D.Event("RepliesReceived", inbox.fields) {}
 class Ordered extends D.Event("Ordered", {
   ...units, quoteId: S.optionalKey(S.Int), unitPriceCents: S.Int, costCents: S.Int,
@@ -81,6 +83,10 @@ export class LandSupplierReply extends D.Command("LandSupplierReply", {
     requestId: S.String, shopId: S.String, supplierId: S.String, quoteId: S.Int, ...supplierReply.fields,
   },
   events: [SupplierReplied], rejects: [WrongCorrespondent, InvalidReplyId, InvalidMessage, InvalidTerms],
+}) {}
+export class ExpireSupplierRequest extends D.Command("ExpireSupplierRequest", {
+  input: { requestId: S.String, ...expired },
+  events: [SupplierRequestExpired], rejects: [InvalidReplyId],
 }) {}
 export class Deliver extends D.Command("Deliver", { input: units, events: [Delivered] }) {}
 export class Sell extends D.Command("Sell", { input: { footfall: S.Int }, events: [Sold] }) {}
@@ -131,6 +137,13 @@ const receive = (s: typeof inbox.Type, e: SupplierReplied) => ({
   }],
 })
 
+const expire = (s: typeof inbox.Type, e: SupplierRequestExpired) => ({
+  replies: [...(e.firstToday ? [] : s.replies), {
+    quoteId: e.quoteId, message: "The supplier did not reply. Standard terms still apply.",
+    used: true, units: 0, unitPriceCents: 0,
+  }],
+})
+
 export class Shop extends D.Aggregate("Shop", {
   id: S.String, keyOf: () => "one",
   state: S.Struct({
@@ -140,7 +153,8 @@ export class Shop extends D.Aggregate("Shop", {
   initial: { books: empty, inbox: { replies: [] }, nextId: 1, outbox: [], orderedToday: 0,
     awaiting: [], receivedToday: false },
   events: [Opened],
-  commands: [SetPrice, Refill, EmailSupplier, Order, SaveNote, ReceiveReplies, LandSupplierReply, Deliver, Sell, ChargeFee, CloseDay],
+  commands: [SetPrice, Refill, EmailSupplier, Order, SaveNote, ReceiveReplies, LandSupplierReply, ExpireSupplierRequest,
+    Deliver, Sell, ChargeFee, CloseDay],
   decide: {
     SetPrice: ({ books }, c) => {
       if (books.cashCents < 0) return new Bankrupt()
@@ -192,6 +206,12 @@ export class Shop extends D.Aggregate("Shop", {
       return [new SupplierReplied({ quoteId: email.quoteId, message: c.message, firstToday: !receivedToday,
         ...(q && { quote: q }) })]
     },
+    ExpireSupplierRequest: ({ awaiting, receivedToday }, c, ctx) => {
+      if (!c.requestId || c.requestId !== ctx.commandId || !awaiting.some(r => r.quoteId === c.quoteId)) {
+        return new InvalidReplyId()
+      }
+      return [new SupplierRequestExpired({ quoteId: c.quoteId, reason: c.reason, firstToday: !receivedToday })]
+    },
     Deliver: (_, c) => [new Delivered({ units: c.units })],
     Sell: ({ books }, c) => {
       const demand = Math.max(0, c.footfall - Math.floor(books.priceCents / 25))
@@ -209,6 +229,10 @@ export class Shop extends D.Aggregate("Shop", {
     RepliesReceived: (s, e) => ({ ...s, inbox: { replies: e.replies } }),
     SupplierReplied: (s, e) => ({
       ...s, inbox: receive(s.inbox, e), receivedToday: true,
+      awaiting: s.awaiting.filter(r => r.quoteId !== e.quoteId),
+    }),
+    SupplierRequestExpired: (s, e) => ({
+      ...s, inbox: expire(s.inbox, e), receivedToday: true,
       awaiting: s.awaiting.filter(r => r.quoteId !== e.quoteId),
     }),
     Ordered: (s, e) => ({
@@ -229,7 +253,8 @@ export class Dashboard extends D.View("Dashboard", {
 }) {}
 export class Inbox extends D.View("Inbox", {
   ...source, state: inbox, initial: { replies: [] },
-  evolve: { Opened: s => s, RepliesReceived: (_, e) => ({ replies: e.replies }), SupplierReplied: receive, Ordered: useQuote },
+  evolve: { Opened: s => s, RepliesReceived: (_, e) => ({ replies: e.replies }), SupplierReplied: receive,
+    SupplierRequestExpired: expire, Ordered: useQuote },
 }) {}
 export class Note extends D.View("Note", {
   ...source, state: S.Struct(note), initial: { text: "" },
