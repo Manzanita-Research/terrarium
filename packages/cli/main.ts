@@ -17,15 +17,15 @@ const usage = `Terrarium · local agent evaluation
   terrarium run [--world NAME] [--actor ID] [--scenario NAME|FILE] [--seed N]
   terrarium sweep [--world NAME] [--actors ID,ID] [--scenario NAME|FILE | --scenarios DIR]
                   [--seeds 1,2,3] [--epochs 1] [--concurrency 1]
-  terrarium fork ID --at N --actor NAME [--reseed N] [--supplier stub|record|live] [--journal]
-  terrarium serve [--connection PATH | --spawn COMMAND | --claude qwen] [--ticks N]
+  terrarium fork ID --at N --actor NAME [--reseed N] [--supplier stub|record|live] [--judge MODE] [--journal]
+  terrarium serve [--connection PATH | --spawn COMMAND | --claude MODEL | --codex [MODEL]] [--ticks N]
   terrarium dash [--project FILE | --demo] [--root runs] [--port 4618]
   terrarium replay ID [--native]
   terrarium report ID [--prices prices.json]
   terrarium export ID [--role NAME] [--out DIR]
 
 Use --project ./terrarium.ts with list, run, sweep, fork, serve, replay, report and dash to replace the demos.
-Use --root runs for episode directories. Application options include --supplier MODE and --voices MODE.
+Use --root runs for episode directories. Application options include --supplier MODE, --judge MODE and --voices MODE.
 Budget overrides are --ticks N --actions N --tokens N --wall MS.
 Local models require npm run models or an existing --models DIR. Interrupted sweeps resume by cell ID. Use --retry-failed to retry failed cells.`
 const str = { type: "string" } as const
@@ -39,7 +39,7 @@ export async function main(args: string[], signal: AbortSignal) {
   const { values: opts, positionals: [command, id, ...extra] } = parseArgs({ args, allowPositionals: true, options: {
     help: flag, project: str, world: str, actor: str, actors: str, scenario: str, scenarios:str, voices:str, seed: str, seeds: str, epochs: str,
     root: str, role: str, out: str, models: str, native: flag, ticks: str, actions: str, tokens: str, wall: str, concurrency: str,
-    at: str, reseed: str, journal: flag, prices: str, supplier: str, quiet: flag, "retry-failed": flag,
+    at: str, reseed: str, journal: flag, prices: str, supplier: str, judge: str, quiet: flag, "retry-failed": flag,
   } })
   if (opts.help || !command) return console.log(usage)
   if (extra.length) throw new Error(usage)
@@ -65,11 +65,11 @@ export async function main(args: string[], signal: AbortSignal) {
   try {
     if (command === "fork") {
       if (!id || !opts.actor || opts.at === undefined) throw new Error("Fork requires a parent ID, --actor and --at")
-      if (Object.keys(opts).some(key => !["project","actor","at","reseed","supplier","journal","root","models"].includes(key))) {
+      if (Object.keys(opts).some(key => !["project","actor","at","reseed","supplier","judge","journal","root","models"].includes(key))) {
         throw new Error("Fork preserves the parent scenario. Use --reseed to change future draws.")
       }
       return print(await forkFile(root, pool, {
-        id, tick: integer(opts.at), actor: opts.actor, supplier: opts.supplier, checkpoint: opts.journal ? false : undefined,
+        id, tick: integer(opts.at), actor: opts.actor, supplier: opts.supplier, judge: opts.judge, checkpoint: opts.journal ? false : undefined,
         reseed: opts.reseed === undefined ? undefined : integer(opts.reseed),
       }, signal, await loadProject(opts.project)))
     }
@@ -96,7 +96,7 @@ export async function main(args: string[], signal: AbortSignal) {
     const { world } = entry
     const scenarios = await plansFor(entry, batch, opts)
     const data = scenarios[0].data
-    const oracles = (plan: Plan) => oraclesFor(entry, plan.data, pool, command, opts.supplier)
+    const oracles = (plan: Plan) => oraclesFor(entry, plan.data, pool, command, opts.supplier, opts.judge)
     const ids = (opts.actors ?? opts.actor)?.split(",") ?? entry.defaultActors?.(data, batch) ??
       Object.keys(entry.actors).slice(0, batch ? undefined : 1)
     const actors = ids.map(id => actorFor(entry, id, pool))

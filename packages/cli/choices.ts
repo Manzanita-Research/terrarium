@@ -6,6 +6,7 @@ export interface Choice {
   actor: string
   reseed?: number
   supplier?: string
+  judge?: string
   checkpoint?: false
 }
 

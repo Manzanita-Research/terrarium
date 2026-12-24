@@ -4,6 +4,7 @@ import { fields } from "../packages/dashboard/cursor.ts"
 import { words } from "../packages/dashboard/ui.ts"
 import * as bazaar from "./bazaar/display.ts"
 import * as desk from "./desk/display.ts"
+import * as dykebench from "./dykebench/display.ts"
 import * as helpdesk from "./helpdesk/display.ts"
 import { kiosk } from "./kiosk/display.ts"
 import * as pager from "./pager/display.ts"
@@ -12,6 +13,7 @@ registerDisplay("Kiosk",kiosk)
 registerDisplay("Lemonade",{legacyUnitMs:86_400_000,formats:{cash:"usd-cents",price:"usd-cents"}})
 registerDisplay("Pager",pager)
 registerDisplay("Desk",desk)
+registerDisplay("DykeBench",dykebench)
 registerDisplay("Helpdesk",{
   ...helpdesk,
   oracle(h,output) {

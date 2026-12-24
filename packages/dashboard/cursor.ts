@@ -8,7 +8,7 @@ export const fields = (data: unknown): Record<string, unknown> =>
 /** Recorded clock metadata takes precedence over legacy display defaults. */
 export function dayName(world:string, unitMs?:number) {
   const unit=unitMs ?? display(world)?.legacyUnitMs
-  return unit===60_000?"Minute":unit===3_600_000?"Hour":unit===86_400_000?"Day":"Tick"
+  return unit===60_000?"Minute":unit===3_600_000?"Hour":unit===86_400_000?"Day":unit===604_800_000?"Week":"Tick"
 }
 export const rejectedWrite=(row:Trace)=>row.kind==="system" && !["accepted","pending","interrupted","duplicate"].includes(row.outcome)
 export const rejected=(row:Trace)=>isRejection(row) || rejectedWrite(row)
