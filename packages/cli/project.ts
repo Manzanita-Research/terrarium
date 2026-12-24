@@ -14,7 +14,7 @@ export interface ProjectWorld {
   labels?: Readonly<Record<string, string>>
   providers?: OracleOptions["providers"]
   oracles?: OracleOptions | ((scenario: ScenarioData, context: {
-    pool: LocalModels, supplier?: string, command: "run" | "sweep" | "fork" | "serve"
+    pool: LocalModels, supplier?: string, judge?: string, command: "run" | "sweep" | "fork" | "serve"
   }) => OracleOptions | undefined)
 
   /** Optional application defaults and local integrations. */
@@ -24,6 +24,10 @@ export interface ProjectWorld {
   voices?: (data: ScenarioData, mode?: string) => ScenarioData
   supplierOptions?: (scenario: ScenarioData) => Option[]
   claudeModels?: readonly LocalId[]
+  /** Modes accepted by --judge. Omit to reject the option. */
+  judgeModes?: readonly string[]
+  /** Keep initial facts consistent after seed and budget overrides. */
+  prepare?: (data: ScenarioData) => ScenarioData
 }
 
 export interface Project {

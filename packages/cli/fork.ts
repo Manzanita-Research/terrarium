@@ -15,7 +15,7 @@ export async function forkFile(root: string, pool: LocalModels, choice: Choice, 
   const entry = registry.lookup(episode.world, episode.version)
   const { world } = entry
   const actor = actorFor(entry, choice.actor, pool)
-  const oracles = oraclesFor(entry, episode.scenario, pool, "fork", choice.supplier)
+  const oracles = oraclesFor(entry, episode.scenario, pool, "fork", choice.supplier, choice.judge)
   const attempted = await Effect.runPromise(fork(world, parent, {
     id: "fork-" + randomUUID(), at: { tick: choice.tick }, actor, reseed: choice.reseed, oracles, checkpoint: choice.checkpoint,
   }).pipe(Effect.result), { signal })

@@ -40,7 +40,7 @@ test("demo defaults, menus and local provider policies stay in the example proje
   const pool = new LocalModels()
   t.after(() => pool.close())
   const project = await loadProject()
-  assert.equal(project.worlds.length, 6)
+  assert.equal(project.worlds.length, 7)
   const entry = project.lookup()
   assert.equal(entry.world.name, "Kiosk")
   const [plan] = await plansFor(entry, false, { supplier: "stub", ticks: "2" })

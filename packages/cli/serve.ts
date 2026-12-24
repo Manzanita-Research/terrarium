@@ -8,7 +8,7 @@ import { loadProject } from "./project.ts"
 import { integer, plansFor, oraclesFor } from "./selection.ts"
 import { messages, constraints } from "../local/messages.ts"
 import { LocalModels, weights } from "../local/runtime.ts"
-import { attach, claudeCode, spawn, type Connection } from "../mcp/index.ts"
+import { attach, claudeCode, codexExec, spawn, type Connection } from "../mcp/index.ts"
 import { run, metrics, type Actor } from "../runner/index.ts"
 import { saveBundle } from "../store/index.ts"
 
@@ -17,20 +17,21 @@ const usage=`terrarium serve [--project FILE] [--world NAME] [--scenario NAME|FI
   --connection PATH                attach a client via a temporary settings file
   --idle MS                        attach inactivity limit after initialize (0 disables)
   --spawn COMMAND [-- ARGS...]     run a harness with TERRARIUM_CONNECTION
-  --claude qwen|smol               headless Claude Code with local GGUF weights
+  --claude qwen|smol|MODEL         headless Claude Code with local GGUF weights or a live Claude model
+  --codex default|MODEL            headless Codex CLI against the Terrarium MCP seat
   --models DIR --root runs         weights and output directories
-  --supplier MODE --voices MODE    application provider options`
+  --supplier MODE --voices MODE --judge MODE   application provider options`
 
 export async function serve(args:string[],signal:AbortSignal) {
   const {values:opts,positionals}=parseArgs({args,allowPositionals:true,options:{
-    project:str,voices:str,tokens:str,world:str,seed:str,idle:str,ticks:str,actions:str,wall:str,root:str,models:str,supplier:str,scenario:str,connection:str,
-    spawn:str,claude:str,help:{type:"boolean"},
+    project:str,voices:str,tokens:str,world:str,seed:str,idle:str,ticks:str,actions:str,wall:str,root:str,models:str,supplier:str,judge:str,scenario:str,connection:str,
+    spawn:str,claude:str,codex:str,help:{type:"boolean"},
   }})
   if(opts.help) return console.log(usage)
-  if([opts.spawn,opts.claude,opts.connection].filter(x=>x!==undefined).length>1 ||
+  if([opts.spawn,opts.claude,opts.codex,opts.connection].filter(x=>x!==undefined).length>1 ||
     (!opts.spawn && positionals.length)) throw new Error(usage)
   const idleMs=opts.idle===undefined?undefined:integer(opts.idle)
-  if(idleMs!==undefined && (idleMs<0 || opts.claude || opts.spawn)) throw new Error("Use --idle with attach and a nonnegative duration")
+  if(idleMs!==undefined && (idleMs<0 || opts.claude || opts.codex || opts.spawn)) throw new Error("Use --idle with attach and a nonnegative duration")
   const project=await loadProject(opts.project)
   const entry=project.lookup(opts.world)
   const [plan]=await plansFor(entry,false,opts)
@@ -40,9 +41,15 @@ export async function serve(args:string[],signal:AbortSignal) {
   let remove=async()=>{}
   let gateway:Awaited<ReturnType<typeof messages>>|undefined
   try {
-    const oracles=oraclesFor(entry,plan.data,pool,"serve",opts.supplier)
+    const oracles=oraclesFor(entry,plan.data,pool,"serve",opts.supplier,opts.judge)
     let actor:Actor
-    if(opts.claude) {
+    if(opts.claude && !Object.hasOwn(weights,opts.claude)) {
+      const model=opts.claude
+      actor={...claudeCode({model}),config:{type:"mcp",harness:"claude-code",mode:"spawn",version:1,model}}
+    } else if(opts.codex !== undefined) {
+      const model=opts.codex==="default" || !opts.codex ? undefined : opts.codex
+      actor={...codexExec({model}),config:{type:"mcp",harness:"codex",mode:"spawn",version:1,model:model??"codex-default"}}
+    } else if(opts.claude) {
       const selected=entry.claudeModels?.find(id=>id===opts.claude)
       if(!selected) throw new Error("Unsupported --claude model for "+entry.world.name)
       gateway=await messages(pool,selected,signal)

@@ -10,7 +10,7 @@ import { dashboard } from "../../packages/dashboard/server.ts"
 const execute = promisify(execFile)
 const [session,host] = process.argv.slice(2)
 if (!session || !host) throw Error("Supply a bb browser session ID and its host ID")
-const suites = ["dashboard","mixed","fork","harness","pager","helpdesk","dialogue","uneven","desk","bazaar"]
+const suites = ["dashboard","mixed","fork","harness","pager","helpdesk","dialogue","uneven","desk","bazaar","dykebench"]
 const results: Record<string,unknown> = {}
 const root = await mkdtemp(join(tmpdir(),"terrarium-ui-"))
 try {
@@ -19,6 +19,8 @@ try {
     const dir = join(root,suite)
     if (mixed) {
       await mixedCases(dir)
+    } else if (suite === "dykebench") {
+      await execute("node",["--import","tsx",resolve("examples/dykebench/demo.ts"),dir])
     } else {
       const name = suite === "dashboard" || suite === "fork" ? "runs" : suite
       await cp(join("fixtures",name),dir,{recursive:true})

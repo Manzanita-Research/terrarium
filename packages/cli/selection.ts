@@ -7,7 +7,7 @@ import type { ProjectWorld } from "./project.ts"
 
 export interface Limits {
   ticks?: string, actions?: string, tokens?: string, wall?: string, scenario?: string, scenarios?: string,
-  supplier?: string, voices?: string, seeds?: string, seed?: string
+  supplier?: string, judge?: string, voices?: string, seeds?: string, seed?: string
 }
 
 export function integer(raw: string) {
@@ -22,9 +22,13 @@ export function actorFor(entry: ProjectWorld, id: string, pool: LocalModels) {
 }
 
 export function oraclesFor(entry: ProjectWorld, data: ScenarioData, pool: LocalModels,
-  command: "run" | "sweep" | "serve" | "fork", supplier?: string) {
+  command: "run" | "sweep" | "serve" | "fork", supplier?: string, judge?: string) {
   if (supplier !== undefined && !entry.supplierOptions) throw Error("--supplier is unavailable for " + entry.world.name)
-  if (typeof entry.oracles === "function") return entry.oracles(data, { pool, command, supplier })
+  if (judge !== undefined && !entry.judgeModes?.includes(judge)) {
+    throw Error(entry.judgeModes ? "Use --judge " + entry.judgeModes.join(", ") + " with " + entry.world.name :
+      "--judge is unavailable for " + entry.world.name)
+  }
+  if (typeof entry.oracles === "function") return entry.oracles(data, { pool, command, supplier, judge })
   return entry.oracles ?? (entry.providers && { providers: entry.providers })
 }
 
@@ -88,13 +92,14 @@ export async function plansFor(entry: ProjectWorld, batch: boolean, opts: Limits
     [...new Map(data.map(row => [canonical({ ...experiment(row), seed: 0 }), row])).values()]
   const plans = seeds.flatMap(seed => templates.map(row => {
     const scenario = entry.voices ? entry.voices(row, opts.voices) : row
-    return Scenario(entry.world, { ...scenario, seed: seed ?? scenario.seed,
+    const next: ScenarioData = { ...scenario, seed: seed ?? scenario.seed,
       budget: { ...scenario.budget,
         ...ticks !== undefined && { ticks },
         ...opts.actions && { actionsPerTick: integer(opts.actions) },
         ...opts.tokens && { tokens: integer(opts.tokens) },
         ...opts.wall && { wallMs: integer(opts.wall) },
-      } })
+      } }
+    return Scenario(entry.world, entry.prepare?.(next) ?? next)
   }))
   if (!batch && plans.length !== 1) throw Error("Select one scenario variant from terrarium list or use sweep for multiple cells")
   if (new Set(plans.map(p => canonical(experiment(p.data)))).size !== plans.length) throw Error("Supply unique scenarios per seed")

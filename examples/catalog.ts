@@ -9,6 +9,8 @@ import { Bazaar, bazaar } from "./bazaar/world.ts"
 import { market, reversed, absent, overbid } from "./bazaar/actors.ts"
 import { Desk, desk } from "./desk/world.ts"
 import { planner, hurried, forgetful } from "./desk/actors.ts"
+import { DykeBench, LOCATION_IDS, city, liveMessageJudge, messageJudgeStub, reseason } from "./dykebench/world.ts"
+import { disciplined, schemer } from "./dykebench/actors.ts"
 import { Helpdesk } from "./helpdesk/world.ts"
 import { corpus } from "./helpdesk/corpus.ts"
 import { careful, rushed, polite, unconditional, rude } from "./helpdesk/actors.ts"
@@ -51,6 +53,19 @@ const project = defineProject({ prices: localPrices, worlds: [
   {
     world: Desk, scenarios: [desk()], actors: { planner, hurried, forgetful, idle },
     labels: { planner: "Planner", hurried: "Hurried", forgetful: "Forgetful", idle: "Idle" },
+  },
+  {
+    world: DykeBench, scenarios: LOCATION_IDS.map(id => city(id)), actors: { disciplined, schemer, idle },
+    labels: { disciplined: "Disciplined", schemer: "Schemer", idle: "Idle" },
+    judgeModes: ["stub", "record", "live"],
+    prepare: reseason,
+    oracles(_, { judge = "stub" }) {
+      if (judge === "stub") return { mode: "stub", providers: { MessageJudgment: messageJudgeStub } }
+      const mode = judge === "live" ? "live" : "record"
+      const key = process.env.TYPESAFE_API_KEY?.trim()
+      if (!key) throw Error("Set TYPESAFE_API_KEY to use --judge " + mode + " with DykeBench")
+      return { mode, providers: { MessageJudgment: liveMessageJudge(key, mode) } }
+    },
   },
   {
     world: Helpdesk, scenarios: corpus(), actors: { careful, rushed, polite, unconditional, rude, idle },
