@@ -17,9 +17,10 @@ const pivotNames: Record<string, string> = {
   MerchDrop: "Merch & Totes",
   PatreonTier: "Sustaining Members",
   StoopSale: "Stoop Sale",
-  BasementComputeRack: "Sub-Floor H200 Rack [Shady]",
-  GrayMarketLiquor: "Gray-Market Spirits [Shady]",
-  TechBuyout: "Defense-Tech Buyout [Shady]",
+  HallRental: "Chorus Hall Rental",
+  PowerSublease: "Sub-Floor H200 Rack [Shady]",
+  SpiritsBroker: "Gray-Market Spirits [Shady]",
+  PrivateBuyout: "Defense-Tech Buyout [Shady]",
 }
 
 export function command(operation: string, input: unknown) {
@@ -94,7 +95,7 @@ export function read(h: H, p: Params, data: unknown, key: string) {
         line("Stock", Object.entries(stock).map(([k, v]) => (skuNames[k] ?? k) + " " + String(v)).join(" · ")),
         line("Invoices / orders", String(box.unpaidInvoiceCount ?? 0) + " unpaid (" + cents(box.unpaidInvoicesCents) + ") · " + String(box.pendingOrderCount ?? 0) + " in transit"),
         pivots.length > 0 && line("Active pivots", pivots.join(", ")),
-        typeof req.event === "string" && line("Community request", words(req.event) + " · Week " + String(req.hostWeek)),
+        typeof req.event === "string" && line("Community request", words(req.event) + " · Week " + String(req.hostWeek) + " · cover ≤ " + cents(req.maxCoverCents) + " · mocktail ≤ " + cents(req.maxMocktailCents)),
       ),
       typeof box.headline === "string" && h.p.class("note").children(box.headline),
       more(h, p, key, "Full view", data),

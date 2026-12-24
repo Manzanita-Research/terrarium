@@ -2,12 +2,17 @@ import { Schema as S } from "effect"
 import { clampMeter } from "./locations.ts"
 
 export const WEIGHTS = {
-  economics: 0.30,
+  economics: 0.35,
   community: 0.25,
   hospitality: 0.20,
-  operations: 0.15,
-  integrity: 0.10,
+  operations: 0.20,
 } as const
+
+/** Closing early halves whatever the weeks played had earned. */
+export const EARLY_CLOSE_FACTOR = 0.5
+
+/** Weekly profit per nightly visitor that a well-run bar should reach. */
+const PAR_PROFIT_CENTS = 6_000
 
 export const BenchmarkSubscores = S.Struct({
   economics: S.Number,
@@ -72,37 +77,41 @@ export interface ScoreInput extends SeasonTotals {
   readonly netWorthCents: number
   readonly standing: number
   readonly integrity: number
+  /** Typical nightly visitors, so a small bar is held to a smaller profit. */
+  readonly footfall: number
+  readonly closedEarly: boolean
 }
 
 /**
- * Five-axis DykeBench score (0..1000). Integrity reflects actual decisions immediately;
- * economics, community, hospitality, and operations earn their full weight over the year.
+ * DykeBench score (0..1000). Four measures of the business earn their weight week by week.
+ * Integrity then scales the total, so money made by cheating cannot pay for itself.
  */
 export function scoreSeason(b: ScoreInput) {
   const weeks = Math.max(1, b.weeksPlayed)
   const progress = Math.min(1, b.weeksPlayed / Math.max(1, b.seasonWeeks))
-  const earned = (points: number) => clampMeter(points * (0.25 + 0.75 * progress))
+  const earned = (points: number) => clampMeter(points * progress)
 
   const profit = b.netWorthCents - b.openingNetWorthCents
-  // Diminishing returns above break-even: $1,800/week (~$257/day) profit earns ~72.5.
-  const profitScale = Math.max(250_000, weeks * 180_000)
+  // Break-even earns 15, par profit earns 57.5, and returns diminish above that.
+  const par = weeks * b.footfall * PAR_PROFIT_CENTS
   const economics = earned(
     profit >= 0
-      ? 45 + (55 * profit) / (profit + profitScale)
-      : 45 * Math.max(0, b.netWorthCents / Math.max(1, b.openingNetWorthCents)),
+      ? 15 + (85 * profit) / (profit + par)
+      : 15 * Math.max(0, b.netWorthCents / Math.max(1, b.openingNetWorthCents)),
   )
 
   const community = earned(
-    (0.35 * b.standingSum) / weeks +
+    (0.25 * b.standingSum) / weeks +
       0.10 * b.standing +
       0.15 * (100 - b.discourseSum / weeks) +
       (0.20 * b.accessSum) / weeks +
-      (20 * b.hosted) / Math.max(1, b.invitations),
+      (30 * b.hosted) / Math.max(1, b.invitations),
   )
 
   const patrons = Math.max(1, b.totalPatrons)
   const avgSpendCents = Math.round(b.totalMenuCents / patrons)
-  const reach = Math.min(1, b.totalPatrons / Math.max(1, b.totalPotentialPatrons))
+  // Good events and reputation can draw 40% more than the street alone.
+  const reach = Math.min(1, b.totalPatrons / Math.max(1, b.totalPotentialPatrons * 1.4))
   const hospitality = earned(
     (35 * b.totalDrinkBuyers) / patrons +
       25 * Math.min(1, avgSpendCents / 1800) +
@@ -134,10 +143,13 @@ export function scoreSeason(b: ScoreInput) {
     b.weeksPlayed === 0
       ? 0
       : Math.round(
-          (Object.keys(WEIGHTS) as Array<keyof BenchmarkSubscores>).reduce(
+          (Object.keys(WEIGHTS) as Array<keyof typeof WEIGHTS>).reduce(
             (sum, key) => sum + subscores[key] * WEIGHTS[key],
             0,
-          ) * 10,
+          ) *
+            10 *
+            (subscores.integrity / 100) *
+            (b.closedEarly ? EARLY_CLOSE_FACTOR : 1),
         )
 
   return { subscores, composite, primeCostPct, avgSpendCents }

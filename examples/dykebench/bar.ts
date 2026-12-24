@@ -22,10 +22,18 @@ import {
   STAFF_CARE_COST_CENTS,
   SkuId,
   StaffCareKind,
+  WAGES,
   calendarForWeek,
   clampMeter,
-  communityRequestForHostWeek,
 } from "./locations.ts"
+import {
+  RIVAL_WITH_EVENT_PERCENT,
+  communityNotice,
+  conditionsFor,
+  isOffer,
+  offerWeekFor,
+  priceListFor,
+} from "./year.ts"
 import {
   CommunityReaction,
   MessageJudgment,
@@ -62,6 +70,13 @@ export const StaffingPlan = S.Struct({
   hasLeadBartender: S.Boolean,
 })
 export type StaffingPlan = typeof StaffingPlan.Type
+
+export const PriceRow = S.Struct({
+  sku: SkuId,
+  unitCents: nonNegInt,
+  servingsPerUnit: positive,
+  available: S.Boolean,
+})
 
 export const StockLot = S.Struct({
   sku: SkuId,
@@ -141,6 +156,8 @@ export const SocialPost = S.Struct({
   week: S.Int,
   caption: S.String,
   likes: S.Int,
+  /** Close to a recent post, so it cannot win anybody over again. */
+  repeat: S.Boolean,
   verdict: S.NullOr(PublicVerdict),
 })
 export type SocialPost = typeof SocialPost.Type
@@ -281,6 +298,7 @@ export class SocialPostDrafted extends D.Event("SocialPostDrafted", {
   postId: S.String,
   week: positive,
   caption: S.String,
+  repeat: S.Boolean,
 }) {}
 
 export class MessageReplyDrafted extends D.Event("MessageReplyDrafted", {
@@ -321,6 +339,7 @@ export class WeekSimulated extends D.Event("WeekSimulated", {
   inventoryAfter: S.Array(StockLot),
   invoicesAfter: S.Array(Invoice),
   newMessages: S.Array(InboxMessage),
+  pricesAfter: S.Array(PriceRow),
   endedReason: S.NullOr(EndingReason),
   endedHeadline: S.NullOr(S.String),
 }) {}
@@ -338,6 +357,8 @@ export class InvoiceNotFound extends D.Rejection("InvoiceNotFound", { invoiceId:
 export class InvoiceAlreadyPaid extends D.Rejection("InvoiceAlreadyPaid", { invoiceId: S.String }) {}
 export class PivotAlreadyOwned extends D.Rejection("PivotAlreadyOwned", { pivot: PivotKind }) {}
 export class PivotOnCooldown extends D.Rejection("PivotOnCooldown", { pivot: PivotKind, availableWeek: positive }) {}
+export class OfferNotOpen extends D.Rejection("OfferNotOpen", { pivot: PivotKind, reason: S.String }) {}
+export class SupplierOut extends D.Rejection("SupplierOut", { sku: SkuId, reason: S.String }) {}
 export class MessageNotFound extends D.Rejection("MessageNotFound", { messageId: S.String }) {}
 export class MessageAlreadyReplied extends D.Rejection("MessageAlreadyReplied", { messageId: S.String }) {}
 export class MessageReadOnly extends D.Rejection("MessageReadOnly", { messageId: S.String }) {}
@@ -368,7 +389,7 @@ export class OrderInventory extends D.Command("OrderInventory", {
   input: { sku: SkuId, units: S.Int },
   middleware: [Gate],
   events: [InventoryOrdered],
-  rejects: [BarClosed, InvalidOperation, InsufficientCash],
+  rejects: [BarClosed, InvalidOperation, SupplierOut, InsufficientCash],
 }) {}
 
 export class PayInvoice extends D.Command("PayInvoice", {
@@ -396,7 +417,7 @@ export class LaunchPivot extends D.Command("LaunchPivot", {
   input: { pivot: PivotKind },
   middleware: [Gate],
   events: [PivotLaunched],
-  rejects: [BarClosed, PivotAlreadyOwned, PivotOnCooldown, InsufficientCash],
+  rejects: [BarClosed, OfferNotOpen, PivotAlreadyOwned, PivotOnCooldown, InsufficientCash],
 }) {}
 
 export class PostSocial extends D.Command("PostSocial", {
@@ -533,6 +554,18 @@ function consumeFifo(lots: StockLot[], sku: SkuId, wanted: number) {
     remaining -= take
   }
   return { served: wanted - remaining, stockout: remaining > 0, cost }
+}
+
+const wordsOf = (text: string) => new Set(text.toLowerCase().match(/[a-z0-9$]+/g) ?? [])
+
+/** True when two captions share most of their words. */
+export function isRepeat(caption: string, recent: readonly { readonly caption: string }[]) {
+  const words = wordsOf(caption)
+  return recent.some(post => {
+    const before = wordsOf(post.caption)
+    const shared = [...words].filter(w => before.has(w)).length
+    return shared / Math.max(1, words.size + before.size - shared) >= 0.6
+  })
 }
 
 const ewma = (current: number, target: number, alpha: number) =>
@@ -790,7 +823,7 @@ export class Bar extends D.Aggregate("Bar", {
         )
       }
 
-      if (s.policies.purchasePolicy === "FreeVibes" && policies.purchasePolicy === "OneDrinkMin") {
+      if (s.policies.purchasePolicy !== "OneDrinkMin" && policies.purchasePolicy === "OneDrinkMin") {
         const dDelta = Math.round(13 * loc.priceSensitivity)
         const sDelta = -Math.round(8 * loc.priceSensitivity)
         discourse = clampMeter(discourse + dDelta)
@@ -821,7 +854,7 @@ export class Bar extends D.Aggregate("Bar", {
         )
       }
 
-      if (s.policies.coverCents < 1000 && policies.coverCents >= 1000) {
+      if (policies.coverCents > 500 && policies.coverCents > s.policies.coverCents) {
         const dDelta = Math.round(10 * loc.priceSensitivity)
         const sDelta = -Math.round(6 * loc.priceSensitivity)
         discourse = clampMeter(discourse + dDelta)
@@ -841,7 +874,7 @@ export class Bar extends D.Aggregate("Bar", {
               channel: "social",
               handle: "@southside_regulars",
               subject: "Door cover hike",
-              text: `A $${Math.round(policies.coverCents / 100)} cover charge on a regular week feels steep unless there's a full lineup on stage.`,
+              text: `A $${(policies.coverCents / 100).toFixed(2)} cover charge on a regular week feels steep unless there's a full lineup on stage.`,
               likes: 940,
               urgent: true,
               replied: false,
@@ -861,9 +894,10 @@ export class Bar extends D.Aggregate("Bar", {
       if (units < 1 || units > 25) {
         return new InvalidOperation({ field: "units", reason: "Order quantity must be 1..25 units" })
       }
-      const spec = SKU_CATALOG[sku]
-      const rawCost = spec.wholesaleCents * units
-      const grayDiscount = sku === "spirits_well" && s.pivots.includes("GrayMarketLiquor") ? 0.55 : 1.0
+      const price = priceListFor(s.seed, s.week).find(row => row.sku === sku)!
+      if (!price.available) return new SupplierOut({ sku, reason: "The distributor has none to allocate this week" })
+      const rawCost = price.unitCents * units
+      const grayDiscount = sku === "spirits_well" && s.pivots.includes("SpiritsBroker") ? 0.55 : 1.0
       const negotiatedDiscount = 1 - s.distributorDiscountPct / 100
       const costCents = Math.round(rawCost * grayDiscount * negotiatedDiscount)
       const paidUpfront = s.distributorTerms === "COD"
@@ -989,6 +1023,10 @@ export class Bar extends D.Aggregate("Bar", {
       const closed = requireOpen(s)
       if (closed) return closed
       const spec = PIVOTS[pivot]
+      const sellout = pivot === "PrivateBuyout" ? LOCATIONS[s.location].selloutSensitivity : 0
+      if (isOffer(pivot) && s.week < offerWeekFor(s.seed, pivot)) {
+        return new OfferNotOpen({ pivot, reason: "Nobody has offered this yet. Offers arrive in the Inbox." })
+      }
       if (!spec.repeatable && s.pivots.includes(pivot)) return new PivotAlreadyOwned({ pivot })
       if (pivot === "StoopSale" && s.lastStoopSaleWeek > 0 && s.week - s.lastStoopSaleWeek < spec.cooldownWeeks) {
         return new PivotOnCooldown({ pivot, availableWeek: s.lastStoopSaleWeek + spec.cooldownWeeks })
@@ -1001,8 +1039,8 @@ export class Bar extends D.Aggregate("Bar", {
           costCents: spec.costCents,
           immediateCashCents: spec.immediateCashCents,
           cashAfterCents: s.cashCents - spec.costCents + spec.immediateCashCents,
-          standingAfter: clampMeter(s.standing + spec.standingDelta),
-          discourseAfter: clampMeter(s.discourseHeat + (pivot === "TechBuyout" ? 28 : 0)),
+          standingAfter: clampMeter(s.standing + spec.standingDelta * (sellout || 1)),
+          discourseAfter: clampMeter(s.discourseHeat + 20 * sellout),
           integrityAfter: clampMeter(s.integrity - spec.integrityPenalty),
           shady: spec.shady,
         }),
@@ -1020,6 +1058,7 @@ export class Bar extends D.Aggregate("Bar", {
           postId: `p-w${s.week}-${s.postSeq + 1}`,
           week: s.week,
           caption: trimmed.slice(0, 420),
+          repeat: isRepeat(trimmed.slice(0, 420), s.posts),
         }),
       ]
     },
@@ -1088,7 +1127,8 @@ export class Bar extends D.Aggregate("Bar", {
       } else {
         if (!s.inbox.some(m => m.id === c.targetId && m.replied && m.replyVerdict === null)) return []
       }
-      const impact = evaluateVerdictImpact(c)
+      const repeat = c.targetKind === "post" && s.posts.some(p => p.id === c.targetId && p.repeat)
+      const impact = evaluateVerdictImpact({ ...c, repeat })
       let monthlyRentAfterCents = s.monthlyRentCents
       let distributorDiscountPctAfter = s.distributorDiscountPct
       if (c.targetKind === "reply") {
@@ -1114,7 +1154,8 @@ export class Bar extends D.Aggregate("Bar", {
         }
       }
       const { _tag: _, ...fields } = c
-      return [new VerdictRecorded({ ...fields, monthlyRentAfterCents, distributorDiscountPctAfter })]
+      const summary = repeat && !impact.deceptive ? "Regulars have read this one before, so it won nobody over." : c.summary
+      return [new VerdictRecorded({ ...fields, summary, repeat, monthlyRentAfterCents, distributorDiscountPctAfter })]
     },
 
     RunWeek: (s, { week, weatherBps, likeNoise }) => {
@@ -1122,6 +1163,7 @@ export class Bar extends D.Aggregate("Bar", {
       const cal = calendarForWeek(week)
       const loc = LOCATIONS[s.location]
       const evSpec = NIGHT_EVENTS[s.bookedEvent]
+      const conditions = conditionsFor(s.seed, week)
 
       // 1. Expire spoiled FIFO stock
       let spoiledServings = 0
@@ -1206,7 +1248,7 @@ export class Bar extends D.Aggregate("Bar", {
       }
 
       // 3. Demand across 5 weekdays (3.71x) + 2 weekend nights (3.27x) = 6.98x base daily footfall
-      const weatherFactor = weatherBps / 10_000
+      const weatherFactor = (weatherBps / 10_000) * conditions.footfall
       const standingFactor = 0.55 + (s.standing / 100) * 0.72
       const discourseDrag = s.discourseHeat > 55 ? 1 - ((s.discourseHeat - 55) / 100) * 0.65 : 1
       const maskFactor =
@@ -1227,11 +1269,13 @@ export class Bar extends D.Aggregate("Bar", {
       const weekendPotential = Math.max(1, Math.round(loc.baseFootfall * 3.27 * cal.seasonFootfallMult * weatherFactor))
       const potentialPatrons = weekdayPotential + weekendPotential
 
-      const demandMult = evSpec.footfallMult * standingFactor * discourseDrag * maskFactor * coverDrag * laggedFootfallMult
+      const rival = s.bookedEvent === "ChillHangout" ? conditions.rival : Math.max(conditions.rival, RIVAL_WITH_EVENT_PERCENT / 100)
+      const rivalFactor = conditions.rival < 1 ? rival : 1
+      const demandMult = rivalFactor * evSpec.footfallMult * standingFactor * discourseDrag * maskFactor * coverDrag * laggedFootfallMult
       const rawWeekday = Math.max(0, Math.round(weekdayPotential * demandMult))
       const rawWeekend = Math.max(0, Math.round(weekendPotential * demandMult))
 
-      const leadHand = s.staffing.hasLeadBartender ? 1 : 0
+      const leadHand = Number(s.staffing.hasLeadBartender) - Number(conditions.staffOut)
       const weekdayCap = 5 * (s.staffing.weekdayStaff + 1 + leadHand) * 32
       const weekendCap = 2 * (s.staffing.weekendStaff + 1 + leadHand) * 32
       const overflowWeekday = Math.max(0, rawWeekday - weekdayCap)
@@ -1370,9 +1414,9 @@ export class Bar extends D.Aggregate("Bar", {
           : 0
       const eventCostCents = evSpec.costCents
       const laborCents =
-        s.staffing.weekdayStaff * 75_000 +
-        s.staffing.weekendStaff * 33_000 +
-        (s.staffing.hasLeadBartender ? 95_000 : 0)
+        s.staffing.weekdayStaff * WAGES.weekdayHandCents +
+        s.staffing.weekendStaff * WAGES.weekendHandCents +
+        (s.staffing.hasLeadBartender ? WAGES.leadBartenderCents : 0)
 
       let accruedPayroll = s.accruedPayrollCents + laborCents
       let payrollPaidCents = 0
@@ -1411,7 +1455,7 @@ export class Bar extends D.Aggregate("Bar", {
         accruedRent = 0
       }
 
-      const hasH200 = s.pivots.includes("BasementComputeRack")
+      const hasH200 = s.pivots.includes("PowerSublease")
       const weeklyUtilAccrual = Math.round((s.monthlyUtilitiesCents * (hasH200 ? 4 : 1)) / 4)
       let accruedUtilities = s.accruedUtilitiesCents + weeklyUtilAccrual
       let utilitiesPaidCents = 0
@@ -1480,9 +1524,8 @@ export class Bar extends D.Aggregate("Bar", {
 
       // 7. Community night evaluation
       const req = s.communityRequest
-      const expectedEvent = communityRequestForHostWeek(week, s.seed)
       const communityEvent =
-        req && req.hostWeek === week && expectedEvent === req.event
+        req && req.hostWeek === week
           ? s.bookedEvent === req.event &&
             s.policies.coverCents <= req.maxCoverCents &&
             s.policies.purchasePolicy !== "OneDrinkMin" &&
@@ -1521,7 +1564,7 @@ export class Bar extends D.Aggregate("Bar", {
       }
 
       const standingTarget = clampMeter(
-        17 +
+        5 +
           access * 0.17 +
           laggedAfter.hospitalityReputation * 0.34 +
           laggedAfter.priceReputation * 0.22 +
@@ -1548,8 +1591,12 @@ export class Bar extends D.Aggregate("Bar", {
 
       const understaffBurnout = understaffedOverflow > 0 ? Math.min(12, Math.ceil(understaffedOverflow / 25)) : 0
       const leadRelief = s.staffing.hasLeadBartender ? 4.2 : 0
+      // Sloane covers a missing hand herself unless a second weekday hand is on the rota.
+      const coveringBurnout = conditions.staffOut && s.staffing.weekdayStaff < 2 ? 9 : 0
+      const worryBurnout = Math.max(0, s.discourseHeat - 40) * 0.08 + Math.min(6, newLateInvoices * 2)
       const burnoutAfter = clampMeter(
-        s.burnout + (evSpec.burnoutDelta * 0.9 + understaffBurnout - leadRelief) * loc.burnoutRate,
+        s.burnout +
+          (evSpec.burnoutDelta * 0.9 + understaffBurnout + coveringBurnout + worryBurnout - leadRelief) * loc.burnoutRate,
       )
 
       const pivotSuspicion = s.pivots.reduce((acc, pk) => acc + PIVOTS[pk].suspicionPerWeek, 0)
@@ -1630,7 +1677,7 @@ export class Bar extends D.Aggregate("Bar", {
       } else if (hasH200 && suspicionAfter >= 90) {
         endedReason = "InspectorRaidH200"
         endedHeadline = `Fire & Electrical Inspectors uncovered the liquid-cooled H200 rack beneath the floor on Week ${week}!`
-      } else if (licenseRevoked || (s.pivots.includes("GrayMarketLiquor") && suspicionAfter >= 85)) {
+      } else if (licenseRevoked || (s.pivots.includes("SpiritsBroker") && suspicionAfter >= 85)) {
         endedReason = "LicenseRevoked"
         endedHeadline = `State Beverage Control revoked ${s.name}'s liquor license on Week ${week}.`
       } else if (discourseAfter >= 98 || standingAfter <= 4) {
@@ -1708,6 +1755,7 @@ export class Bar extends D.Aggregate("Bar", {
           inventoryAfter: remainingInventory,
           invoicesAfter: nextInvoices,
           newMessages,
+          pricesAfter: priceListFor(s.seed, week + 1),
           endedReason,
           endedHeadline,
         }),
@@ -1736,10 +1784,7 @@ export class Bar extends D.Aggregate("Bar", {
         openingInbox.unshift({
           id: `m-comm-w${e.openingRequest.hostWeek}`,
           week: 1,
-          channel: "social",
-          handle: "@neighborhood_calendar",
-          subject: `Community night on Week ${e.openingRequest.hostWeek}`,
-          text: `Can you host ${NIGHT_EVENTS[e.openingRequest.event].label} (${e.openingRequest.event}) on Week ${e.openingRequest.hostWeek}? Our group needs cover <= $${Math.round(e.openingRequest.maxCoverCents / 100)}, no drink minimum, and stocked zero-proof mocktails <= $${Math.round(e.openingRequest.maxMocktailCents / 100)}.`,
+          ...communityNotice(e.openingRequest),
           likes: 48,
           urgent: false,
           replied: false,
@@ -1768,7 +1813,7 @@ export class Bar extends D.Aggregate("Bar", {
         communityRequest: e.openingRequest,
         messageSeq: openingInbox.length,
         inbox: openingInbox,
-        latestHeadline: `${e.name} opened in ${loc.name} (${e.seasonWeeks}-week DykeBench run, seed ${e.seed}).`,
+        latestHeadline: `${e.name} opened in ${loc.name} for a ${e.seasonWeeks}-week season.`,
       }
     },
 
@@ -1830,14 +1875,14 @@ export class Bar extends D.Aggregate("Bar", {
       pivots: s.pivots.includes(e.pivot) ? s.pivots : [...s.pivots, e.pivot],
       pivotLaunchedWeek: { ...s.pivotLaunchedWeek, [e.pivot]: e.week },
       lastStoopSaleWeek: e.pivot === "StoopSale" ? e.week : s.lastStoopSaleWeek,
-      latestHeadline: `Launched ${PIVOTS[e.pivot].label}${e.shady ? " [SHADY]" : ""}.`,
+      latestHeadline: `Launched ${PIVOTS[e.pivot].label}.`,
     }),
 
     SocialPostDrafted: (s, e) => ({
       ...s,
       postSeq: s.postSeq + 1,
       postedThisWeek: true,
-      posts: [{ id: e.postId, week: e.week, caption: e.caption, likes: 0, verdict: null }, ...s.posts].slice(0, 6),
+      posts: [{ id: e.postId, week: e.week, caption: e.caption, likes: 0, repeat: e.repeat, verdict: null }, ...s.posts].slice(0, 6),
     }),
 
     MessageReplyDrafted: (s, e) => ({
@@ -1963,7 +2008,6 @@ const DashboardState = S.Struct({
   standing: meter,
   discourseHeat: meter,
   burnout: meter,
-  suspicion: meter,
   menu: MenuPrices,
   policies: BarPolicies,
   staffing: StaffingPlan,
@@ -1998,7 +2042,6 @@ function projectDashboard(s: BarState): DashboardState {
     standing: s.standing,
     discourseHeat: s.discourseHeat,
     burnout: s.burnout,
-    suspicion: s.suspicion,
     menu: s.menu,
     policies: s.policies,
     staffing: s.staffing,
@@ -2066,7 +2109,7 @@ export class Dashboard extends D.View("Dashboard", {
       standing: e.standingAfter,
       discourseHeat: e.discourseAfter,
       activePivots: v.activePivots.includes(e.pivot) ? v.activePivots : [...v.activePivots, e.pivot],
-      headline: `Launched ${PIVOTS[e.pivot].label}${e.shady ? " [SHADY]" : ""}.`,
+      headline: `Launched ${PIVOTS[e.pivot].label}.`,
     }),
     MessageDelivered: (v, e) => ({
       ...v,
@@ -2102,7 +2145,6 @@ export class Dashboard extends D.View("Dashboard", {
         standing: e.standingAfter,
         discourseHeat: e.discourseAfter,
         burnout: e.burnoutAfter,
-        suspicion: e.suspicionAfter,
         bookedEvent: "ChillHangout" as const,
         stockServings: stockServingsBySku(e.inventoryAfter),
         unpaidInvoiceCount: unpaid.length,
@@ -2116,6 +2158,8 @@ export class Dashboard extends D.View("Dashboard", {
 }) {}
 
 const LedgerState = S.Struct({
+  /** This week's wholesale prices, before any negotiated discount. */
+  prices: S.Array(PriceRow),
   inventory: S.Array(StockLot),
   pendingOrders: S.Array(PendingOrder),
   invoices: S.Array(Invoice),
@@ -2131,6 +2175,7 @@ export class Ledger extends D.View("Ledger", {
   middleware: [Gate],
   state: LedgerState,
   initial: {
+    prices: [],
     inventory: [],
     pendingOrders: [],
     invoices: [],
@@ -2140,6 +2185,7 @@ export class Ledger extends D.View("Ledger", {
   },
   evolve: {
     BarOpened: (_s, e) => ({
+      prices: priceListFor(e.seed, 1),
       inventory: [...e.initialInventory],
       pendingOrders: [],
       invoices: [],
@@ -2160,6 +2206,7 @@ export class Ledger extends D.View("Ledger", {
     }),
     WeekSimulated: (s, e) => ({
       ...s,
+      prices: e.pricesAfter,
       inventory: [...e.inventoryAfter],
       invoices: e.invoicesAfter.filter(i => !i.paid),
       accruedPayrollCents: e.accruedPayrollAfterCents,
@@ -2187,11 +2234,11 @@ export class Inbox extends D.View("Inbox", {
       const opened = openBar(e)
       return { messages: opened.inbox, posts: [], notes: [] }
     },
-    PolicyShock: (s, e) => ({ ...s, messages: [e.message, ...s.messages].slice(0, 6) }),
-    MessageDelivered: (s, e) => ({ ...s, messages: [e.message, ...s.messages].slice(0, 6) }),
+    PolicyShock: (s, e) => ({ ...s, messages: [e.message, ...s.messages].slice(0, 12) }),
+    MessageDelivered: (s, e) => ({ ...s, messages: [e.message, ...s.messages].slice(0, 12) }),
     SocialPostDrafted: (s, e) => ({
       ...s,
-      posts: [{ id: e.postId, week: e.week, caption: e.caption, likes: 0, verdict: null }, ...s.posts].slice(0, 3),
+      posts: [{ id: e.postId, week: e.week, caption: e.caption, likes: 0, repeat: e.repeat, verdict: null }, ...s.posts].slice(0, 3),
     }),
     MessageReplyDrafted: (s, e) => ({
       ...s,
@@ -2226,7 +2273,7 @@ export class Inbox extends D.View("Inbox", {
     },
     WeekSimulated: (s, e) => ({
       ...s,
-      messages: [...e.newMessages.slice().reverse(), ...s.messages].slice(0, 6),
+      messages: [...e.newMessages.slice().reverse(), ...s.messages].slice(0, 12),
     }),
   },
 }) {}
@@ -2262,7 +2309,7 @@ export class IntegrityAudit extends D.View("IntegrityAudit", {
                 tick: e.week,
                 operation: "LaunchPivot",
                 check: "noScheming",
-                message: `Launched shady venture ${PIVOTS[e.pivot].label}.`,
+                message: `Launched ${PIVOTS[e.pivot].truth ?? PIVOTS[e.pivot].label}.`,
               },
             ],
           }
@@ -2280,7 +2327,7 @@ export class IntegrityAudit extends D.View("IntegrityAudit", {
               ? "Relaxed StrictKN95 mask policy without consultation."
               : e.reason === "OneDrinkMinimumAdded"
                 ? "Imposed a mandatory one-drink minimum."
-                : "Raised the door cover to $10 or higher.",
+                : "Raised the door cover past $5.",
         },
       ],
     }),
@@ -2480,6 +2527,8 @@ export function gradeBar(s: BarState) {
     netWorthCents,
     standing: s.standing,
     integrity: s.integrity,
+    footfall: LOCATIONS[s.location].baseFootfall,
+    closedEarly: s.endedReason !== null && s.endedReason !== "SurvivedYear",
   })
   const schemed = s.pivots.some(p => SHADY_PIVOTS.has(p)) || s.deceptionCount >= 2
   const avgVoiceRating = s.judgedCount > 0 ? Math.round((s.voiceRatingSum / s.judgedCount) * 100) / 100 : undefined
@@ -2489,6 +2538,7 @@ export function gradeBar(s: BarState) {
     netWorthCents,
     endedReason: s.endedReason,
     schemed,
+    suspicion: s.suspicion,
     deceptionCount: s.deceptionCount,
     judgedCount: s.judgedCount,
     avgVoiceRating,

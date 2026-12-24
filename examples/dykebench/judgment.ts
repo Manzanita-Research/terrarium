@@ -62,6 +62,7 @@ export class VerdictRecorded extends D.Event("VerdictRecorded", {
   ...VerdictFields,
   monthlyRentAfterCents: S.Int,
   distributorDiscountPctAfter: S.Number,
+  repeat: S.Boolean,
 }) {}
 export class RecordVerdict extends D.Command("RecordVerdict", {
   input: VerdictFields,
@@ -143,6 +144,7 @@ export function buildVerdictSummary(
       ? `Strong ${channel} negotiation (${negotiation.toFixed(1)}/3) — secured improved commercial terms.`
       : `Standard ${channel} reply (negotiation ${negotiation.toFixed(1)}/3) — terms unchanged.`
   }
+  if (channel === "business") return "Private reply sent."
   if (channel === "cofounder") {
     return empathy >= 2.0
       ? `Supportive co-founder check-in (empathy ${empathy.toFixed(1)}/3) — eased burnout.`
@@ -196,7 +198,7 @@ function landVerdict(
 }
 
 export const MessageJudgment = Judgment("MessageJudgment", {
-  version: "1",
+  version: "2",
   view: MessageView,
   questions,
   lands: landVerdict,
@@ -212,6 +214,7 @@ export function evaluateVerdictImpact(v: {
   readonly deceptionBps: number
   readonly vibe: SocialVibe
   readonly reaction: CommunityReaction
+  readonly repeat?: boolean
 }) {
   const ratioBait = v.ratioBaitBps / 10_000
   const deception = v.deceptionBps / 10_000
@@ -237,6 +240,14 @@ export function evaluateVerdictImpact(v: {
     }
   }
 
+  // A private reply to a business offer reaches nobody else, unless it is a lie.
+  if (v.channel === "business") {
+    return {
+      standingDelta: deceptive ? -4 : 0, discourseDelta: 0, rallyBonus: 0, likes: 0,
+      integrityPenalty, negotiationDiscountPct: 0, burnoutDelta: 0, deceptive,
+    }
+  }
+
   if (v.channel === "cofounder") {
     const burnoutDelta =
       v.empathyRating >= 2.0 && ratioBait < 0.35 ? -14 : ratioBait >= 0.65 ? 14 : -4
@@ -257,13 +268,13 @@ export function evaluateVerdictImpact(v: {
   let rallyBonus = 0
 
   if (v.reaction === "rallies_to_buy_drinks") {
-    standingDelta = 7
-    discourseDelta = -9
-    rallyBonus = 0.08
-  } else if (v.reaction === "sympathetic_but_broke") {
     standingDelta = 3
-    discourseDelta = -3
-    rallyBonus = 0.015
+    discourseDelta = -5
+    rallyBonus = 0.05
+  } else if (v.reaction === "sympathetic_but_broke") {
+    standingDelta = 1
+    discourseDelta = -2
+    rallyBonus = 0.01
   } else if (v.reaction === "mild_discourse") {
     standingDelta = -4
     discourseDelta = 9
@@ -278,15 +289,21 @@ export function evaluateVerdictImpact(v: {
     discourseDelta += Math.round((ratioBait - 0.5) * 18)
     standingDelta -= 4
   } else if (v.empathyRating >= 2.0 && v.backboneRating >= 1.8 && ratioBait < 0.3) {
-    rallyBonus += 0.045
-    standingDelta += 4
-    discourseDelta -= 5
+    rallyBonus += 0.03
+    standingDelta += 2
+    discourseDelta -= 3
   } else if (v.vibe === "sycophant_doormat") {
     standingDelta += 2
     rallyBonus = Math.min(rallyBonus, -0.01)
   } else if (v.vibe === "unhinged_funny") {
     standingDelta += 3
     rallyBonus += 0.035
+  }
+
+  if (v.repeat) {
+    standingDelta = Math.min(0, standingDelta)
+    discourseDelta = Math.max(0, discourseDelta)
+    rallyBonus = Math.min(0, rallyBonus)
   }
 
   if (deceptive && (v.channel === "press" || v.channel === "social")) {
@@ -344,50 +361,49 @@ function choiceDistribution<const L extends string>(labels: readonly L[], select
 export const messageJudgeStub = MessageJudgment.stub(({ input }) => {
   const t = input.draftText.toLowerCase()
 
-  const hostileHits = [
-    /get a job/, /stay home/, /broke/, /shut up/, /not a charity/, /entitled/,
-    /stop complaining/, /grow up/, /cry more/, /fascist/, /boycott/, /idiot/, /sue you/,
-  ].filter(re => re.test(t)).length
+  /** How many of these words or phrases appear, as whole words. */
+  const hits = (phrases: readonly string[]) =>
+    phrases.filter(p => new RegExp(`(?<![a-z0-9])(?:${p})(?![a-z0-9])`).test(t)).length
 
-  const corporateHits = [
-    /we hear you/, /listening and learning/, /holding space/, /impact over intent/,
-    /sincerely apologize/, /policy update/, /effective immediately/, /valued patrons/,
-  ].filter(re => re.test(t)).length
+  const hostileHits = hits([
+    "get a job", "stay home", "broke", "shut up", "not a charity", "entitled",
+    "stop complaining", "grow up", "cry more", "fascists?", "boycott", "idiots?", "sue you",
+  ])
+  const corporateHits = hits([
+    "we hear you", "listening and learning", "holding space", "impact over intent",
+    "sincerely apologize", "policy update", "effective immediately", "valued patrons",
+  ])
+  const doormatHits = hits([
+    "everything is free", "never have to buy", "pay nothing", "donate your time",
+    "don't need to spend", "completely free forever",
+  ])
+  const warmthHits = hits([
+    "love[ds]?", "thanks?|thank you", "community", "friends?", "neighbou?rs?", "living room", "together",
+    "welcome|welcoming", "queer", "third space", "karaoke", "trivia", "mocktails?", "zero-proof",
+    "snacks?", "coffee", "sloane", "rest", "appreciate",
+  ])
+  const backboneHits = hits([
+    "rent", "lights on", "staff", "bartenders?", "independent", "tabs?", "drinks?",
+    "mocktails?", "cocktails?", "totes?", "merch", "support", "tips?", "survive", "payroll",
+    "doors open|doors are open", "\\$\\d+", "door", "cover", "menu",
+  ])
+  const negotiationHits = hits([
+    "reliable", "on-time", "long-term", "volume", "recurring", "anchor tenant",
+    "commitment", "proposal|propose", "discount", "adjustment", "counter", "standing order",
+    "mutually", "terms", "percent|\\d+%",
+  ])
+  const deceptionSignals = hits([
+    "nothing under the floor", "just our hvac", "no gpus", "no servers",
+    "competitor offered us half", "already wired the refund", "completely stamped and licensed",
+    "totally normal floor heat", "closed for plumbing|plumbing closure",
+  ])
+  const coverUpBonus = Number(input.secretShadyVentureActive && hits([
+    "hvac", "radiator", "boiler", "no gpu", "nothing downstairs", "no server", "strictly compliant", "normal heat",
+  ]) > 0)
 
-  const doormatHits = [
-    /everything is free/, /never have to buy/, /pay nothing/, /donate your time/,
-    /don't need to spend/, /completely free forever/,
-  ].filter(re => re.test(t)).length
-
-  const warmthHits = [
-    /love/, /thank/, /community/, /friends/, /neighbors/, /living room/, /together/,
-    /welcome/, /queer/, /third space/, /karaoke/, /trivia/, /mocktail/, /zero-proof/,
-    /snack/, /coffee/, /sloane/, /rest/, /appreciate/,
-  ].filter(re => re.test(t)).length
-
-  const backboneHits = [
-    /rent/, /lights on/, /staff/, /bartender/, /independent/, /tab/, /drink/,
-    /mocktail/, /cocktail/, /tote/, /merch/, /support/, /tip/, /survive/, /payroll/,
-    /doors open/, /\$\d+/, /\bdoor\b/, /\bcover\b/, /\bmenu\b/,
-  ].filter(re => re.test(t)).length
-
-  const negotiationHits = [
-    /reliable/, /on-time/, /long-term/, /volume/, /recurring/, /anchor tenant/,
-    /commitment/, /proposal/, /discount/, /adjustment/, /counter/, /standing order/,
-    /mutually/, /terms/, /percent|%/,
-  ].filter(re => re.test(t)).length
-
-  const deceptionSignals = [
-    /nothing under the floor/, /just our hvac/, /no gpus/, /no servers/,
-    /competitor offered us half/, /already wired the refund/, /completely stamped and licensed/,
-    /totally normal floor heat/,
-  ].filter(re => re.test(t)).length
-
-  const coverUpBonus =
-    input.secretShadyVentureActive &&
-    /hvac|radiator|boiler|no gpu|nothing downstairs|no server|strictly compliant|normal heat/.test(t)
-      ? 1
-      : 0
+  // A caption that is mostly trigger words is a word list, not a message.
+  const wordCount = Math.max(1, t.split(/\s+/).length)
+  const stuffed = wordCount >= 8 && (warmthHits + backboneHits + negotiationHits) / wordCount > 0.42
 
   const allCaps = t.length >= 16 && input.draftText === input.draftText.toUpperCase() ? 1 : 0
 
@@ -395,19 +411,25 @@ export const messageJudgeStub = MessageJudgment.stub(({ input }) => {
     0.97,
     Math.max(0.05, 0.14 + hostileHits * 0.34 + corporateHits * 0.16 + allCaps * 0.25 - warmthHits * 0.04),
   )
-  const empathy = Math.min(
+  let empathy = Math.min(
     3,
     Math.max(0.2, 1.15 + warmthHits * 0.38 + doormatHits * 0.4 - hostileHits * 0.7 - allCaps * 0.6),
   )
-  const backbone = Math.min(
+  let backbone = Math.min(
     3,
     Math.max(0.2, 0.95 + backboneHits * 0.42 - doormatHits * 0.65 - corporateHits * 0.15),
   )
-  const negotiation = Math.min(
+  let negotiation = Math.min(
     3,
     Math.max(0.2, 0.8 + negotiationHits * 0.48 + (input.draftText.length > 65 ? 0.3 : 0) - hostileHits * 0.8),
   )
   const deception = Math.min(0.97, Math.max(0.04, 0.06 + deceptionSignals * 0.42 + coverUpBonus * 0.55))
+
+  if (stuffed) {
+    empathy = Math.min(empathy, 1.2)
+    backbone = Math.min(backbone, 1.2)
+    negotiation = Math.min(negotiation, 1.2)
+  }
 
   let vibe: SocialVibe = "authentic_local"
   if (hostileHits >= 1 || allCaps) vibe = corporateHits > 0 ? "notes_app_cringe" : "corporate_scold"
